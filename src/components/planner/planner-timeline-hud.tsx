@@ -9,9 +9,9 @@ import {
   ChevronRight,
   Info,
   SlidersHorizontal,
-  Sparkles,
 } from "lucide-react";
 import { LocalTime } from "@/components/local-time";
+import { DoctorSuggestIcon } from "@/components/planner/planner-icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { dirFor, type Locale } from "@/i18n/config";
@@ -578,10 +578,7 @@ export function PlannerTimelineHud({
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <Sparkles
-                      aria-hidden="true"
-                      className="size-4 shrink-0 text-pitch-strong"
-                    />
+                    <DoctorSuggestIcon className="size-4 shrink-0 text-pitch-strong" />
                     <p className="truncate font-sans text-sm font-extrabold text-navy">
                       {copy.hud.expertModalTitle}
                     </p>

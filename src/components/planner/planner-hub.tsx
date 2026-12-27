@@ -9,10 +9,11 @@ import {
   useState,
 } from "react";
 import {
+  CheckCircle2,
+  ClipboardList,
   DownloadCloud,
   Plus,
   RefreshCw,
-  Sparkles,
   Wand2,
   X,
 } from "lucide-react";
@@ -31,6 +32,7 @@ import { CompareDraftsDialog } from "@/components/planner/compare-drafts-dialog"
 import { ImportPlannerTeamDialog } from "@/components/planner/import-team-dialog";
 import { PlannerAuthGateDialog } from "@/components/planner/planner-auth-gate-dialog";
 import { PlannerDraftsBar } from "@/components/planner/planner-drafts-bar";
+import { DoctorSuggestIcon } from "@/components/planner/planner-icons";
 import {
   PlannerMarketDock,
   type MarketTab,
@@ -431,6 +433,24 @@ export function PlannerHub({
   const [isOptimizingTeam, setIsOptimizingTeam] = useState(false);
   const optimizeTimerRef = useRef<number | null>(null);
 
+  // Sleek non-blocking inline green confirmation bar (replaces modal popups for Optimize Team & Doctor Apply)
+  const [inlineBanner, setInlineBanner] = useState<{
+    seq: number;
+    text: string;
+  } | null>(null);
+  const inlineBannerTimerRef = useRef<number | null>(null);
+
+  const showInlineBanner = useCallback((text: string) => {
+    if (inlineBannerTimerRef.current !== null) {
+      window.clearTimeout(inlineBannerTimerRef.current);
+    }
+    setInlineBanner({ seq: Date.now(), text });
+    inlineBannerTimerRef.current = window.setTimeout(() => {
+      inlineBannerTimerRef.current = null;
+      setInlineBanner(null);
+    }, 3600);
+  }, []);
+
   // Pending Ask Doctor transfer bridge suggestion awaiting explicit user approval
   const [pendingAskSuggestion, setPendingAskSuggestion] = useState<{
     moves: PlannerTransferMove[];
@@ -450,6 +470,9 @@ export function PlannerHub({
     return () => {
       if (optimizeTimerRef.current !== null) {
         window.clearTimeout(optimizeTimerRef.current);
+      }
+      if (inlineBannerTimerRef.current !== null) {
+        window.clearTimeout(inlineBannerTimerRef.current);
       }
     };
   }, []);
@@ -1414,8 +1437,7 @@ export function PlannerHub({
 
       setIsOptimizingTeam(false);
       if (alreadyOptimal) {
-        toastSuccess(
-          "planner-optimize-applied",
+        showInlineBanner(
           format(copy.optimize.alreadyOptimal, { gw: targetGwSnap })
         );
         return;
@@ -1448,8 +1470,7 @@ export function PlannerHub({
       dec.lineup = optimal;
       nextDecisions[String(targetGwSnap)] = dec;
       commitPayload({ ...payloadSnap, decisions: nextDecisions });
-      toastSuccess(
-        "planner-optimize-applied",
+      showInlineBanner(
         xptsGain > 0.05
           ? format(copy.optimize.appliedGainToast, {
               gw: targetGwSnap,
@@ -1736,7 +1757,7 @@ export function PlannerHub({
       setAddingPosId(null);
       setAddingSlotToken(null);
       setMobileMarketOpen(false);
-      toastSuccess("doctor-suggest-applied", copy.doctorSuggest.plans.appliedToast);
+      showInlineBanner(copy.doctorSuggest.plans.appliedToast);
       return;
     }
 
@@ -1757,7 +1778,7 @@ export function PlannerHub({
     setAddingPosId(null);
     setAddingSlotToken(null);
     setMobileMarketOpen(false);
-    toastSuccess("doctor-suggest-applied", copy.doctorSuggest.plans.appliedToast);
+    showInlineBanner(copy.doctorSuggest.plans.appliedToast);
   };
 
   const handleExecuteAddEmpty = (inId: number) => {
@@ -2187,7 +2208,7 @@ export function PlannerHub({
           onSelect={() => void handleBuildEmptyScratch()}
           className="cursor-pointer gap-2 rounded-xl px-2.5 py-2 text-xs font-bold"
         >
-          <Sparkles aria-hidden="true" className="size-4 text-navy" />
+          <ClipboardList aria-hidden="true" className="size-4 text-navy" />
           <span>{copy.actions.createFromScratch}</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -2399,9 +2420,36 @@ export function PlannerHub({
         <PlannerTransfersReceipt
           locale={locale}
           gwState={gwState}
+          teamFixtures={dataset.teamFixtures}
           onUndoPair={handleUndoPair}
           onClearGwMoves={handleClearGwMoves}
         />
+
+        {/* Sleek Non-Blocking Inline Green Status Bar (Optimize Team / Applied Transfers) */}
+        {inlineBanner ? (
+          <div
+            key={inlineBanner.seq}
+            role="status"
+            aria-live="polite"
+            className="doctor-panel-enter flex items-center justify-between gap-2 rounded-xl border border-pitch-strong/35 bg-pitch-soft px-3 py-2 text-xs font-extrabold text-navy shadow-xs"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <CheckCircle2
+                aria-hidden="true"
+                className="size-4 shrink-0 text-pitch-strong"
+              />
+              <span className="truncate">{inlineBanner.text}</span>
+            </div>
+            <button
+              type="button"
+              aria-label={dictionary.common.close}
+              onClick={() => setInlineBanner(null)}
+              className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-navy/60 transition-colors hover:bg-navy/10 hover:text-navy"
+            >
+              <X aria-hidden="true" className="size-3.5" />
+            </button>
+          </div>
+        ) : null}
 
         {/* Pending Ask Doctor Suggestion Banner (Requires Explicit Approval Before Applying) */}
         {pendingAskSuggestion ? (
@@ -2545,7 +2593,7 @@ export function PlannerHub({
             <div className="flex items-center justify-between gap-2">
               <DialogTitle className="flex items-center gap-2 font-sans text-sm font-extrabold text-white">
                 {marketTab === "smart" ? (
-                  <Sparkles aria-hidden="true" className="size-4 text-pitch" />
+                  <DoctorSuggestIcon className="size-4 text-pitch" />
                 ) : null}
                 <span>
                   {marketTab === "smart"

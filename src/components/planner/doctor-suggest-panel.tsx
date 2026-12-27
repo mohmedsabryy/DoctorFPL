@@ -1,9 +1,11 @@
 "use client";
 
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  ArrowDown,
   ArrowRight,
+  ArrowUp,
   Ban,
   CalendarClock,
   Check,
@@ -13,22 +15,22 @@ import {
   RefreshCw,
   Route,
   Search,
-  ShieldCheck,
-  Sparkles,
+  Target,
   X,
-  Zap,
 } from "lucide-react";
+import {
+  DoctorSuggestIcon,
+  GwPlanTacticalIcon,
+} from "@/components/planner/planner-icons";
 import { PlayerImage } from "@/components/player-image";
 import { PositionBadge } from "@/components/players/position-badge";
 import { TeamBadge } from "@/components/team-badge";
 import { type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import type {
-  ChipEvaluationDetailOut,
   DoctorSuggestBundleResponse,
   OptimizerChipCode,
   OptimizerChipMode,
-  OptimizerTransferLegOut,
   SuggestTransfersApiResponse,
 } from "@/lib/optimizer-types";
 import {
@@ -47,6 +49,7 @@ import type {
   PlannerDataset,
   PlannerGwFixtureTile,
   PlannerLineupPlan,
+  PlannerPlayer,
   PlannerPriceSignalMap,
   PlannerTransferMove,
   ResolvedPlannerGwState,
@@ -62,6 +65,7 @@ type SuggestSubMode = "advice" | "unlock";
 type UnlockPosFilter = 0 | 2 | 3 | 4;
 
 const MAX_EXCLUDED_PER_POS = 3;
+const TRUE_DIFFERENTIAL_MAX_OWN = 20;
 
 const FDR_PILL_CLASSES: Record<number, string> = {
   1: "bg-fdr-1 text-white",
@@ -93,15 +97,6 @@ function toFplChipOverride(
   if (chipMode === "wildcard") return "wildcard";
   if (chipMode === "free_hit") return "freehit";
   return undefined;
-}
-
-function formatFtCount(
-  count: number,
-  v2: ReturnType<typeof getDictionary>["planner"]["doctorSuggest"]["v2"]
-): string {
-  if (count === 1) return v2.ftCountSingle;
-  if (count === 2) return v2.ftCountDual;
-  return format(v2.ftCountPlural, { count });
 }
 
 function formatVerdictCopy(
@@ -165,7 +160,11 @@ function formatVerdictCopy(
     case "emergency_hit":
       return {
         title: format(v2.verdictEmergencyHitTitle, { cost: suggest.hit_cost }),
-        subtitle: format(v2.verdictEmergencyHitSub, { gain: gainStr, gws }),
+        subtitle: format(v2.verdictEmergencyHitSub, {
+          gw: suggest.gw,
+          gain: gainStr,
+          gws,
+        }),
       };
     case "wildcard_rebuild":
       return {
@@ -182,6 +181,7 @@ function formatVerdictCopy(
         subtitle: format(v2.verdictFreeHitSub, {
           count: suggest.transfers_count,
           pts: suggest.gw1_xi_xp_after.toFixed(1),
+          gw: suggest.gw,
         }),
       };
     case "bench_boost_plan":
@@ -202,110 +202,6 @@ function formatVerdictCopy(
         title: v2.verdictBalanceTitle,
         subtitle: v2.verdictBalanceSub,
       };
-  }
-}
-
-function formatLegReason(
-  leg: OptimizerTransferLegOut,
-  locale: Locale,
-  v2: ReturnType<typeof getDictionary>["planner"]["doctorSuggest"]["v2"]
-): string {
-  const m = leg.reason_meta ?? {};
-  switch (leg.reason_code) {
-    case "funding_enabler": {
-      const fundedName =
-        locale === "ar"
-          ? String(m.funded_player_name_ar || m.funded_player_name || "")
-          : String(m.funded_player_name || "");
-      const cashTenths = Number(m.cash_freed_tenths ?? 0);
-      return format(v2.reasonFundingEnabler, {
-        player: fundedName,
-        cash: (Math.max(0, cashTenths) / 10).toFixed(1),
-      });
-    }
-    case "injury_replacement":
-      return v2.reasonInjury;
-    case "blank_gw_cover":
-      return format(v2.reasonBlankGw, { gw: Number(m.out_gw ?? 0) });
-    case "double_gw_target":
-      return format(v2.reasonDoubleGw, { gw: Number(m.dgw ?? 0) });
-    case "captaincy_upgrade":
-      return format(v2.reasonCaptaincy, {
-        xp: Number(m.captain_xp ?? leg.in_player.gw_xp).toFixed(1),
-      });
-    case "clean_sheet_odds":
-      return format(v2.reasonCleanSheet, { pct: Number(m.cs_pct ?? 0) });
-    case "goal_threat_odds":
-      return format(v2.reasonGoalThreat, { pct: Number(m.goal_pct ?? 0) });
-    case "fixture_swing":
-      return format(v2.reasonFixtureSwing, {
-        green: Number(m.green_gws ?? 3),
-        total: Number(m.horizon_len ?? 6),
-      });
-    case "elite_consensus_buy":
-      return format(v2.reasonEliteBuy, {
-        pct: Number(m.elite_own_pct ?? 0),
-      });
-    case "starter_upgrade":
-    default:
-      if (leg.weighted_5gw_xp_delta <= 0.05) {
-        return v2.reasonSquadRebalance;
-      }
-      if (m.is_gw0_starter === false) {
-        return format(v2.reasonSquadDepth, {
-          gain: leg.weighted_5gw_xp_delta.toFixed(1),
-        });
-      }
-      return format(v2.reasonStarterUpgrade, {
-        gain: leg.weighted_5gw_xp_delta.toFixed(1),
-      });
-  }
-}
-
-function formatChipMetric(
-  ev: ChipEvaluationDetailOut,
-  v2: ReturnType<typeof getDictionary>["planner"]["doctorSuggest"]["v2"]
-): string {
-  const val =
-    ev.chip === "wildcard" || ev.chip === "free_hit"
-      ? `${ev.score_value >= 0 ? "+" : ""}${ev.score_value.toFixed(1)}`
-      : ev.score_value.toFixed(1);
-  const thr = ev.threshold.toFixed(1);
-  if (ev.chip === "wildcard") return format(v2.chipMetricWc, { val, thr });
-  if (ev.chip === "free_hit") return format(v2.chipMetricFh, { val, thr });
-  if (ev.chip === "bench_boost") return format(v2.chipMetricBb, { val, thr });
-  return format(v2.chipMetricTc, { val, thr });
-}
-
-function formatChipReason(
-  ev: ChipEvaluationDetailOut,
-  v2: ReturnType<typeof getDictionary>["planner"]["doctorSuggest"]["v2"]
-): string {
-  if (!ev.available) return v2.chipUnavailable;
-  if (!ev.triggered) return v2.chipReasonSave;
-  switch (ev.reason_code) {
-    case "wc_xp_surge":
-      return format(v2.chipReasonWcXp, { val: ev.score_value.toFixed(1) });
-    case "wc_squad_crisis":
-      return format(v2.chipReasonWcCrisis, {
-        count: Number(ev.meta?.problems_count ?? 4),
-      });
-    case "fh_blank_gw_crisis":
-      return format(v2.chipReasonFhBgw, {
-        count: Number(ev.meta?.playing_starters ?? 0),
-      });
-    case "fh_ceiling_surge":
-      return format(v2.chipReasonFhSurge, { val: ev.score_value.toFixed(1) });
-    case "bb_dgw_trigger":
-    case "bb_high_bench_xp":
-      return format(v2.chipReasonBbTrigger, { val: ev.score_value.toFixed(1) });
-    case "tc_dgw_captain_monster":
-    case "tc_late_season_sgw_haul":
-    case "tc_dgw_monster":
-    case "tc_late_season_sgw":
-      return format(v2.chipReasonTcTrigger, { val: ev.score_value.toFixed(1) });
-    default:
-      return v2.chipReasonSave;
   }
 }
 
@@ -375,8 +271,12 @@ function formatMiniFixtureTile(
     };
   }
   const fx = fixtures[0]!;
+  const label =
+    fixtures.length > 1
+      ? `${fx.opponentShort.toUpperCase()}+`
+      : `${fx.opponentShort.toUpperCase()} ${fx.isHome ? homeCode : awayCode}`;
   return {
-    label: `${fx.opponentShort.toUpperCase()} ${fx.isHome ? homeCode : awayCode}`,
+    label,
     fdrClass: FDR_PILL_CLASSES[fx.difficulty] ?? "bg-fdr-3 text-navy",
   };
 }
@@ -447,6 +347,12 @@ export function DoctorSuggestPanel({
   const [unlockPosFilter, setUnlockPosFilter] = useState<UnlockPosFilter>(0);
   const [selectedTargetId, setSelectedTargetId] = useState<number | null>(null);
   const deferredUnlockSearch = useDeferredValue(unlockSearch);
+
+  // Reset inline confirmation whenever the active Gameweek changes so moves can never apply across GWs
+  useEffect(() => {
+    setConfirmOpen(false);
+    setApplyWithOptimalXi(false);
+  }, [gwState.gameweekId]);
 
   const playerMap = useMemo(
     () => new Map(dataset.players.map((p) => [p.id, p])),
@@ -577,10 +483,62 @@ export function DoctorSuggestPanel({
   ]);
 
   const suggest = optimizerBundle?.suggest ?? null;
-  const chips = optimizerBundle?.chips ?? null;
+
+  const maxSuggestGw = getDoctorSuggestMaxGw(baseGw);
+  const isGwWithinSuggestWindow = isDoctorSuggestAvailableForGw(
+    gwState.gameweekId,
+    baseGw
+  );
+
+  // Derive Captain + honest Differential Captain (or Alt Captain) from post-transfer Starting XI
+  const captainPair = useMemo(() => {
+    if (!suggest) return null;
+    const capPlayer = playerMap.get(suggest.captain_id) ?? null;
+    const xiCandidates = suggest.starting_xi_ids
+      .map((id) => playerMap.get(id))
+      .filter(
+        (p): p is PlannerPlayer =>
+          p !== undefined &&
+          p.id !== suggest.captain_id &&
+          p.position.id !== 1
+      );
+
+    const trueDiffs = xiCandidates
+      .filter((p) => (p.selectedByPercent ?? 100) < TRUE_DIFFERENTIAL_MAX_OWN)
+      .sort(
+        (a, b) => getPlayerGwXpts(b, suggest.gw) - getPlayerGwXpts(a, suggest.gw)
+      );
+
+    const fallbackAlt =
+      playerMap.get(suggest.vice_captain_id) ??
+      [...xiCandidates].sort(
+        (a, b) => getPlayerGwXpts(b, suggest.gw) - getPlayerGwXpts(a, suggest.gw)
+      )[0] ??
+      null;
+
+    const diffPlayer = trueDiffs[0] ?? fallbackAlt;
+    const isTrueDiff = Boolean(
+      diffPlayer &&
+        (diffPlayer.selectedByPercent ?? 100) < TRUE_DIFFERENTIAL_MAX_OWN
+    );
+
+    return {
+      capPlayer,
+      diffPlayer:
+        diffPlayer && diffPlayer.id !== capPlayer?.id ? diffPlayer : null,
+      isTrueDiff,
+    };
+  }, [suggest, playerMap]);
 
   const handleConfirmApplyPlan = () => {
-    if (!suggest || suggest.transfers.length === 0) return;
+    if (
+      !suggest ||
+      suggest.transfers.length === 0 ||
+      suggest.gw !== gwState.gameweekId ||
+      !isGwWithinSuggestWindow
+    ) {
+      return;
+    }
     const moves: PlannerTransferMove[] = suggest.transfers.map((leg) => ({
       outId: leg.out_player.player_id,
       inId: leg.in_player.player_id,
@@ -605,12 +563,6 @@ export function DoctorSuggestPanel({
     setConfirmOpen(false);
     setApplyWithOptimalXi(false);
   };
-
-  const maxSuggestGw = getDoctorSuggestMaxGw(baseGw);
-  const isGwWithinSuggestWindow = isDoctorSuggestAvailableForGw(
-    gwState.gameweekId,
-    baseGw
-  );
 
   if (!isGwWithinSuggestWindow) {
     return (
@@ -643,7 +595,7 @@ export function DoctorSuggestPanel({
               onClick={() => onJumpToGw(baseGw)}
               className="mt-4 inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-navy px-4 py-2 text-xs font-extrabold text-pitch shadow-xs transition-all hover:bg-navy-light active:translate-y-px active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
             >
-              <Sparkles aria-hidden="true" className="size-3.5 shrink-0" />
+              <DoctorSuggestIcon className="size-4 shrink-0" />
               <span>{format(v2.unavailableGwCta, { gw: baseGw })}</span>
             </button>
           ) : null}
@@ -656,7 +608,7 @@ export function DoctorSuggestPanel({
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
         <div className="inline-flex size-11 items-center justify-center rounded-2xl bg-navy/8 text-navy">
-          <Sparkles aria-hidden="true" className="size-5" />
+          <DoctorSuggestIcon className="size-5" />
         </div>
         <h3 className="font-heading text-sm font-extrabold text-navy">
           {v2.incompleteTitle}
@@ -670,7 +622,7 @@ export function DoctorSuggestPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      {/* Clean 2-Tab Sub-Mode Switcher (`GW Plan` | `Get Player`) */}
+      {/* Clean 2-Tab Sub-Mode Switcher (`خطة الجولة` | `ضم لاعب`) */}
       <div className="shrink-0 border-b border-border bg-slate-50/80 px-3 py-2">
         <div className="fdr-segmented-track grid grid-cols-2 gap-1 rounded-xl p-1">
           {(
@@ -692,7 +644,7 @@ export function DoctorSuggestPanel({
               )}
             >
               {tab.id === "advice" ? (
-                <Sparkles aria-hidden="true" className="size-3.5 shrink-0" />
+                <GwPlanTacticalIcon className="size-3.5 shrink-0" />
               ) : (
                 <Route aria-hidden="true" className="size-3.5 shrink-0" />
               )}
@@ -723,7 +675,7 @@ export function DoctorSuggestPanel({
               </div>
             ) : null}
 
-            {/* Active Lock / Exclude Constraint Strip (visible immediately above cards) */}
+            {/* Active Lock / Exclude Constraint Strip */}
             {totalConstraints > 0 ? (
               <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-navy/15 bg-slate-50 px-2.5 py-2">
                 {lockedIds.map((pid) => {
@@ -736,7 +688,10 @@ export function DoctorSuggestPanel({
                       onClick={() => onToggleDoctorLock?.(pid)}
                       className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-pitch-strong/30 bg-pitch/15 px-2 py-0.5 text-micro font-bold text-navy hover:bg-pitch/25"
                     >
-                      <Lock aria-hidden="true" className="size-3 text-pitch-strong" />
+                      <Lock
+                        aria-hidden="true"
+                        className="size-3 text-pitch-strong"
+                      />
                       <span>
                         {v2.lockedTag}: {displayName(pid, p.webName, p.webNameAr)}
                       </span>
@@ -756,7 +711,8 @@ export function DoctorSuggestPanel({
                     >
                       <Ban aria-hidden="true" className="size-3" />
                       <span>
-                        {v2.excludedTag}: {displayName(pid, p.webName, p.webNameAr)}
+                        {v2.excludedTag}:{" "}
+                        {displayName(pid, p.webName, p.webNameAr)}
                       </span>
                       <X aria-hidden="true" className="size-3 opacity-65" />
                     </button>
@@ -775,15 +731,22 @@ export function DoctorSuggestPanel({
               </div>
             ) : null}
 
-            {/* Calm Shimmer Loading State */}
+            {/* Clean Light Shimmer Loading State */}
             {isLoading && !suggest ? (
-              <div className="doctor-verdict-navy rounded-2xl p-4 text-white">
-                <div className="flex items-center gap-2 text-xs font-extrabold text-pitch">
-                  <RefreshCw aria-hidden="true" className="size-3.5 animate-spin" />
-                  <span>{format(v2.solvingTitle, { gw: gwState.gameweekId })}</span>
+              <div className="rounded-2xl border border-border bg-slate-50/90 p-4">
+                <div className="flex items-center gap-2 text-xs font-extrabold text-navy">
+                  <RefreshCw
+                    aria-hidden="true"
+                    className="size-3.5 animate-spin text-pitch-strong"
+                  />
+                  <span>
+                    {format(v2.solvingTitle, { gw: gwState.gameweekId })}
+                  </span>
                 </div>
-                <p className="mt-1.5 text-xs text-white/75">{v2.solvingSub}</p>
-                <div className="doctor-analyzing-shimmer mt-3 h-2 w-full rounded-full" />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {v2.solvingSub}
+                </p>
+                <div className="doctor-analyzing-shimmer mt-3 h-1.5 w-full rounded-full" />
               </div>
             ) : null}
 
@@ -807,209 +770,213 @@ export function DoctorSuggestPanel({
               </div>
             ) : null}
 
-            {/* Authoritative Python HiGHS Verdict Card */}
+            {/* Redesigned Clean Doctor Plan Body */}
             {suggest ? (
               <div className="doctor-panel-enter space-y-3">
+                {/* 1. Light Compact Verdict Summary (Doctor Fantasy voice, zero heavy navy wall) */}
                 {(() => {
                   const { title, subtitle } = formatVerdictCopy(suggest, v2);
-                  const capPlayer = playerMap.get(suggest.captain_id);
-                  const vcPlayer = playerMap.get(suggest.vice_captain_id);
-                  const horizonCount = Math.max(1, suggest.horizon_gws.length);
-                  const hasMoves = suggest.transfers.length > 0;
-
                   return (
-                    <div className="doctor-verdict-navy relative overflow-hidden rounded-2xl p-4 text-white">
+                    <div className="relative overflow-hidden rounded-2xl border border-border bg-card p-3.5 shadow-xs">
                       {isLoading ? (
                         <div className="doctor-analyzing-shimmer absolute inset-x-0 top-0 h-1" />
-                      ) : null}
-
-                      {/* Top Badges Row (clean single analysis horizon badge) */}
+                      ) : (
+                        <div
+                          aria-hidden="true"
+                          className={cn(
+                            "absolute inset-x-0 top-0 h-0.5",
+                            suggest.transfers.length > 0
+                              ? "bg-pitch"
+                              : "bg-navy/20"
+                          )}
+                        />
+                      )}
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-2.5 py-0.5 text-micro font-extrabold tracking-wide text-pitch">
-                          <Sparkles aria-hidden="true" className="size-3" />
-                          <span>
-                            {format(copy.verdict.badge, { gw: suggest.gw })}
-                          </span>
-                        </span>
-                        <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-micro font-bold text-white/85 tabular-nums">
-                          {horizonCount === 1
-                            ? v2.engineBadgeSingle
-                            : format(v2.engineBadge, { gws: horizonCount })}
-                        </span>
-                      </div>
-
-                      {/* Headline & Concise Doctor Verdict */}
-                      <h3 className="mt-2.5 font-heading text-base font-extrabold leading-snug text-white">
-                        {title}
-                      </h3>
-                      <p className="mt-1 text-xs leading-relaxed text-white/80">
-                        {subtitle}
-                      </p>
-
-                      {/* 4-Metric Impact Bar */}
-                      <div className="mt-3 grid grid-cols-4 gap-1.5 rounded-xl bg-white/8 p-2 text-center">
-                        <div>
-                          <div className="text-[length:var(--text-gw-sub)] font-bold text-white/65">
-                            {format(v2.horizonLabel, { gws: horizonCount })}
-                          </div>
-                          <div
-                            dir="ltr"
-                            className="mt-0.5 font-heading text-xs font-extrabold text-pitch tabular-nums"
-                          >
-                            {suggest.weighted_5gw_net_gain >= 0 ? "+" : ""}
-                            {suggest.weighted_5gw_net_gain.toFixed(1)}
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-[length:var(--text-gw-sub)] font-bold text-white/65">
-                            {format(v2.gwGainLabel, { gw: suggest.gw })}
-                          </div>
-                          <div
-                            dir="ltr"
-                            className="mt-0.5 font-heading text-xs font-extrabold text-white tabular-nums"
-                          >
-                            {suggest.gw1_net_gain >= 0 ? "+" : ""}
-                            {suggest.gw1_net_gain.toFixed(1)}
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-[length:var(--text-gw-sub)] font-bold text-white/65">
-                            {v2.bankAfterLabel}
-                          </div>
-                          <div
-                            dir="ltr"
-                            className="mt-0.5 font-heading text-xs font-extrabold text-white tabular-nums"
-                          >
-                            {format(copy.verdict.bankPill, {
-                              value: (suggest.remaining_bank / 10).toFixed(1),
-                            })}
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-[length:var(--text-gw-sub)] font-bold text-white/65">
-                            {format(v2.ftAfterLabel, {
-                              gw: Math.min(FPL_FINAL_GW, suggest.gw + 1),
-                            })}
-                          </div>
-                          <div className="mt-0.5 font-heading text-xs font-extrabold text-white tabular-nums">
-                            {formatFtCount(suggest.free_transfers_after, v2)}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Projected Formation & Captaincy Strip */}
-                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2.5 text-micro font-bold text-white/80">
-                        <span className="tabular-nums">
-                          {format(v2.formationLine, {
-                            formation: suggest.formation,
-                            pts: suggest.gw1_xi_xp_after.toFixed(1),
-                          })}
-                        </span>
-                        {capPlayer && vcPlayer ? (
-                          <span className="inline-flex items-center gap-1 text-pitch">
-                            <Crown aria-hidden="true" className="size-3" />
-                            <span>
-                              {format(v2.captainLine, {
-                                captain: displayName(
-                                  capPlayer.id,
-                                  capPlayer.webName,
-                                  capPlayer.webNameAr
-                                ),
-                                vice: displayName(
-                                  vcPlayer.id,
-                                  vcPlayer.webName,
-                                  vcPlayer.webNameAr
-                                ),
-                              })}
-                            </span>
+                        <h3 className="font-heading text-base font-extrabold leading-snug text-navy">
+                          {title}
+                        </h3>
+                        {suggest.hit_cost > 0 ? (
+                          <span className="rounded-full border border-warning/40 bg-warning/15 px-2.5 py-0.5 text-micro font-extrabold text-navy tabular-nums">
+                            {format(v2.hitCostTag, { pts: suggest.hit_cost })}
                           </span>
                         ) : null}
                       </div>
-
-                      {/* Apply CTA or Inline Review & Apply Confirmation */}
-                      {hasMoves ? (
-                        <div className="mt-3">
-                          {!confirmOpen ? (
-                            <button
-                              type="button"
-                              disabled={isLoading}
-                              onClick={() => setConfirmOpen(true)}
-                              className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-pitch px-4 py-2 text-xs font-extrabold text-navy shadow-sm transition-transform hover:brightness-105 active:translate-y-px disabled:cursor-wait disabled:opacity-60"
-                            >
-                              <Check aria-hidden="true" className="size-4 stroke-3" />
-                              <span>
-                                {suggest.chip_mode === "wildcard" ||
-                                suggest.chip_mode === "free_hit"
-                                  ? format(v2.applyRebuildCta, {
-                                      chip: chipDisplayName(
-                                        suggest.chip_mode,
-                                        v2
-                                      ),
-                                      count: suggest.transfers.length,
-                                    })
-                                  : format(v2.applyMovesCta, {
-                                      count: suggest.transfers.length,
-                                    })}
-                              </span>
-                              {suggest.hit_cost > 0 ? (
-                                <span className="rounded-md bg-navy/15 px-1.5 py-0.5 text-micro font-extrabold text-navy">
-                                  {format(v2.hitCostTag, {
-                                    pts: suggest.hit_cost,
-                                  })}
-                                </span>
-                              ) : null}
-                            </button>
-                          ) : (
-                            <div className="rounded-xl border border-pitch/35 bg-white/10 p-3">
-                              <p className="text-xs font-extrabold text-white">
-                                {format(v2.confirmApplyTitle, {
-                                  gw: suggest.gw,
-                                })}
-                              </p>
-                              <label className="mt-2 flex cursor-pointer items-center gap-2 text-micro font-bold text-white/85">
-                                <input
-                                  type="checkbox"
-                                  checked={applyWithOptimalXi}
-                                  onChange={(e) =>
-                                    setApplyWithOptimalXi(e.target.checked)
-                                  }
-                                  className="size-4 rounded accent-pitch"
-                                />
-                                <span>{v2.confirmOptXiLabel}</span>
-                              </label>
-                              <div className="mt-2.5 flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={handleConfirmApplyPlan}
-                                  className="inline-flex min-h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-pitch px-3 py-1.5 text-xs font-extrabold text-navy hover:brightness-105"
-                                >
-                                  <Check aria-hidden="true" className="size-3.5 stroke-3" />
-                                  <span>{v2.confirmApplyBtn}</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmOpen(false)}
-                                  className="inline-flex min-h-9 cursor-pointer items-center justify-center rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold text-white hover:bg-white/20"
-                                >
-                                  {v2.cancelBtn}
-                                </button>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      ) : null}
+                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                        {subtitle}
+                      </p>
                     </div>
                   );
                 })()}
 
-                {/* Transfer Legs with Honest Reason Tags & Keep / Exclude Controls */}
+                {/* 2. Side-by-Side Captain & Differential Captain Cards */}
+                {captainPair && captainPair.capPlayer ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    {/* Best Captain Card */}
+                    {(() => {
+                      const cap = captainPair.capPlayer;
+                      const capName = displayName(
+                        cap.id,
+                        cap.webName,
+                        cap.webNameAr
+                      );
+                      const capXp = getPlayerGwXpts(cap, suggest.gw);
+                      const capFx = formatMiniFixtureTile(
+                        dataset.teamFixtures[cap.team.id]?.[suggest.gw] ?? [],
+                        homeCode,
+                        awayCode,
+                        bgwLabel
+                      );
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => onOpenPlayerDossier(cap.id)}
+                          className="flex cursor-pointer flex-col justify-between rounded-2xl border border-gold/45 bg-card p-2.5 text-start shadow-xs transition-all hover:border-gold hover:bg-slate-50/70 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-gold-soft px-2 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-navy">
+                              <Crown
+                                aria-hidden="true"
+                                className="size-3 text-gold-strong"
+                              />
+                              <span>{v2.captainCardTitle}</span>
+                            </span>
+                            <span
+                              dir="ltr"
+                              className="font-heading text-micro font-extrabold text-pitch-strong tabular-nums"
+                            >
+                              {format(dictionary.planner.pitch.xptsUnit, {
+                                pts: capXp.toFixed(1),
+                              })}
+                            </span>
+                          </div>
+
+                          <div className="mt-2.5 flex items-center gap-2">
+                            <PlayerImage
+                              code={cap.code}
+                              alt={capName}
+                              size={40}
+                              className="size-9 shrink-0 rounded-full ring-2 ring-gold/65"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-xs font-extrabold text-navy">
+                                {capName}
+                              </div>
+                              <div className="mt-1 flex items-center gap-1">
+                                <TeamBadge
+                                  code={cap.team.code}
+                                  shortName={cap.team.shortName}
+                                  className="size-3.5 shrink-0"
+                                />
+                                <span
+                                  dir="ltr"
+                                  className={cn(
+                                    "rounded px-1.5 py-0.5 font-heading text-[length:var(--text-gw-sub)] leading-none font-extrabold whitespace-nowrap uppercase",
+                                    capFx.fdrClass
+                                  )}
+                                >
+                                  {capFx.label}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })()}
+
+                    {/* Differential / Alt Captain Card */}
+                    {captainPair.diffPlayer ? (
+                      (() => {
+                        const diff = captainPair.diffPlayer;
+                        const diffName = displayName(
+                          diff.id,
+                          diff.webName,
+                          diff.webNameAr
+                        );
+                        const diffXp = getPlayerGwXpts(diff, suggest.gw);
+                        const diffFx = formatMiniFixtureTile(
+                          dataset.teamFixtures[diff.team.id]?.[suggest.gw] ??
+                            [],
+                          homeCode,
+                          awayCode,
+                          bgwLabel
+                        );
+                        const ownPct = (diff.selectedByPercent ?? 0).toFixed(1);
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => onOpenPlayerDossier(diff.id)}
+                            className="flex cursor-pointer flex-col justify-between rounded-2xl border border-pitch-strong/30 bg-card p-2.5 text-start shadow-xs transition-all hover:border-pitch-strong/65 hover:bg-slate-50/70 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-pitch-soft px-2 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-pitch-strong">
+                                <Target
+                                  aria-hidden="true"
+                                  className="size-3 shrink-0"
+                                />
+                                <span className="truncate">
+                                  {captainPair.isTrueDiff
+                                    ? v2.diffCaptainCardTitle
+                                    : v2.altCaptainCardTitle}
+                                </span>
+                              </span>
+                              <span
+                                dir="ltr"
+                                className="font-heading text-micro font-extrabold text-pitch-strong tabular-nums"
+                              >
+                                {format(dictionary.planner.pitch.xptsUnit, {
+                                  pts: diffXp.toFixed(1),
+                                })}
+                              </span>
+                            </div>
+
+                            <div className="mt-2.5 flex items-center gap-2">
+                              <PlayerImage
+                                code={diff.code}
+                                alt={diffName}
+                                size={40}
+                                className="size-9 shrink-0 rounded-full ring-2 ring-pitch/55"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="truncate text-xs font-extrabold text-navy">
+                                  {diffName}
+                                </div>
+                                <div className="mt-1 flex flex-wrap items-center gap-1">
+                                  <span
+                                    dir="ltr"
+                                    className={cn(
+                                      "rounded px-1.5 py-0.5 font-heading text-[length:var(--text-gw-sub)] leading-none font-extrabold whitespace-nowrap uppercase",
+                                      diffFx.fdrClass
+                                    )}
+                                  >
+                                    {diffFx.label}
+                                  </span>
+                                  <span
+                                    dir="ltr"
+                                    className="text-[length:var(--text-gw-sub)] font-bold text-muted-foreground tabular-nums"
+                                  >
+                                    {format(v2.captainOwnShort, {
+                                      pct: ownPct,
+                                    })}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })()
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {/* 3. Transfer Cards (OUT on Start/Right in RTL w/ Red Down Arrow | IN on End/Left in RTL w/ Green Up Arrow + 3-GW FDR) */}
                 {suggest.transfers.length > 0 ? (
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     {suggest.hit_cost > 0 ? (
                       <div className="rounded-xl border border-warning/35 bg-warning/10 px-3 py-1.5 text-center text-micro font-extrabold text-navy">
                         {format(v2.hitIncludedNote, { cost: suggest.hit_cost })}
                       </div>
                     ) : null}
+
                     {suggest.transfers.map((leg) => {
                       const outP = playerMap.get(leg.out_player.player_id);
                       const inP = playerMap.get(leg.in_player.player_id);
@@ -1023,156 +990,191 @@ export function DoctorSuggestPanel({
                         leg.in_player.web_name,
                         leg.in_player.web_name_ar
                       );
-                      const reasonText = formatLegReason(leg, locale, v2);
-                      const elitePct = Number(
-                        leg.reason_meta?.elite_own_pct ?? 0
-                      );
-                      const showElitePill =
-                        elitePct >= 15 &&
-                        leg.reason_code !== "elite_consensus_buy" &&
-                        leg.reason_code !== "funding_enabler";
-                      const isEnabler = leg.reason_code === "funding_enabler";
                       const posExcluded =
                         excludedCountByPos[leg.in_player.position_id] ?? 0;
-                      const noStrongerAlts = posExcluded >= MAX_EXCLUDED_PER_POS;
+                      const noStrongerAlts =
+                        posExcluded >= MAX_EXCLUDED_PER_POS;
+
+                      const outNext3 = [0, 1, 2].map((off) =>
+                        formatMiniFixtureTile(
+                          outP
+                            ? (dataset.teamFixtures[outP.team.id]?.[
+                                suggest.gw + off
+                              ] ?? [])
+                            : [],
+                          homeCode,
+                          awayCode,
+                          bgwLabel
+                        )
+                      );
+                      const inNext3 = [0, 1, 2].map((off) =>
+                        formatMiniFixtureTile(
+                          inP
+                            ? (dataset.teamFixtures[inP.team.id]?.[
+                                suggest.gw + off
+                              ] ?? [])
+                            : [],
+                          homeCode,
+                          awayCode,
+                          bgwLabel
+                        )
+                      );
 
                       return (
                         <div
                           key={`${leg.out_player.player_id}-${leg.in_player.player_id}`}
                           className="doctor-plan-card rounded-2xl border border-border bg-card p-3"
                         >
-                          {/* Out -> In Player Row */}
-                          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                            {/* OUT */}
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onOpenPlayerDossier(leg.out_player.player_id)
-                              }
-                              className="flex min-w-0 cursor-pointer items-center gap-2 text-start hover:opacity-85"
-                            >
-                              {outP ? (
-                                <PlayerImage
-                                  code={outP.code}
-                                  alt={outName}
-                                  size={40}
-                                  className="size-9 shrink-0 rounded-full"
-                                />
-                              ) : null}
-                              <div className="min-w-0">
-                                <div className="truncate text-xs font-extrabold text-danger">
-                                  {outName}
-                                </div>
-                                <div className="flex items-center gap-1 text-[length:var(--text-gw-sub)] font-bold text-muted-foreground tabular-nums">
+                          {/* 2-Column Out (Right in RTL) vs In (Left in RTL) with Arrows & 3-GW FDR */}
+                          <div className="grid grid-cols-2 gap-2.5">
+                            {/* OUT COLUMN */}
+                            <div className="min-w-0">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onOpenPlayerDossier(leg.out_player.player_id)
+                                }
+                                className="flex w-full min-w-0 cursor-pointer items-center gap-2 text-start hover:opacity-85"
+                              >
+                                <div className="relative shrink-0">
                                   {outP ? (
-                                    <TeamBadge
-                                      code={outP.team.code}
-                                      shortName={outP.team.shortName}
-                                      className="size-3.5"
+                                    <PlayerImage
+                                      code={outP.code}
+                                      alt={outName}
+                                      size={40}
+                                      className="size-9 rounded-full ring-1 ring-danger/35"
                                     />
                                   ) : null}
-                                  <span>{leg.out_player.team_short}</span>
-                                  <span>·</span>
-                                  <span dir="ltr">
-                                    {format(copy.verdict.bankPill, {
-                                      value: (leg.out_selling_price / 10).toFixed(1),
-                                    })}
+                                  <span
+                                    aria-hidden="true"
+                                    className="absolute -bottom-0.5 -end-0.5 inline-flex size-4 items-center justify-center rounded-full bg-danger text-white shadow-xs"
+                                  >
+                                    <ArrowDown className="size-2.5 stroke-3" />
                                   </span>
                                 </div>
-                              </div>
-                            </button>
-
-                            <ArrowRight
-                              aria-hidden="true"
-                              className="size-4 shrink-0 text-navy/45 rtl:rotate-180"
-                            />
-
-                            {/* IN */}
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onOpenPlayerDossier(leg.in_player.player_id)
-                              }
-                              className="flex min-w-0 cursor-pointer items-center gap-2 text-start hover:opacity-85"
-                            >
-                              {inP ? (
-                                <PlayerImage
-                                  code={inP.code}
-                                  alt={inName}
-                                  size={40}
-                                  className="size-9 shrink-0 rounded-full ring-2 ring-pitch/60"
-                                />
-                              ) : null}
-                              <div className="min-w-0">
-                                <div className="truncate text-xs font-extrabold text-navy">
-                                  {inName}
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1">
+                                    <span className="truncate text-xs font-extrabold text-danger">
+                                      {outName}
+                                    </span>
+                                  </div>
+                                  <div className="mt-0.5 flex items-center gap-1 text-[length:var(--text-gw-sub)] font-bold text-muted-foreground tabular-nums">
+                                    {outP ? (
+                                      <TeamBadge
+                                        code={outP.team.code}
+                                        shortName={outP.team.shortName}
+                                        className="size-3.5 shrink-0"
+                                      />
+                                    ) : null}
+                                    <span dir="ltr">
+                                      {format(copy.verdict.bankPill, {
+                                        value: (
+                                          leg.out_selling_price / 10
+                                        ).toFixed(1),
+                                      })}
+                                    </span>
+                                  </div>
                                 </div>
-                                <div className="flex items-center gap-1 text-[length:var(--text-gw-sub)] font-bold text-muted-foreground tabular-nums">
+                              </button>
+
+                              {/* OUT Player Next 3 GWs FDR */}
+                              <div className="mt-2 grid grid-cols-3 gap-1">
+                                {outNext3.map((tile, idx) => (
+                                  <span
+                                    key={idx}
+                                    dir="ltr"
+                                    className={cn(
+                                      "truncate rounded px-1 py-0.5 text-center font-heading text-[length:var(--text-gw-sub)] leading-none font-extrabold uppercase",
+                                      tile.fdrClass
+                                    )}
+                                  >
+                                    {tile.label}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+
+                            {/* IN COLUMN */}
+                            <div className="min-w-0 border-s border-border/75 ps-2.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onOpenPlayerDossier(leg.in_player.player_id)
+                                }
+                                className="flex w-full min-w-0 cursor-pointer items-center gap-2 text-start hover:opacity-85"
+                              >
+                                <div className="relative shrink-0">
                                   {inP ? (
-                                    <TeamBadge
-                                      code={inP.team.code}
-                                      shortName={inP.team.shortName}
-                                      className="size-3.5"
+                                    <PlayerImage
+                                      code={inP.code}
+                                      alt={inName}
+                                      size={40}
+                                      className="size-9 rounded-full ring-2 ring-pitch/65"
                                     />
                                   ) : null}
-                                  <span>{leg.in_player.team_short}</span>
-                                  <span>·</span>
-                                  <span dir="ltr">
-                                    {format(copy.verdict.bankPill, {
-                                      value: (leg.in_cost / 10).toFixed(1),
-                                    })}
+                                  <span
+                                    aria-hidden="true"
+                                    className="absolute -bottom-0.5 -end-0.5 inline-flex size-4 items-center justify-center rounded-full bg-pitch text-navy shadow-xs"
+                                  >
+                                    <ArrowUp className="size-2.5 stroke-3" />
                                   </span>
                                 </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1">
+                                    <span className="truncate text-xs font-extrabold text-navy">
+                                      {inName}
+                                    </span>
+                                  </div>
+                                  <div className="mt-0.5 flex items-center gap-1 text-[length:var(--text-gw-sub)] font-bold text-muted-foreground tabular-nums">
+                                    {inP ? (
+                                      <TeamBadge
+                                        code={inP.team.code}
+                                        shortName={inP.team.shortName}
+                                        className="size-3.5 shrink-0"
+                                      />
+                                    ) : null}
+                                    <span dir="ltr">
+                                      {format(copy.verdict.bankPill, {
+                                        value: (leg.in_cost / 10).toFixed(1),
+                                      })}
+                                    </span>
+                                  </div>
+                                </div>
+                              </button>
+
+                              {/* IN Player Next 3 GWs FDR */}
+                              <div className="mt-2 grid grid-cols-3 gap-1">
+                                {inNext3.map((tile, idx) => (
+                                  <span
+                                    key={idx}
+                                    dir="ltr"
+                                    className={cn(
+                                      "truncate rounded px-1 py-0.5 text-center font-heading text-[length:var(--text-gw-sub)] leading-none font-extrabold uppercase",
+                                      tile.fdrClass
+                                    )}
+                                  >
+                                    {tile.label}
+                                  </span>
+                                ))}
                               </div>
-                            </button>
+                            </div>
                           </div>
 
-                          {/* Honest Reason Pill + Delta */}
+                          {/* Single Clean Bottom Row: Keep / Other Target + Clear Expected Points */}
                           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5 border-t border-border/70 pt-2">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span
-                                className={cn(
-                                  "inline-flex items-center rounded-md px-2 py-0.5 text-micro font-extrabold",
-                                  isEnabler
-                                    ? "bg-slate-100 text-navy"
-                                    : "bg-pitch/15 text-pitch-strong"
-                                )}
-                              >
-                                {reasonText}
-                              </span>
-                              {showElitePill ? (
-                                <span className="inline-flex items-center rounded-md bg-navy/8 px-1.5 py-0.5 text-micro font-bold text-navy tabular-nums">
-                                  {format(v2.eliteOwnPill, { pct: elitePct })}
-                                </span>
-                              ) : null}
-                            </div>
-                            <span
-                              dir="ltr"
-                              className={cn(
-                                "font-heading text-xs font-extrabold tabular-nums",
-                                leg.weighted_5gw_xp_delta >= 0
-                                  ? "text-pitch-strong"
-                                  : "text-muted-foreground"
-                              )}
-                            >
-                              {format(dictionary.planner.pitch.xptsUnit, {
-                                pts: `${leg.weighted_5gw_xp_delta >= 0 ? "+" : ""}${leg.weighted_5gw_xp_delta.toFixed(1)}`,
-                              })}
-                            </span>
-                          </div>
-
-                          {/* Tactile Keep / Other Target Controls */}
-                          {onToggleDoctorLock || onToggleDoctorExclude ? (
-                            <div className="mt-2 flex items-center gap-1.5">
                               {onToggleDoctorLock ? (
                                 <button
                                   type="button"
                                   onClick={() =>
                                     onToggleDoctorLock(leg.out_player.player_id)
                                   }
-                                  className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-lg border border-border bg-slate-50 px-2 py-0.5 text-micro font-bold text-navy/80 transition-colors hover:border-navy/30 hover:text-navy"
+                                  className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-lg border border-border bg-slate-50 px-2 py-0.5 text-micro font-bold text-navy/85 transition-colors hover:border-navy/30 hover:text-navy"
                                 >
-                                  <Lock aria-hidden="true" className="size-3" />
+                                  <Lock
+                                    aria-hidden="true"
+                                    className="size-3"
+                                  />
                                   <span>
                                     {format(v2.keepPlayerBtn, {
                                       name: outName,
@@ -1193,7 +1195,7 @@ export function DoctorSuggestPanel({
                                     "inline-flex min-h-7 items-center gap-1 rounded-lg border px-2 py-0.5 text-micro font-bold transition-colors",
                                     noStrongerAlts
                                       ? "cursor-not-allowed border-border/70 bg-slate-100 text-muted-foreground"
-                                      : "cursor-pointer border-border bg-slate-50 text-navy/80 hover:border-danger/40 hover:text-danger"
+                                      : "cursor-pointer border-border bg-slate-50 text-navy/85 hover:border-danger/40 hover:text-danger"
                                   )}
                                 >
                                   <Ban aria-hidden="true" className="size-3" />
@@ -1205,14 +1207,28 @@ export function DoctorSuggestPanel({
                                 </button>
                               ) : null}
                             </div>
-                          ) : null}
+
+                            <span
+                              dir="ltr"
+                              className={cn(
+                                "inline-flex items-center rounded-lg px-2 py-1 font-heading text-xs font-extrabold tabular-nums",
+                                leg.weighted_5gw_xp_delta > 0
+                                  ? "bg-pitch-soft text-pitch-strong"
+                                  : "bg-slate-100 text-muted-foreground"
+                              )}
+                            >
+                              {format(dictionary.planner.pitch.xptsUnit, {
+                                pts: `${leg.weighted_5gw_xp_delta >= 0 ? "+" : ""}${leg.weighted_5gw_xp_delta.toFixed(1)}`,
+                              })}
+                            </span>
+                          </div>
                         </div>
                       );
                     })}
                   </div>
                 ) : null}
 
-                {/* Rotation & Minutes Watch Alerts (including Admin `doctor_note`) */}
+                {/* 4. Rotation & Minutes Alerts (shown ONLY when active alerts exist) */}
                 {suggest.rotation_alerts.length > 0 ? (
                   <div className="rounded-2xl border border-warning/35 bg-warning/10 p-3">
                     <div className="flex items-center gap-1.5 text-xs font-extrabold text-navy">
@@ -1269,106 +1285,72 @@ export function DoctorSuggestPanel({
                   </div>
                 ) : null}
 
-                {/* Chip Strategy Card (SAVE by default, strict triggers + 1-click WC/FH preview) */}
-                {chips ? (
-                  <div className="rounded-2xl border border-border bg-card p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 text-xs font-extrabold text-navy">
-                        {chips.recommended_chip === "save" ? (
-                          <ShieldCheck
-                            aria-hidden="true"
-                            className="size-4 text-pitch-strong"
-                          />
-                        ) : (
-                          <Zap
-                            aria-hidden="true"
-                            className="size-4 text-warning"
-                          />
-                        )}
-                        <span>
-                          {format(v2.chipsCardTitle, { gw: chips.gw })}
-                        </span>
-                      </div>
-                      <span
-                        className={cn(
-                          "rounded-full px-2.5 py-0.5 text-micro font-extrabold",
-                          chips.recommended_chip === "save"
-                            ? "bg-slate-100 text-navy"
-                            : "bg-pitch/20 text-pitch-strong"
-                        )}
+                {/* 5. Clean Bottom Apply CTA + Inline Confirmation Tray */}
+                {suggest.transfers.length > 0 ? (
+                  <div className="pt-0.5">
+                    {!confirmOpen ? (
+                      <button
+                        type="button"
+                        disabled={isLoading}
+                        onClick={() => setConfirmOpen(true)}
+                        className="btn-tactile-pitch inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-extrabold shadow-xs transition-all active:translate-y-px active:scale-[0.985] disabled:cursor-wait disabled:opacity-60"
                       >
-                        {chips.recommended_chip === "save"
-                          ? v2.chipsSaveTitle
-                          : format(v2.chipsPlayTitle, {
-                              chip: chipDisplayName(chips.recommended_chip, v2),
-                            })}
-                      </span>
-                    </div>
-
-                    {chips.recommended_chip === "save" ? (
-                      <p className="mt-1 text-micro text-muted-foreground">
-                        {format(v2.chipsSaveSub, { gw: chips.gw })}
-                      </p>
-                    ) : null}
-
-                    <div className="mt-2.5 grid grid-cols-2 gap-1.5">
-                      {chips.evaluations.map((ev) => {
-                        const canPreview =
-                          ev.available &&
-                          (ev.chip === "wildcard" || ev.chip === "free_hit");
-                        const isActivePreview = chipPreviewMode === ev.chip;
-                        return (
-                          <div
-                            key={ev.chip}
-                            className={cn(
-                              "rounded-xl border p-2",
-                              ev.triggered
-                                ? "border-pitch-strong/45 bg-pitch/10"
-                                : "border-border/80 bg-slate-50/70"
-                            )}
+                        <Check aria-hidden="true" className="size-4 stroke-3" />
+                        <span>
+                          {suggest.chip_mode === "wildcard" ||
+                          suggest.chip_mode === "free_hit"
+                            ? format(v2.applyRebuildCta, {
+                                chip: chipDisplayName(suggest.chip_mode, v2),
+                                count: suggest.transfers.length,
+                              })
+                            : format(v2.applyMovesCta, {
+                                count: suggest.transfers.length,
+                              })}
+                        </span>
+                        {suggest.hit_cost > 0 ? (
+                          <span className="rounded-md bg-navy/15 px-1.5 py-0.5 text-micro font-extrabold text-navy">
+                            {format(v2.hitCostTag, { pts: suggest.hit_cost })}
+                          </span>
+                        ) : null}
+                      </button>
+                    ) : (
+                      <div className="doctor-panel-enter rounded-2xl border border-navy/15 bg-slate-50 p-3.5 shadow-xs">
+                        <p className="text-xs font-extrabold text-navy">
+                          {format(v2.confirmApplyTitle, { gw: suggest.gw })}
+                        </p>
+                        <label className="mt-2 flex cursor-pointer items-center gap-2 text-micro font-bold text-navy/80">
+                          <input
+                            type="checkbox"
+                            checked={applyWithOptimalXi}
+                            onChange={(e) =>
+                              setApplyWithOptimalXi(e.target.checked)
+                            }
+                            className="size-4 rounded accent-navy"
+                          />
+                          <span>{v2.confirmOptXiLabel}</span>
+                        </label>
+                        <div className="mt-3 flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={handleConfirmApplyPlan}
+                            className="inline-flex min-h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-navy px-3 py-2 text-xs font-extrabold text-pitch shadow-xs transition-colors hover:bg-navy-light active:translate-y-px"
                           >
-                            <div className="flex items-center justify-between gap-1">
-                              <span className="text-micro font-extrabold text-navy">
-                                {chipDisplayName(ev.chip, v2)}
-                              </span>
-                              <span
-                                dir="ltr"
-                                className="text-[length:var(--text-gw-sub)] font-bold text-muted-foreground tabular-nums"
-                              >
-                                {ev.available
-                                  ? formatChipMetric(ev, v2)
-                                  : v2.chipUnavailable}
-                              </span>
-                            </div>
-                            <p className="mt-0.5 text-[length:var(--text-gw-sub)] leading-snug text-muted-foreground">
-                              {formatChipReason(ev, v2)}
-                            </p>
-                            {canPreview ? (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onChangeChipPreviewMode(
-                                    isActivePreview ? "none" : ev.chip
-                                  )
-                                }
-                                className={cn(
-                                  "mt-1.5 inline-flex min-h-7 w-full cursor-pointer items-center justify-center rounded-lg px-2 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold transition-colors",
-                                  isActivePreview
-                                    ? "bg-navy text-pitch"
-                                    : "border border-border bg-white text-navy hover:bg-slate-100"
-                                )}
-                              >
-                                {isActivePreview
-                                  ? v2.chipsExitPreviewBtn
-                                  : format(v2.chipsPreviewBtn, {
-                                      chip: chipDisplayName(ev.chip, v2),
-                                    })}
-                              </button>
-                            ) : null}
-                          </div>
-                        );
-                      })}
-                    </div>
+                            <Check
+                              aria-hidden="true"
+                              className="size-3.5 stroke-3"
+                            />
+                            <span>{v2.confirmApplyBtn}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmOpen(false)}
+                            className="inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-white px-3.5 py-2 text-xs font-bold text-navy transition-colors hover:bg-slate-100"
+                          >
+                            {v2.cancelBtn}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ) : null}
               </div>
@@ -1497,8 +1479,9 @@ export function DoctorSuggestPanel({
                             {next3.map((tile, idx) => (
                               <span
                                 key={idx}
+                                dir="ltr"
                                 className={cn(
-                                  "rounded px-1 py-0.2 text-[length:var(--text-gw-sub)] font-extrabold",
+                                  "rounded px-1 py-0.5 text-[length:var(--text-gw-sub)] leading-none font-extrabold",
                                   tile.fdrClass
                                 )}
                               >
@@ -1509,7 +1492,10 @@ export function DoctorSuggestPanel({
                         </div>
                       </div>
                       <div className="shrink-0 text-end tabular-nums">
-                        <div dir="ltr" className="text-xs font-extrabold text-navy">
+                        <div
+                          dir="ltr"
+                          className="text-xs font-extrabold text-navy"
+                        >
                           {format(copy.verdict.bankPill, {
                             value: (cand.nowCost / 10).toFixed(1),
                           })}

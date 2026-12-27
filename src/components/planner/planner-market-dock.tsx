@@ -16,11 +16,11 @@ import {
   Plus,
   Search,
   SearchX,
-  Sparkles,
   X,
 } from "lucide-react";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import { DoctorSuggestPanel } from "@/components/planner/doctor-suggest-panel";
+import { DoctorSuggestIcon } from "@/components/planner/planner-icons";
 import { PlayerImage } from "@/components/player-image";
 import { PlayerBadges } from "@/components/players/player-badges";
 import { PositionBadge } from "@/components/players/position-badge";
@@ -533,10 +533,9 @@ export function PlannerMarketDock({
                   )}
                 >
                   {tab.id === "smart" ? (
-                    <Sparkles
-                      aria-hidden="true"
+                    <DoctorSuggestIcon
                       className={cn(
-                        "size-3.5 shrink-0",
+                        "size-4 shrink-0",
                         activeTab === "smart" ? "text-pitch" : "text-pitch-strong"
                       )}
                     />

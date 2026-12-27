@@ -1261,11 +1261,11 @@ numeral systems inside one table destroys column scanning.
 | `planner.timeline.nextGwAria` | Next gameweek | الجولة التالية |
 | `planner.timeline.half1EndTag` | H1 End | نهاية الدور ١ |
 | `planner.timeline.half2StartTag` | Chips Reset | تجدد الخواص |
-| `planner.timeline.ftBadge` | {count} FT | {count} تبديلات |
-| `planner.timeline.ftSingle` | 1 Transfer | 1 تبديل |
-| `planner.timeline.ftPlural` | {count} Transfers | {count} تبديلات |
-| `planner.timeline.movesSingle` | 1 Transfer | 1 تبديل |
-| `planner.timeline.movesPlural` | {count} Transfers | {count} تبديلات |
+| `planner.timeline.ftBadge` | {count} FT | {count} مجاني |
+| `planner.timeline.ftSingle` | 1 FT | 1 مجاني |
+| `planner.timeline.ftPlural` | {count} FT | {count} مجاني |
+| `planner.timeline.movesSingle` | 1 Move | 1 تبديل |
+| `planner.timeline.movesPlural` | {count} Moves | {count} تبديلات |
 | `planner.timeline.hitBadge` | {count} Transfers (-{cost}) | {count} تبديلات (-{cost}) |
 | `planner.timeline.movesBadge` | {count} trf | {count} تبديلات |
 
@@ -5941,4 +5941,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6378 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6382 keys, generated from `src/i18n/dictionaries/en.ts`._

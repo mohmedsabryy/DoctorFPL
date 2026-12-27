@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { DoctorFplLogoMark } from "@/components/brand-icons";
+import { DoctorSuggestIcon } from "@/components/planner/planner-icons";
 import { PlayerImage } from "@/components/player-image";
 import { TeamBadge } from "@/components/team-badge";
 import type { Locale } from "@/i18n/config";
@@ -43,33 +44,6 @@ import { cn } from "@/lib/utils";
 
 export type PlannerPitchLens = "xpts" | "next3" | "prices" | "rotation";
 type HaloAlign = "start" | "center" | "end";
-
-/** Bespoke Tactical Playbook Shield Icon for `Doctor Suggest` (`اقتراحات الدكتور`). */
-function DoctorSuggestIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      fill="none"
-      aria-hidden="true"
-      className={className}
-    >
-      <path
-        d="M10 2.2 16.5 4.8v4.9c0 3.9-2.6 6.8-6.5 8.1-3.9-1.3-6.5-4.2-6.5-8.1V4.8L10 2.2Z"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-      <circle cx="7.4" cy="12.2" r="1.35" fill="currentColor" />
-      <path
-        d="M8.5 11.1 12.7 7M10.1 7h2.6v2.6"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 /** Bespoke Tactical Pitch Auto-Tune Icon for `Optimize Team` (`تحسين فريقك`). */
 function OptimizeTeamIcon({
