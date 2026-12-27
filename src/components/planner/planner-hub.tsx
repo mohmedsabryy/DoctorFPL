@@ -62,6 +62,10 @@ import { Spinner } from "@/components/ui/spinner";
 import { dirFor, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import {
+  persistGuestManagerId,
+  readGuestManagerId,
+} from "@/lib/guest-manager";
+import {
   allocateNextEmptySlotToken,
   autoCompleteSquadWithinBudget,
   buildDefaultStarterDraft,
@@ -793,16 +797,76 @@ export function PlannerHub({
         );
       }
 
+      const hasPreloadedGuestSeed =
+        initialLinkedSeedPayload !== null &&
+        initialLinkedSeedPayload.initialSquad.length > 0;
+
+      if (
+        !hasActiveWork &&
+        !hasPreloadedGuestSeed &&
+        initialRequestedManagerId === null
+      ) {
+        const rememberedGuestId = readGuestManagerId();
+        if (rememberedGuestId !== null) {
+          setSyncingLinked(true);
+          void (async () => {
+            const res = await importManagerForPlannerAction(
+              rememberedGuestId,
+              false
+            );
+            setSyncingLinked(false);
+            if (!res.ok) return;
+            const draftName = res.seed.teamName
+              ? format(copy.drafts.linkedDraftName, {
+                  team: res.seed.teamName,
+                })
+              : copy.drafts.defaultDraftName;
+            const hydrated: SavedPlannerDraftDto = {
+              id: "local-1",
+              name: draftName,
+              formation: "3-4-3",
+              isActive: true,
+              updatedAt: new Date().toISOString(),
+              payload: res.payload,
+            };
+            savedBaselineByIdRef.current.set(
+              "local-1",
+              JSON.stringify(res.payload)
+            );
+            setDrafts([hydrated]);
+            setActiveDraftId("local-1");
+            setPayload(res.payload);
+            setActiveGw(res.payload.baseGw);
+            setIsDirty(false);
+            writeGuestLocalDrafts([hydrated]);
+            persistGuestManagerId(
+              res.seed.managerId,
+              res.seed.teamName || null
+            );
+          })();
+          return;
+        }
+      }
+
       try {
         const seenSession = window.sessionStorage.getItem(
           GUEST_WELCOME_SESSION_KEY
         );
-        if (!seenSession && !hasActiveWork && initialRequestedManagerId === null) {
+        if (
+          !seenSession &&
+          !hasActiveWork &&
+          !hasPreloadedGuestSeed &&
+          initialRequestedManagerId === null
+        ) {
           window.sessionStorage.setItem(GUEST_WELCOME_SESSION_KEY, "1");
           setWelcomeModalOpen(true);
         }
       } catch {
-        if (initialRequestedManagerId === null) {
+        if (
+          !hasActiveWork &&
+          !hasPreloadedGuestSeed &&
+          initialRequestedManagerId === null
+        ) {
           setWelcomeModalOpen(true);
         }
       }
@@ -986,6 +1050,7 @@ export function PlannerHub({
       setIsDirty(false);
       if (!isAuthenticated) {
         writeGuestLocalDrafts([hydrated]);
+        persistGuestManagerId(res.seed.managerId, res.seed.teamName || null);
       }
     })();
   }, [
@@ -1318,7 +1383,9 @@ export function PlannerHub({
     seed: PlannerManagerSeed,
     importedPayload: PlannerDraftPayload
   ) => {
-    void seed;
+    if (!linkedManagerId && seed.managerId) {
+      persistGuestManagerId(seed.managerId, seed.teamName || null);
+    }
     setReplacingPlayerId(null);
     setAddingPosId(null);
     setAddingSlotToken(null);

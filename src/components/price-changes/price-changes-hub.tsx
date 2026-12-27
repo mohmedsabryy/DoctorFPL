@@ -33,6 +33,11 @@ import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import { normalizeSearchToken } from "@/lib/player-names";
 import type { PlayerBoardItem, PlayerHistoryItem } from "@/lib/player-types";
 import { formatTenthsPrice } from "@/lib/price-changes-engine";
+import {
+  clearGuestManagerId,
+  persistGuestManagerId,
+  readGuestManagerId,
+} from "@/lib/guest-manager";
 import type {
   ManagerSquadPriceShield,
   PriceChangePlayerItem,
@@ -75,7 +80,6 @@ type DirectionFilter = "all" | "risers" | "fallers" | "locked";
 type TableSortKey = "progress" | "status" | "price" | "speed" | "xpts";
 
 const WATCHLIST_STORAGE_KEY = "dfpl:price-watchlist:v1";
-const GUEST_MANAGER_STORAGE_KEY = "dfpl:price-manager-id:v1";
 const PAGE_BATCH = 40;
 
 function resolveStatusBadge(
@@ -238,14 +242,7 @@ export function PriceChangesHub({
         if (json.data) {
           setShield(json.data);
           if (persistGuest) {
-            try {
-              window.localStorage.setItem(
-                GUEST_MANAGER_STORAGE_KEY,
-                String(managerId)
-              );
-            } catch {
-              // Ignore
-            }
+            persistGuestManagerId(managerId, json.data.teamName || null);
           }
           return true;
         }
@@ -278,13 +275,9 @@ export function PriceChangesHub({
     }
 
     if (!initialShield) {
-      try {
-        const savedId = window.localStorage.getItem(GUEST_MANAGER_STORAGE_KEY);
-        if (savedId && /^\d+$/.test(savedId)) {
-          void fetchManagerShield(Number(savedId), false);
-        }
-      } catch {
-        // Ignore
+      const savedId = readGuestManagerId();
+      if (savedId !== null) {
+        void fetchManagerShield(savedId, false);
       }
     }
   }, [initialShield, fetchManagerShield]);
@@ -344,11 +337,7 @@ export function PriceChangesHub({
     setShield(null);
     setShieldError(null);
     setOnlyMyTeam(false);
-    try {
-      window.localStorage.removeItem(GUEST_MANAGER_STORAGE_KEY);
-    } catch {
-      // Ignore
-    }
+    clearGuestManagerId();
   }, []);
 
   const handleToggleMyTeam = useCallback(() => {

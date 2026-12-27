@@ -29,6 +29,11 @@ import { Input } from "@/components/ui/input";
 import { useIsDesktop } from "@/hooks/use-media-query";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
+import {
+  clearGuestManagerId,
+  persistGuestManagerId,
+  readGuestManagerId,
+} from "@/lib/guest-manager";
 import type {
   InjuriesBoardData,
   InjuryPlayerItem,
@@ -71,8 +76,6 @@ type MainTab = "injuries" | "cards";
 type InjurySubFilter = "all" | "injured" | "doubtful";
 type CardsSubFilter = "all" | "suspended" | "one_away";
 
-const GUEST_MANAGER_STORAGE_KEY = "dfpl:injuries-manager-id:v1";
-const FALLBACK_PRICE_MANAGER_KEY = "dfpl:price-manager-id:v1";
 const PAGE_BATCH = 40;
 
 type ClubOption = {
@@ -265,14 +268,7 @@ export function InjuriesHub({
         if (json.data) {
           setSquad(json.data);
           if (persistGuest) {
-            try {
-              window.localStorage.setItem(
-                GUEST_MANAGER_STORAGE_KEY,
-                String(managerId)
-              );
-            } catch {
-              // Ignore
-            }
+            persistGuestManagerId(managerId, json.data.teamName ?? null);
           }
           return true;
         }
@@ -290,15 +286,9 @@ export function InjuriesHub({
   // Auto-hydrate saved guest FPL ID on mount
   useEffect(() => {
     if (initialSquad) return;
-    try {
-      const savedId =
-        window.localStorage.getItem(GUEST_MANAGER_STORAGE_KEY) ??
-        window.localStorage.getItem(FALLBACK_PRICE_MANAGER_KEY);
-      if (savedId && /^\d+$/.test(savedId)) {
-        void fetchManagerSquad(Number(savedId), false);
-      }
-    } catch {
-      // Ignore
+    const savedId = readGuestManagerId();
+    if (savedId !== null) {
+      void fetchManagerSquad(savedId, false);
     }
   }, [initialSquad, fetchManagerSquad]);
 
@@ -322,11 +312,7 @@ export function InjuriesHub({
   const handleClearTeam = useCallback(() => {
     setSquad(null);
     setOnlyMyTeam(false);
-    try {
-      window.localStorage.removeItem(GUEST_MANAGER_STORAGE_KEY);
-    } catch {
-      // Ignore
-    }
+    clearGuestManagerId();
   }, []);
 
   const ensureCatalogLoaded = useCallback(async () => {

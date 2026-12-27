@@ -7,7 +7,11 @@ import { FplIdDialog } from "@/components/fpl-id-dialog";
 import { localePath, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { isValidManagerId } from "@/lib/fpl-api";
-import { LIVE_MANAGER_COOKIE } from "@/lib/live-tick-types";
+import {
+  HERO_MANAGER_META_KEY,
+  persistGuestManagerId,
+  readGuestManagerId,
+} from "@/lib/guest-manager";
 import { parseFplManagerInput } from "@/lib/profile";
 
 type SavedManagerMeta = {
@@ -15,26 +19,8 @@ type SavedManagerMeta = {
   teamName: string | null;
 };
 
-const GUEST_MANAGER_STORAGE_KEY = "doctorfpl:live:guestManagerId";
-const HERO_MANAGER_META_KEY = "doctorfpl:home:managerMeta";
-const LIVE_MANAGER_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
-
 function persistRememberedManager(id: number, teamName?: string | null): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(GUEST_MANAGER_STORAGE_KEY, String(id));
-    if (teamName !== undefined) {
-      window.localStorage.setItem(
-        HERO_MANAGER_META_KEY,
-        JSON.stringify({ id, teamName })
-      );
-    }
-    const secure = window.location.protocol === "https:" ? "; Secure" : "";
-    // i18n-exempt: HTTP browser cookie attribute header, never rendered.
-    document.cookie = `${LIVE_MANAGER_COOKIE}=${id}; Path=/; Max-Age=${LIVE_MANAGER_COOKIE_MAX_AGE}; SameSite=Lax${secure}`;
-  } catch {
-    // Ignore restricted storage/cookie contexts.
-  }
+  persistGuestManagerId(id, teamName);
 }
 
 function readCachedManagerMeta(
@@ -67,11 +53,8 @@ function readCachedManagerMeta(
     if (fallbackId !== null && isValidManagerId(fallbackId)) {
       return { id: fallbackId, teamName: null };
     }
-    const rawGuest = window.localStorage.getItem(GUEST_MANAGER_STORAGE_KEY);
-    if (rawGuest && /^\d+$/.test(rawGuest.trim())) {
-      const n = Number(rawGuest.trim());
-      if (isValidManagerId(n)) return { id: n, teamName: null };
-    }
+    const storedGuestId = readGuestManagerId();
+    if (storedGuestId !== null) return { id: storedGuestId, teamName: null };
   } catch {
     // Ignore storage read errors.
   }
