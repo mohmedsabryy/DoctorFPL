@@ -75,7 +75,7 @@ def run_sanity_gate(
     max_dgw = 0.0
     gw0_xps: list[float] = []
     def_xp5_by_pid: dict[int, float] = {}
-    gw_set = set(horizon_gws)
+    gw_set = set(horizon_gws[:6])
 
     for row in projections:
         if (

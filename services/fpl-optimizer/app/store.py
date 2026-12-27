@@ -29,6 +29,15 @@ logger = logging.getLogger(__name__)
 XPTS_ACTIVE_VERSION_SETTING = "xpts_active_version_v1"
 ELITE_CONSENSUS_SETTING = "elite_consensus_snapshot_v1"
 DEFAULT_WEIGHTS: tuple[float, ...] = (1.0, 0.88, 0.76, 0.65, 0.54, 0.44)
+DOCTOR_SUGGEST_WINDOW_GWS = 3
+
+
+def max_suggest_gw(snapshot: "OptimizerSnapshot") -> int:
+    return min(38, snapshot.base_gw + DOCTOR_SUGGEST_WINDOW_GWS - 1)
+
+
+def is_gw_within_suggest_window(snapshot: "OptimizerSnapshot", gw: int) -> bool:
+    return snapshot.base_gw <= gw <= max_suggest_gw(snapshot)
 
 
 @dataclass(frozen=True)

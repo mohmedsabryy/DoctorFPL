@@ -38,6 +38,18 @@ function getInternalSecret(): string {
   );
 }
 
+export class OptimizerHttpError extends Error {
+  readonly status: number;
+  readonly detail: string | null;
+
+  constructor(status: number, detail: string | null = null) {
+    super(detail ? `optimizer_http_${status}:${detail}` : `optimizer_http_${status}`);
+    this.name = "OptimizerHttpError";
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
 async function fetchPythonJson<T>(
   path: string,
   options: {
@@ -72,7 +84,16 @@ async function fetchPythonJson<T>(
   });
 
   if (!response.ok) {
-    throw new Error(`optimizer_http_${response.status}`);
+    let detail: string | null = null;
+    try {
+      const errBody = (await response.json()) as { detail?: unknown };
+      if (typeof errBody?.detail === "string" && errBody.detail.length > 0) {
+        detail = errBody.detail;
+      }
+    } catch {
+      // Non-JSON error body
+    }
+    throw new OptimizerHttpError(response.status, detail);
   }
   return (await response.json()) as T;
 }

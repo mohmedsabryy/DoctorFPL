@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { hasJsonContentType, isAllowedSameOriginRequest } from "@/lib/ask-origin";
 import { clientIp } from "@/lib/client-ip";
 import { allowOptimizerXi } from "@/lib/rate-limit";
-import { callOptimizeXi } from "@/server/services/optimizer-client";
+import {
+  callOptimizeXi,
+  OptimizerHttpError,
+} from "@/server/services/optimizer-client";
 
 export const dynamic = "force-dynamic";
 
@@ -74,6 +77,12 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {
+    if (error instanceof OptimizerHttpError && error.status === 400) {
+      return NextResponse.json(
+        { ok: false, error: error.detail || "invalid_request" },
+        { status: 400 }
+      );
+    }
     console.error("[api/planner/optimize-xi] Python optimizer unavailable:", error);
     return NextResponse.json(
       { ok: false, error: "optimizer_unavailable" },

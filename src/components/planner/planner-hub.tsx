@@ -70,6 +70,7 @@ import {
   extractPlannedChipsByGw,
   getPlayerGwXpts,
   getRemainingFreeTransfers,
+  isDoctorSuggestAvailableForGw,
   isEmptySlotToken,
   optimizeLineupForSquad,
   parsePlannerDraftPayload,
@@ -549,9 +550,21 @@ export function PlannerHub({
     [deferredGwState]
   );
 
+  const suggestBaseGw = Math.max(baseGw, payload.baseGw);
+  const isDoctorSuggestAvailableGw = isDoctorSuggestAvailableForGw(
+    deferredGwState.gameweekId,
+    suggestBaseGw
+  );
+
   // Stable request key tied to exact squad, selling prices, bank, REMAINING FT, chips, GW & user constraints
   const optimizerRequestKey = useMemo(() => {
-    if (!isDoctorSuggestVisible || !deferredGwState.isCompleteSquad) return "";
+    if (
+      !isDoctorSuggestVisible ||
+      !deferredGwState.isCompleteSquad ||
+      !isDoctorSuggestAvailableGw
+    ) {
+      return "";
+    }
     const squadSig = deferredGwState.squad
       .map((s) => `${s.player.id}:${s.sellingPrice}`)
       .sort()
@@ -569,6 +582,7 @@ export function PlannerHub({
     ].join("|");
   }, [
     isDoctorSuggestVisible,
+    isDoctorSuggestAvailableGw,
     deferredGwState,
     remainingOptimizerFt,
     effectiveOptimizerChipMode,
@@ -686,14 +700,18 @@ export function PlannerHub({
     };
   }, [optimizerRequestKey, optimizerState.key, optimizerState.bundle]);
 
-  const activeOptimizerBundle =
-    optimizerState.key === optimizerRequestKey
+  const activeOptimizerBundle = !isDoctorSuggestAvailableGw
+    ? null
+    : optimizerState.key === optimizerRequestKey
       ? optimizerState.bundle
       : optimizerState.bundle?.suggest.gw === deferredGwState.gameweekId
         ? optimizerState.bundle
         : null;
-  const activeOptimizerError =
-    optimizerState.key === optimizerRequestKey ? optimizerState.error : null;
+  const activeOptimizerError = !isDoctorSuggestAvailableGw
+    ? null
+    : optimizerState.key === optimizerRequestKey
+      ? optimizerState.error
+      : null;
 
   const localizedDrafts = useMemo(() => {
     const enDefault = getDictionary("en").planner.drafts.defaultDraftName;
@@ -1320,8 +1338,13 @@ export function PlannerHub({
           ? "triple_captain"
           : "none";
 
-    // Run Python FastAPI `/api/planner/optimize-xi` in parallel with the sleek 600ms tactical pitch scan
-    // with seamless local fallback so "Optimize My Team" never breaks even during a service restart!
+    // Within the 3-GW rolling Doctor Suggest window, run Python FastAPI `/api/planner/optimize-xi`
+    // in parallel with the sleek 620ms tactical pitch scan (with seamless local fallback).
+    // Beyond the 3-GW window, solve directly with the local fixtures/FDR planner engine!
+    const usePythonXi = isDoctorSuggestAvailableForGw(
+      targetGwSnap,
+      suggestBaseGw
+    );
     const minScanDelay = new Promise<void>((resolve) => {
       optimizeTimerRef.current = window.setTimeout(() => {
         optimizeTimerRef.current = null;
@@ -1329,30 +1352,34 @@ export function PlannerHub({
       }, 620);
     });
 
-    const apiPromise = fetch("/api/planner/optimize-xi", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        squad_player_ids: squadSnap.map((s) => s.id),
-        gw: targetGwSnap,
-        chip_mode: xiChipMode,
-      }),
-    })
-      .then(async (res) => {
-        if (!res.ok) return null;
-        const json = (await res.json()) as { ok?: boolean } & OptimizeXiApiResponse;
-        if (
-          !json.ok ||
-          !Array.isArray(json.starting_xi) ||
-          json.starting_xi.length !== 11 ||
-          !Array.isArray(json.bench_order) ||
-          json.bench_order.length !== 4
-        ) {
-          return null;
-        }
-        return json;
-      })
-      .catch(() => null);
+    const apiPromise = usePythonXi
+      ? fetch("/api/planner/optimize-xi", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            squad_player_ids: squadSnap.map((s) => s.id),
+            gw: targetGwSnap,
+            chip_mode: xiChipMode,
+          }),
+        })
+          .then(async (res) => {
+            if (!res.ok) return null;
+            const json = (await res.json()) as {
+              ok?: boolean;
+            } & OptimizeXiApiResponse;
+            if (
+              !json.ok ||
+              !Array.isArray(json.starting_xi) ||
+              json.starting_xi.length !== 11 ||
+              !Array.isArray(json.bench_order) ||
+              json.bench_order.length !== 4
+            ) {
+              return null;
+            }
+            return json;
+          })
+          .catch(() => null)
+      : Promise.resolve(null);
 
     void Promise.all([minScanDelay, apiPromise]).then(([, pythonXi]) => {
       const optimal: PlannerLineupPlan = pythonXi
@@ -2468,6 +2495,7 @@ export function PlannerHub({
             {!isMobileViewport ? (
               <PlannerMarketDock
                 locale={locale}
+                baseGw={suggestBaseGw}
                 dataset={dataset}
                 gwState={gwState}
                 optimizerBundle={activeOptimizerBundle}
@@ -2496,6 +2524,7 @@ export function PlannerHub({
                 onExecuteComboMoves={handleExecuteComboMoves}
                 onExecuteAddEmpty={handleExecuteAddEmpty}
                 onOpenPlayerDossier={setDossierPlayerId}
+                onJumpToGw={setActiveGw}
               />
             ) : null}
           </aside>
@@ -2524,7 +2553,7 @@ export function PlannerHub({
                     : copy.actions.openMarketMobile}
                 </span>
                 <span className="rounded-md bg-white/12 px-1.5 py-0.5 font-heading text-chip-gw font-bold text-pitch tabular-nums">
-                  {format(copy.doctorSuggest.roadmap.gwLabel, { gw: effectiveGw })}
+                  {format(copy.timeline.gwFull, { gw: effectiveGw })}
                 </span>
               </DialogTitle>
               <DialogDescription className="sr-only">
@@ -2541,6 +2570,7 @@ export function PlannerHub({
 
           <PlannerMarketDock
             locale={locale}
+            baseGw={suggestBaseGw}
             dataset={dataset}
             gwState={gwState}
             optimizerBundle={activeOptimizerBundle}
@@ -2572,6 +2602,7 @@ export function PlannerHub({
               setMobileMarketOpen(false);
               setDossierPlayerId(id);
             }}
+            onJumpToGw={setActiveGw}
             inModal
           />
         </DialogContent>

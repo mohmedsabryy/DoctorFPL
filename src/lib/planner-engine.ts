@@ -89,6 +89,18 @@ export const FPL_HALF_SEASON_SPLIT_GW = 19;
 export const FPL_FINAL_GW = 38;
 export const FPL_SCRATCH_BUDGET_TENTHS = 1000;
 export const DEFAULT_DOCTOR_HORIZON_GWS = 5;
+export const DOCTOR_SUGGEST_WINDOW_GWS = 3;
+
+export function getDoctorSuggestMaxGw(baseGw: number): number {
+  return Math.min(FPL_FINAL_GW, baseGw + DOCTOR_SUGGEST_WINDOW_GWS - 1);
+}
+
+export function isDoctorSuggestAvailableForGw(
+  gw: number,
+  baseGw: number
+): boolean {
+  return gw >= baseGw && gw <= getDoctorSuggestMaxGw(baseGw);
+}
 
 export const ALL_FPL_CHIPS: readonly FplChipCode[] = [
   "wildcard",

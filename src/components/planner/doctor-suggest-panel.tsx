@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   ArrowRight,
   Ban,
+  CalendarClock,
   Check,
   Clock,
   Crown,
@@ -32,8 +33,10 @@ import type {
 } from "@/lib/optimizer-types";
 import {
   FPL_FINAL_GW,
+  getDoctorSuggestMaxGw,
   getPlayerGwXpts,
   getPlayerHorizonXpts,
+  isDoctorSuggestAvailableForGw,
   isEligibleIncomingTransferTarget,
   solveTargetPlayerRoutes,
 } from "@/lib/planner-engine";
@@ -248,6 +251,11 @@ function formatLegReason(
       if (leg.weighted_5gw_xp_delta <= 0.05) {
         return v2.reasonSquadRebalance;
       }
+      if (m.is_gw0_starter === false) {
+        return format(v2.reasonSquadDepth, {
+          gain: leg.weighted_5gw_xp_delta.toFixed(1),
+        });
+      }
       return format(v2.reasonStarterUpgrade, {
         gain: leg.weighted_5gw_xp_delta.toFixed(1),
       });
@@ -375,6 +383,7 @@ function formatMiniFixtureTile(
 
 export function DoctorSuggestPanel({
   locale,
+  baseGw,
   dataset,
   gwState,
   optimizerBundle,
@@ -392,8 +401,10 @@ export function DoctorSuggestPanel({
   isFreeSetupGw,
   onExecuteComboMoves,
   onOpenPlayerDossier,
+  onJumpToGw,
 }: {
   locale: Locale;
+  baseGw: number;
   dataset: PlannerDataset;
   gwState: ResolvedPlannerGwState;
   optimizerBundle: DoctorSuggestBundleResponse | null;
@@ -418,6 +429,7 @@ export function DoctorSuggestPanel({
     }
   ) => void;
   onOpenPlayerDossier: (playerId: number) => void;
+  onJumpToGw?: (gw: number) => void;
 }) {
   const dictionary = getDictionary(locale);
   const copy = dictionary.planner.doctorSuggest;
@@ -593,6 +605,52 @@ export function DoctorSuggestPanel({
     setConfirmOpen(false);
     setApplyWithOptimalXi(false);
   };
+
+  const maxSuggestGw = getDoctorSuggestMaxGw(baseGw);
+  const isGwWithinSuggestWindow = isDoctorSuggestAvailableForGw(
+    gwState.gameweekId,
+    baseGw
+  );
+
+  if (!isGwWithinSuggestWindow) {
+    return (
+      <div className="doctor-panel-enter flex flex-1 flex-col items-center justify-center p-6 text-center">
+        <div className="w-full max-w-xs rounded-2xl border border-border bg-slate-50/85 p-5 shadow-xs">
+          <div className="mx-auto inline-flex size-12 items-center justify-center rounded-2xl border border-navy/10 bg-navy text-pitch shadow-xs">
+            <CalendarClock aria-hidden="true" className="size-5" />
+          </div>
+
+          <div className="mt-3 inline-flex items-center rounded-full bg-navy/8 px-2.5 py-0.5 text-micro font-extrabold text-navy tabular-nums">
+            {format(dictionary.planner.timeline.gwFull, {
+              gw: gwState.gameweekId,
+            })}
+          </div>
+
+          <h3 className="mt-2 font-heading text-sm font-extrabold leading-snug text-navy">
+            {v2.unavailableGwTitle}
+          </h3>
+
+          <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+            {format(v2.unavailableGwSub, {
+              fromGw: baseGw,
+              toGw: maxSuggestGw,
+            })}
+          </p>
+
+          {onJumpToGw ? (
+            <button
+              type="button"
+              onClick={() => onJumpToGw(baseGw)}
+              className="mt-4 inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-navy px-4 py-2 text-xs font-extrabold text-pitch shadow-xs transition-all hover:bg-navy-light active:translate-y-px active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+            >
+              <Sparkles aria-hidden="true" className="size-3.5 shrink-0" />
+              <span>{format(v2.unavailableGwCta, { gw: baseGw })}</span>
+            </button>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
 
   if (!gwState.isCompleteSquad) {
     return (

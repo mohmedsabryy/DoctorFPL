@@ -256,5 +256,5 @@ export function buildOptimizerCacheKey(
     .update(JSON.stringify(payload))
     .digest("hex")
     .slice(0, 24);
-  return `opt:${kind}:v2:${dataVersion}:${hash}`;
+  return `opt:${kind}:v3:${dataVersion}:${hash}`;
 }

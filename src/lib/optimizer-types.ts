@@ -107,7 +107,7 @@ export type OptimizerTransferLegOut = {
   gw1_xp_delta: number;
   weighted_5gw_xp_delta: number;
   reason_code: OptimizerTransferReasonCode;
-  reason_meta: Record<string, string | number | null>;
+  reason_meta: Record<string, string | number | boolean | null>;
 };
 
 export type OptimizerScenarioSummaryOut = {

@@ -38,6 +38,8 @@ async function main(): Promise<void> {
     computeDoctorSuggest,
     evaluateSquadGwProjection,
     extractPlannedChipsByGw,
+    getDoctorSuggestMaxGw,
+    isDoctorSuggestAvailableForGw,
     isIncomingScheduleTrap,
     reconstructFreeTransfersFromHistory,
     reconstructSquadPurchasePrices,
@@ -4659,6 +4661,26 @@ async function main(): Promise<void> {
 
     }
   }
+
+  // 15. Rolling 3-GW Doctor Suggest availability window (`baseGw .. min(38, baseGw + 2)`)
+  check(
+    "Doctor Suggest 3-GW rolling window allows GW 18..20 and blocks GW 21+ / 30",
+    getDoctorSuggestMaxGw(18) === 20 &&
+      isDoctorSuggestAvailableForGw(18, 18) &&
+      isDoctorSuggestAvailableForGw(19, 18) &&
+      isDoctorSuggestAvailableForGw(20, 18) &&
+      !isDoctorSuggestAvailableForGw(21, 18) &&
+      !isDoctorSuggestAvailableForGw(30, 18) &&
+      !isDoctorSuggestAvailableForGw(17, 18)
+  );
+  check(
+    "Doctor Suggest 3-GW window rolls cleanly to GW 19..21 and clamps at GW 38",
+    getDoctorSuggestMaxGw(19) === 21 &&
+      isDoctorSuggestAvailableForGw(21, 19) &&
+      !isDoctorSuggestAvailableForGw(22, 19) &&
+      getDoctorSuggestMaxGw(37) === 38 &&
+      isDoctorSuggestAvailableForGw(38, 37)
+  );
 
   const { prisma } = await import("../src/lib/prisma");
   await prisma.$disconnect();

@@ -510,6 +510,58 @@ def test_fastapi_endpoints_and_internal_secret_auth() -> None:
     assert ch_resp.status_code == 200
     assert ch_resp.json()["recommended_chip"] == "save"
 
+    # Rolling 3-GW Doctor Suggest window (base_gw=18 -> 18, 19, 20 allowed; 21+ rejected with 400!)
+    tr_gw20 = client.post(
+        "/suggest-transfers",
+        headers=headers,
+        json={
+            "squad": [s.model_dump() for s in slots],
+            "bank": 15,
+            "free_transfers": 1,
+            "available_chips": ["wildcard"],
+            "gw": 20,
+        },
+    )
+    assert tr_gw20.status_code == 200
+    assert tr_gw20.json()["gw"] == 20
+
+    tr_gw21 = client.post(
+        "/suggest-transfers",
+        headers=headers,
+        json={
+            "squad": [s.model_dump() for s in slots],
+            "bank": 15,
+            "free_transfers": 1,
+            "available_chips": ["wildcard"],
+            "gw": 21,
+        },
+    )
+    assert tr_gw21.status_code == 400
+    assert tr_gw21.json()["detail"] == "gw_outside_suggest_window"
+
+    ch_gw21 = client.post(
+        "/evaluate-chips",
+        headers=headers,
+        json={
+            "squad": [s.model_dump() for s in slots],
+            "bank": 15,
+            "free_transfers": 1,
+            "available_chips": ["wildcard"],
+            "gw": 21,
+        },
+    )
+    assert ch_gw21.status_code == 400
+    assert ch_gw21.json()["detail"] == "gw_outside_suggest_window"
+
+    # /optimize-xi rejects GWs outside snapshot horizon rather than solving on 0.0 xP zeros
+    xi_gw30 = client.post(
+        "/optimize-xi",
+        headers=headers,
+        json={"squad_player_ids": [s.player_id for s in slots], "gw": 30},
+    )
+    assert xi_gw30.status_code == 400
+    assert xi_gw30.json()["detail"] == "gw_outside_horizon"
+
 
 def test_six_gw_horizon_and_elite_consensus_protection() -> None:
     """Verifies 6-GW evaluation horizon + Elite Hold Shield + anti-dumping incoming preference."""
@@ -646,3 +698,155 @@ def test_exact_leg_delta_reconciliation_and_zero_ft_support() -> None:
     assert res0_hit.verdict_code == "worth_the_hit"
     assert res0_hit.weighted_5gw_net_gain >= 2.5
     assert round(sum(l.weighted_5gw_xp_delta for l in res0_hit.transfers) - res0_hit.hit_cost, 1) == res0_hit.weighted_5gw_net_gain
+
+
+def test_play_what_you_buy_blocks_benched_incoming_and_finds_starting_alt() -> None:
+    """Reproduces the GW19 Tavernier->Maddison trap:
+    1) A 1-FT move MUST NEVER buy a player who immediately sits on the bench in GW0
+       (even if their GW1..4 xP is massive — rolling and buying next GW dominates!).
+    2) HiGHS no-good cuts must discover a genuinely starting alternative if one exists,
+       or cleanly Roll FT (`roll_for_flexibility`) if no starting upgrade clears the bar.
+    """
+    # Case A: ONLY a GW0-benched red-fixture target (M_RedBench: 2.8 xP GW18, 7.0 xP GW19..22!) exists
+    # -> MUST Roll FT in GW18 instead of buying & benching him!
+    m_red_bench = _mk_player(
+        160, "M_RedBench", 3, 20, 63, [2.8, 7.0, 7.0, 7.0, 7.0],
+        gw0_override={"xp": 2.8, "red": True, "green": False},
+    )
+    snap_roll, slots_roll = _build_synthetic_snapshot([m_red_bench])
+    res_roll = suggest_transfers(
+        snapshot=snap_roll, squad_slots=slots_roll, bank=4, free_transfers=1, gw=18
+    )
+    assert res_roll.transfers_count == 0
+    assert res_roll.verdict_code == "roll_for_flexibility"
+    assert all(t.in_player.player_id != 160 for t in res_roll.transfers)
+
+    # Case B: Add a genuinely starting GW18 upgrade alongside M_RedBench
+    # -> HiGHS cuts M_RedBench and recommends M_StartsNow (starts in GW18, gw1_net_gain > 0)!
+    m_starts_now = _mk_player(
+        161, "M_StartsNow", 3, 19, 65, [6.0, 5.8, 5.7, 5.7, 5.6], green=True
+    )
+    snap_pick, slots_pick = _build_synthetic_snapshot([m_red_bench, m_starts_now])
+    res_pick = suggest_transfers(
+        snapshot=snap_pick, squad_slots=slots_pick, bank=4, free_transfers=1, gw=18
+    )
+    assert res_pick.transfers_count == 1
+    assert res_pick.transfers[0].in_player.player_id == 161
+    assert 161 in res_pick.starting_xi_ids
+    assert res_pick.gw1_net_gain > 0.0
+    if res_pick.transfers[0].reason_code == "starter_upgrade":
+        assert res_pick.transfers[0].reason_meta.get("is_gw0_starter") is True
+
+
+def test_no_phantom_consensus_override_and_bellman_wait_1gw() -> None:
+    """Consensus bonuses (`sell_priority` + `buy_priority`) MUST NEVER override Roll FT
+    on a tiny +0.6 xP sideways swap, and a negative-GW0 early buy MUST Roll FT!"""
+    snap, slots = _build_synthetic_snapshot()
+    by_id = dict(snap.players_by_id)
+
+    # Give owned MID_Mid2 (id=11, 4.5/GW) max sell_priority (1.80) like Tavernier (-57k)
+    old_11 = by_id[11]
+    by_id[11] = PlayerRecord(
+        **{
+            **old_11.__dict__,
+            "elite_sell_priority": 1.80,
+            "elite_dumping": True,
+            "elite_trend": -0.25,
+        }
+    )
+    # Add a heavily-hyped market MID (id=162) with max buy_priority (2.20),
+    # starting in GW18 (+0.2 GW18) but ONLY +0.65 total 5-GW xP gain -> STILL below Roll bar!
+    small_gain_hype = _mk_player(
+        162, "MID_TinyHype", 3, 20, 65, [4.7, 4.65, 4.6, 4.6, 4.65], green=True
+    )
+    by_id[162] = PlayerRecord(
+        **{
+            **small_gain_hype.__dict__,
+            "top1k_own": 0.45,
+            "elite_own": 0.45,
+            "elite_buy_priority": 2.20,
+            "is_elite_buy_eligible": True,
+        }
+    )
+    # Also add a negative-GW0 early-buy target (id=163): loses -0.2 in GW18, huge in GW19..22!
+    # Waiting 1 GW strictly dominates buying in GW18!
+    neg_gw0_early = _mk_player(
+        163, "MID_EarlyBuy", 3, 19, 65, [4.3, 6.2, 6.2, 6.2, 6.2],
+        gw0_override={"xp": 4.3, "red": True, "green": False},
+    )
+    by_id[163] = PlayerRecord(
+        **{
+            **neg_gw0_early.__dict__,
+            "top1k_own": 0.40,
+            "elite_own": 0.40,
+            "elite_buy_priority": 1.80,
+            "is_elite_buy_eligible": True,
+        }
+    )
+
+    by_pos: dict[int, list[PlayerRecord]] = {1: [], 2: [], 3: [], 4: []}
+    for p in by_id.values():
+        by_pos[p.position_id].append(p)
+    snap_cons = OptimizerSnapshot(
+        data_version="test_cons_roll",
+        base_gw=18,
+        horizon_gws=snap.horizon_gws,
+        players_by_id=by_id,
+        players_by_pos={k: tuple(v) for k, v in by_pos.items()},
+        team_short_by_id=snap.team_short_by_id,
+        loaded_at_ts=time.time(),
+        has_elite_consensus=True,
+    )
+
+    res = suggest_transfers(
+        snapshot=snap_cons, squad_slots=slots, bank=0, free_transfers=1, gw=18
+    )
+    assert res.transfers_count == 0
+    assert res.verdict_code == "roll_for_flexibility"
+    assert res.free_transfers_after == 2
+
+
+def test_elite_consensus_blocks_casual_kneejerk_low_top1k() -> None:
+    """Verifies Maddison-like casual knee-jerks (0.1% Top 1K, 0% Stars, +16k live net)
+    are blocked by the tightened Elite Buy Gate, while genuine elite/massive breakouts pass."""
+    from unittest.mock import MagicMock
+    from app.pipeline.elite_consensus import build_elite_consensus
+
+    fake_cur = MagicMock()
+    # 1) top1k_snapshot_v1, 2) max_star_row, 3) star_rows
+    fake_cur.fetchone.side_effect = [
+        {
+            "value": {
+                "gameweekId": 17,
+                "managersCount": 950,
+                "diffManagersCount": 500,
+                "players": {
+                    "515": {"own": 0.001, "eo": 0.001, "bought": 0, "sold": 0, "netTrend": 0.0},
+                    "165": {"own": 0.11, "eo": 0.11, "bought": 40, "sold": 2, "netTrend": 0.076},
+                    "777": {"own": 0.035, "eo": 0.035, "bought": 4, "sold": 1, "netTrend": 0.006},
+                    "888": {"own": 0.002, "eo": 0.002, "bought": 1, "sold": 0, "netTrend": 0.002},
+                },
+            }
+        },
+        {"gw_id": 17, "cnt": 100},
+    ]
+    fake_cur.fetchall.return_value = []
+    fake_conn = MagicMock()
+    fake_conn.cursor.return_value.__enter__.return_value = fake_cur
+
+    players = [
+        # Maddison-like casual knee-jerk: 0.1% Top 1K, 0% Stars, +16.3k net -> MUST BE BLOCKED!
+        {"id": 515, "status": "a", "chanceOfPlaying": 100, "nowCost": 63, "positionId": 3, "selectedByPercent": 1.6, "raw": {"transfers_in_event": 16866, "transfers_out_event": 481}},
+        # Joao Pedro-like real elite star: 11% Top 1K, +63k net -> ELIGIBLE!
+        {"id": 165, "status": "a", "chanceOfPlaying": 100, "nowCost": 76, "positionId": 4, "selectedByPercent": 28.8, "raw": {"transfers_in_event": 65708, "transfers_out_event": 1903}},
+        # Emerging elite foothold (3.5% Top 1K) + +12k net (ratio 4x) -> ELIGIBLE!
+        {"id": 777, "status": "a", "chanceOfPlaying": 100, "nowCost": 65, "positionId": 3, "selectedByPercent": 6.0, "raw": {"transfers_in_event": 16000, "transfers_out_event": 4000}},
+        # Undeniable massive comeback wave (+45k net, ratio 5x, established price £7.5m) -> ELIGIBLE!
+        {"id": 888, "status": "a", "chanceOfPlaying": 100, "nowCost": 75, "positionId": 3, "selectedByPercent": 8.0, "raw": {"transfers_in_event": 56000, "transfers_out_event": 11000}},
+    ]
+    res = build_elite_consensus(fake_conn, players, latest_finished_gw=17, persist=False)
+    assert res[515].is_elite_buy_eligible is False
+    assert res[515].buy_priority == 0.0
+    assert res[165].is_elite_buy_eligible is True
+    assert res[777].is_elite_buy_eligible is True
+    assert res[888].is_elite_buy_eligible is True

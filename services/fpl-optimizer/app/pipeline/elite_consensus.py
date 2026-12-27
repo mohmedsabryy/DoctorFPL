@@ -420,27 +420,31 @@ def build_elite_consensus(
         # ── GW+1 LIVE NET TRANSFERS & BREAKOUT TREND RADAR ──
         # Strictly uses `live_net = transfers_in_event - transfers_out_event` (never raw IN!).
         # Any player experiencing net selling (`live_net < 0`) is NEVER given a green light to buy!
+        # Anti-Casual-Trap Guard: a low-ownership casual knee-jerk (e.g. 0.1% Top 1K, 0% Stars,
+        # +16k casuals) must NEVER bypass the Elite Buy Gate! Pre-deadline breakouts require EITHER:
+        #   a) real elite foothold (>=3% Top 1K or Exclusive Stars) + >=10k net & 2.0x buy/sell ratio, OR
+        #   b) undeniable massive market wave (>=35k net & 2.5x ratio on an established-price player).
         buy_sell_ratio = (tin / max(1, tout)) if tin > 0 else 0.0
         has_positive_net_market = live_net >= 0
+        has_elite_foothold = (t1k_own >= 0.03) or (s_own >= 0.03)
         is_strong_live_comeback = (
-            is_fit and live_net >= 25_000 and buy_sell_ratio >= 2.2
+            is_fit and live_net >= 35_000 and buy_sell_ratio >= 2.5 and is_established_price
         )
         is_live_breakout = is_fit and (
-            (live_net >= 10_000 and buy_sell_ratio >= 2.0)
-            or (live_net >= 7_500 and buy_sell_ratio >= 2.5 and is_established_price)
+            (has_elite_foothold and live_net >= 10_000 and buy_sell_ratio >= 2.0)
             or is_strong_live_comeback
         )
 
         # ── OUTPUT A: ELITE BUY ELIGIBILITY (Anti-Obscure Rule + Strict Net Transfers >= 0 Gate) ──
-        # Blocks BOTH obscure <5% players AND players currently being net-sold (`live_net < 0`),
-        # such as Szoboszlai (NET -2,921), Isak (-51k), Gibbs-White (-11k), Barry (-23k)!
+        # Blocks obscure <5% players, casual knee-jerks (<3% Top-1K/Stars & <35k net like Maddison),
+        # AND players currently being net-sold (`live_net < 0`, e.g. Szoboszlai, Isak, Barry, Gibbs-White)!
         is_elite_buy_eligible = (
             is_fit
             and has_positive_net_market
             and (
                 (t1k_own >= 0.05)
                 or (s_own >= 0.05)
-                or (elite_trend >= 0.015)
+                or (elite_trend >= 0.015 and (t1k_own >= 0.02 or s_own >= 0.02))
                 or (s_net_raw >= 4)
                 or (t1k_b >= max(6, int(0.015 * top1k_diff_cnt)) and t1k_b > t1k_s)
                 or is_live_breakout

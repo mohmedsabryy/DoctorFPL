@@ -127,7 +127,7 @@ class TransferLegOut(BaseModel):
     gw1_xp_delta: float
     weighted_5gw_xp_delta: float
     reason_code: TransferReasonCode
-    reason_meta: dict[str, str | int | float | None] = Field(default_factory=dict)
+    reason_meta: dict[str, str | int | float | bool | None] = Field(default_factory=dict)
 
 
 class ScenarioSummaryOut(BaseModel):

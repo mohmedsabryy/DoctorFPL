@@ -75,11 +75,58 @@ PROTECTED_CORE_SHIELD = 7.50
 # - Never buy obscure <5% Top-1K / net-sold players unless strictly needed as an ultra-cheap funding enabler!
 INCOMING_ELITE_DUMP_FRICTION = 1.40
 NON_ELITE_ENABLER_FRICTION = 1.80
-# Balanced consensus tie-breaker weights (guides close calls toward Top-1K/Stars consensus
-# WITHOUT ever overriding real 6-GW xP or forcing negative-xP transfers!)
-MILP_BUY_PRIORITY_WEIGHT = 0.55
-MILP_STARTER_SELL_PRIORITY_WEIGHT = 0.45
-MILP_BENCH_SELL_PRIORITY_WEIGHT = 0.10
+# Calibrated consensus tie-breaker weights & hard caps:
+# Guides close calls toward Top-1K/Stars consensus WITHOUT ever overriding real 6-GW xP
+# or manufacturing fake points to beat Roll FT!
+MILP_BUY_PRIORITY_WEIGHT = 0.25
+MILP_BUY_PRIORITY_CAP = 0.35
+MILP_STARTER_SELL_PRIORITY_WEIGHT = 0.20
+MILP_STARTER_SELL_PRIORITY_CAP = 0.25
+MILP_BENCH_SELL_PRIORITY_WEIGHT = 0.05
+MILP_BENCH_SELL_PRIORITY_CAP = 0.06
+# Max positive consensus subsidy per transfer allowed when comparing k>=1 against Roll FT (k=0)
+MAX_CONSENSUS_LIFT_PER_TRANSFER = 0.35
+# Pure weighted xP gain must cover at least 75% of the Roll FT option cost (non-emergency free moves)
+MIN_PURE_GAIN_FRACTION_OF_ROLL = 0.75
+# Bellman Wait-1-GW dominance floor: normal non-burn-guard moves must genuinely improve GW0 XI+C!
+MIN_GW0_IMPROVEMENT_TO_BUY_NOW = 0.05
+MAX_ENTRY_TIMING_CUT_ITERS_K1 = 4
+MAX_ENTRY_TIMING_CUT_ITERS_K2 = 3
+MAX_ENTRY_TIMING_CUT_ITERS_K3PLUS = 2
+CUT_TIME_BUDGET_SEC = 0.60
+
+
+def _consensus_decay_for_gw(gw0: int, base_gw: int) -> float:
+    """Decays GW+0 live consensus velocity cleanly on future planning GWs (GW+1, GW+2)."""
+    offset = max(0, gw0 - base_gw)
+    if offset == 0:
+        return 1.0
+    if offset == 1:
+        return 0.55
+    return 0.30
+
+
+def _in_buy_bonus(rec: PlayerRecord, consensus_decay: float) -> float:
+    if rec.elite_buy_priority <= 0.0:
+        return 0.0
+    return min(
+        MILP_BUY_PRIORITY_CAP * consensus_decay,
+        rec.elite_buy_priority * MILP_BUY_PRIORITY_WEIGHT * consensus_decay,
+    )
+
+
+def _out_sell_bonus(rec: PlayerRecord, is_starter: bool, consensus_decay: float) -> float:
+    if rec.elite_sell_priority <= 0.0:
+        return 0.0
+    if is_starter:
+        return min(
+            MILP_STARTER_SELL_PRIORITY_CAP * consensus_decay,
+            rec.elite_sell_priority * MILP_STARTER_SELL_PRIORITY_WEIGHT * consensus_decay,
+        )
+    return min(
+        MILP_BENCH_SELL_PRIORITY_CAP * consensus_decay,
+        rec.elite_sell_priority * MILP_BENCH_SELL_PRIORITY_WEIGHT * consensus_decay,
+    )
 
 
 @dataclass(frozen=True)
@@ -248,11 +295,17 @@ def _compute_pure_squad_5gw_xp(
     chip_mode: ChipMode,
     high_rot_bench_boost: bool,
 ) -> tuple[float, float]:
-    """Computes exact pure weighted 5-GW XP (XI + Captain + Bench) and GW+1 XI+C XP."""
+    """Computes exact pure weighted 6-GW XP (XI + Captain + Bench) and GW+1 XI+C XP.
+
+    Bench weights match `_ReusableSinglePeriodMilp` 100% identically (`0.10/0.03/0.01` on GW0
+    for exact auto-sub priority, lean `0.025`/`0.055` on GW1..5) so HiGHS optimality and
+    scenario scoring NEVER diverge!
+    """
     w_b1 = 0.16 if high_rot_bench_boost else 0.10
     w_b2 = 0.05 if high_rot_bench_boost else 0.03
     w_b3 = 0.01
     w_bgk = 0.015
+    w_bench_future = 0.055 if high_rot_bench_boost else 0.025
 
     total_5gw = 0.0
     gw1_total = 0.0
@@ -272,7 +325,11 @@ def _compute_pure_squad_5gw_xp(
             b1_xp = xi.bench[1].gw(g).xpts if len(xi.bench) >= 2 else 0.0
             b2_xp = xi.bench[2].gw(g).xpts if len(xi.bench) >= 3 else 0.0
             b3_xp = xi.bench[3].gw(g).xpts if len(xi.bench) >= 4 else 0.0
-            gw_val = xi.xi_xp + cap_extra + w_bgk * bench_gk_xp + w_b1 * b1_xp + w_b2 * b2_xp + w_b3 * b3_xp
+            if idx == 0:
+                bench_val = w_bgk * bench_gk_xp + w_b1 * b1_xp + w_b2 * b2_xp + w_b3 * b3_xp
+            else:
+                bench_val = w_bgk * bench_gk_xp + w_bench_future * (b1_xp + b2_xp + b3_xp)
+            gw_val = xi.xi_xp + cap_extra + bench_val
 
         total_5gw += disc * gw_val
 
@@ -296,9 +353,11 @@ class _ReusableSinglePeriodMilp:
         high_rot_bench_boost: bool,
         has_elite_consensus: bool = False,
         starter_ids: set[int] | None = None,
+        consensus_decay: float = 1.0,
     ) -> None:
         starter_ids = starter_ids or set()
         self.candidates = candidates
+        self.idx_by_pid = {p.id: i for i, p in enumerate(candidates)}
         self.owned_selling_price = owned_selling_price
         self.owned_ids = set(owned_selling_price.keys())
         self.P = len(candidates)
@@ -399,22 +458,19 @@ class _ReusableSinglePeriodMilp:
             for i, p in enumerate(candidates):
                 if p.id in self.owned_ids:
                     # Owned player: Protected Core Shield / Hold Bias encourages keeping;
-                    # Elite Sell Priority gently prioritizes upgrading declining starters first!
+                    # Capped Elite Sell Priority gently prioritizes upgrading declining starters first!
                     hb = hold_bias_by_id.get(p.id, 0.0)
                     if hb > 0.0:
                         col_cost[i] += hb
-                    sp_eff = p.elite_sell_priority * (
-                        MILP_STARTER_SELL_PRIORITY_WEIGHT
-                        if p.id in starter_ids
-                        else MILP_BENCH_SELL_PRIORITY_WEIGHT
-                    )
+                    sp_eff = _out_sell_bonus(p, p.id in starter_ids, consensus_decay)
                     if sp_eff > 0.0:
                         col_cost[i] -= sp_eff
                 else:
-                    # Incoming candidate: balanced Elite Buy Priority nudges toward rising Top-1K/Stars;
+                    # Incoming candidate: capped Elite Buy Priority nudges close calls toward Top-1K/Stars;
                     # strong frictions block net-sold, dumped, or obscure non-elite players!
-                    if p.elite_buy_priority > 0.0:
-                        col_cost[i] += p.elite_buy_priority * MILP_BUY_PRIORITY_WEIGHT
+                    bp_eff = _in_buy_bonus(p, consensus_decay)
+                    if bp_eff > 0.0:
+                        col_cost[i] += bp_eff
                     if p.elite_sell_priority > 0.0:
                         col_cost[i] -= p.elite_sell_priority * 1.50
                     if p.elite_dumping:
@@ -521,7 +577,14 @@ class _ReusableSinglePeriodMilp:
         # (~0.15ms overhead) to prevent stale MIP basis / cumulative clock bugs across `run()` calls!
         self._lp = lp
 
-    def solve(self, exact_transfers: int | None, *, time_limit: float = 0.45) -> tuple[list[PlayerRecord], int] | None:
+    def solve(
+        self,
+        exact_transfers: int | None,
+        *,
+        time_limit: float = 0.45,
+        banned_in_ids: set[int] | None = None,
+        nogood_cuts: list[tuple[tuple[int, ...], tuple[int, ...]]] | None = None,
+    ) -> tuple[list[PlayerRecord], int] | None:
         if exact_transfers is not None and exact_transfers > self.non_owned_count:
             return None
 
@@ -535,6 +598,39 @@ class _ReusableSinglePeriodMilp:
             h.changeRowBounds(self.k_row_idx, float(exact_transfers), float(exact_transfers))
         else:
             h.changeRowBounds(self.k_row_idx, 0.0, 15.0)
+
+        if banned_in_ids:
+            for pid in banned_in_ids:
+                idx = self.idx_by_pid.get(pid)
+                if idx is not None and pid not in self.owned_ids:
+                    h.changeColBounds(idx, 0.0, 0.0)
+
+        if nogood_cuts:
+            inf = highspy.kHighsInf
+            for in_tuple, out_tuple in nogood_cuts:
+                if len(in_tuple) == 1 and len(out_tuple) == 1:
+                    in_idx = self.idx_by_pid.get(in_tuple[0])
+                    out_idx = self.idx_by_pid.get(out_tuple[0])
+                    if in_idx is not None and out_idx is not None:
+                        # Forbid buying `in` AND selling `out` simultaneously: s_in - s_out <= 0
+                        h.addRow(
+                            -inf,
+                            0.0,
+                            2,
+                            np.array([in_idx, out_idx], dtype=np.int32),
+                            np.array([1.0, -1.0], dtype=np.float64),
+                        )
+                elif len(in_tuple) >= 2:
+                    in_idxs = [self.idx_by_pid[p] for p in in_tuple if p in self.idx_by_pid]
+                    if len(in_idxs) == len(in_tuple):
+                        h.addRow(
+                            -inf,
+                            float(len(in_idxs) - 1),
+                            len(in_idxs),
+                            np.array(in_idxs, dtype=np.int32),
+                            np.ones(len(in_idxs), dtype=np.float64),
+                        )
+
         h.run()
         status = h.getModelStatus()
         if status not in (
@@ -671,16 +767,90 @@ def _allocate_exact_squad_leg_deltas(
     return _round_reconciled_tenths(reconciled, gross_gain)
 
 
+def _pair_by_position(
+    out_recs: list[PlayerRecord],
+    in_recs: list[PlayerRecord],
+    owned_selling_price: dict[int, int],
+) -> list[tuple[PlayerRecord, PlayerRecord]]:
+    pairs: list[tuple[PlayerRecord, PlayerRecord]] = []
+    for pos in (1, 2, 3, 4):
+        outs = sorted([p for p in out_recs if p.position_id == pos], key=lambda p: owned_selling_price[p.id], reverse=True)
+        ins = sorted([p for p in in_recs if p.position_id == pos], key=lambda p: p.now_cost, reverse=True)
+        for o, n in zip(outs, ins):
+            pairs.append((o, n))
+    return pairs
+
+
+def _validate_entry_timing(
+    *,
+    snapshot: OptimizerSnapshot,
+    new_squad: list[PlayerRecord],
+    rem_bank: int,
+    outs: tuple[int, ...],
+    ins: tuple[int, ...],
+    owned_selling_price: dict[int, int],
+    gw0: int,
+    base_gw1_xp: float,
+    chip_mode: ChipMode,
+) -> tuple[bool, set[int], bool]:
+    """Enforces Play-What-You-Buy & Bellman Wait-1-GW Dominance on normal transfers (`ft < 5`).
+
+    Returns `(is_valid, non_enabler_benched_in_ids, gw0_dominated)`:
+    1. Every incoming player MUST start in `solve_exact_xi(new_squad, gw0)` UNLESS `k >= 2` and
+       that player is a verified funding enabler (`cash_freed >= 3` AND `rem_bank < cash_freed`
+       meaning removing that downgrade would make the remaining starter upgrade(s) unaffordable!).
+    2. Combined GW0 XI+C gain MUST beat `MIN_GW0_IMPROVEMENT_TO_BUY_NOW` (+0.05 xP); otherwise
+       rolling the FT and executing the exact same move next GW strictly dominates!
+    """
+    sc_xi = solve_exact_xi(
+        new_squad,
+        gw0,
+        chip_mode=chip_mode if chip_mode in ("bench_boost", "triple_captain") else "none",
+    )
+    sc_starter_ids = {p.id for p in sc_xi.starters}
+    k = len(ins)
+
+    out_recs = [snapshot.players_by_id[oid] for oid in outs]
+    in_recs = [snapshot.players_by_id[iid] for iid in ins]
+    pairs = _pair_by_position(out_recs, in_recs, owned_selling_price)
+
+    has_starting_incoming = any(n.id in sc_starter_ids for n in in_recs)
+    benched_non_enablers: set[int] = set()
+    for o, n in pairs:
+        if n.id in sc_starter_ids:
+            continue
+        cash_freed = owned_selling_price[o.id] - n.now_cost
+        is_verified_funding_enabler = (
+            k >= 2
+            and has_starting_incoming
+            and cash_freed >= 3
+            and rem_bank < cash_freed
+        )
+        if not is_verified_funding_enabler:
+            benched_non_enablers.add(n.id)
+
+    if benched_non_enablers:
+        return False, benched_non_enablers, False
+
+    gw0_delta = round(sc_xi.total_with_captain_xp - base_gw1_xp, 3)
+    if gw0_delta <= MIN_GW0_IMPROVEMENT_TO_BUY_NOW:
+        return False, set(), True
+
+    return True, set(), False
+
+
 def _pair_and_tag_transfers(
     *,
     owned_recs: list[PlayerRecord],
     out_recs: list[PlayerRecord],
     in_recs: list[PlayerRecord],
     owned_selling_price: dict[int, int],
+    remaining_bank: int,
     gw0: int,
     horizon: tuple[int, ...],
     weights: tuple[float, ...],
     captain_id: int,
+    final_starter_ids: set[int],
     base_5gw_xp: float,
     final_5gw_xp: float,
     chip_mode: ChipMode,
@@ -688,12 +858,7 @@ def _pair_and_tag_transfers(
 ) -> list[TransferLegOut]:
     """Pairs outgoing & incoming players by position and assigns 100% honest reason codes
     with exact squad-reconciled `weighted_5gw_xp_delta` summing to the top-card gain."""
-    pairs: list[tuple[PlayerRecord, PlayerRecord]] = []
-    for pos in (1, 2, 3, 4):
-        outs = sorted([p for p in out_recs if p.position_id == pos], key=lambda p: owned_selling_price[p.id], reverse=True)
-        ins = sorted([p for p in in_recs if p.position_id == pos], key=lambda p: p.now_cost, reverse=True)
-        for o, n in zip(outs, ins):
-            pairs.append((o, n))
+    pairs = _pair_by_position(out_recs, in_recs, owned_selling_price)
 
     reconciled_deltas = _allocate_exact_squad_leg_deltas(
         owned_recs=owned_recs,
@@ -731,11 +896,23 @@ def _pair_and_tag_transfers(
         reason_code: TransferReasonCode
         meta: dict[str, str | int | float | None] = {}
 
-        if (
-            cash_freed >= 3
+        is_benched_funding_enabler = (
+            len(pairs) >= 2
+            and n.id not in final_starter_ids
+            and cash_freed >= 3
+            and remaining_bank < cash_freed
             and top_funded_target is not None
             and top_funded_target.id != n.id
-            and (raw_w5_delta <= 0.8 or squad_w5_delta <= 0.2)
+        )
+
+        if (
+            is_benched_funding_enabler
+            or (
+                cash_freed >= 3
+                and top_funded_target is not None
+                and top_funded_target.id != n.id
+                and (raw_w5_delta <= 0.8 or squad_w5_delta <= 0.2)
+            )
         ):
             reason_code = "funding_enabler"
             meta = {
@@ -774,7 +951,10 @@ def _pair_and_tag_transfers(
             }
         else:
             reason_code = "starter_upgrade"
-            meta = {"weighted_gain": squad_w5_delta}
+            meta = {
+                "weighted_gain": squad_w5_delta,
+                "is_gw0_starter": n.id in final_starter_ids,
+            }
 
         # Show PURE official Top-1K ownership % (never mixed/distorted!)
         if pure_t1k_pct >= 15 and "elite_own_pct" not in meta:
@@ -865,6 +1045,7 @@ def suggest_transfers(
 
     # Build ONE reusable sparse C++ HiGHS model
     base_starter_ids = {p.id for p in base_xi.starters}
+    consensus_decay = _consensus_decay_for_gw(gw0, snapshot.base_gw)
     milp = _ReusableSinglePeriodMilp(
         candidates=candidates,
         owned_selling_price=owned_selling_price,
@@ -877,6 +1058,7 @@ def suggest_transfers(
         high_rot_bench_boost=high_rot_bench_boost and chip_mode not in ("wildcard", "free_hit"),
         has_elite_consensus=snapshot.has_elite_consensus,
         starter_ids=base_starter_ids,
+        consensus_decay=consensus_decay,
     )
 
     is_unlimited = chip_mode in ("wildcard", "free_hit")
@@ -955,14 +1137,88 @@ def suggest_transfers(
         # generous 0.45s ceiling guarantees ZERO premature suboptimal timeouts!
         per_k_limit = 0.45
 
+        # Enforce Play-What-You-Buy & Bellman Wait-1-GW Dominance on normal transfers:
+        # - For FT < 5: strictly enforced on ALL k >= 1 (rolling preserves your FT!).
+        # - For FT == 5 (Burn Guard): preferred on k == 1 (fallback to depth move ONLY if no
+        #   starting-XI k == 1 exists so 5th FT is never burned!), and strictly enforced on k >= 2
+        #   so 5-FT squads never piggyback a weak benched 2nd transfer!
+        enforce_timing_base = (
+            base_is_legal
+            and chip_mode not in ("wildcard", "free_hit", "bench_boost")
+        )
+        base_broken_xi_ids = {p.id for p in base_xi.starters if _is_unavailable_or_blank(p, gw0)}
+
         for k in range(1, max_k + 1):
-            solved = milp.solve(exact_transfers=k, time_limit=per_k_limit)
-            if solved is None:
+            banned_in: set[int] = set()
+            nogood_cuts: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
+            solved_valid: tuple[list[PlayerRecord], int, tuple[int, ...], tuple[int, ...]] | None = None
+            first_raw_solution: tuple[list[PlayerRecord], int, tuple[int, ...], tuple[int, ...]] | None = None
+
+            enforce_k_timing = enforce_timing_base and (free_transfers < MAX_FREE_TRANSFERS or k >= 1)
+            allow_burn_guard_fallback = (
+                enforce_timing_base and free_transfers >= MAX_FREE_TRANSFERS and k == 1
+            )
+            if not enforce_k_timing:
+                max_iters = 1
+            elif k == 1:
+                max_iters = MAX_ENTRY_TIMING_CUT_ITERS_K1
+            elif k == 2:
+                max_iters = MAX_ENTRY_TIMING_CUT_ITERS_K2
+            else:
+                max_iters = MAX_ENTRY_TIMING_CUT_ITERS_K3PLUS
+
+            iter_limit = 0.25 if k <= 2 else 0.16
+            for iter_idx in range(max_iters):
+                if iter_idx > 0 and (time.perf_counter() - t0) > CUT_TIME_BUDGET_SEC:
+                    break
+                solved = milp.solve(
+                    exact_transfers=k,
+                    time_limit=iter_limit,
+                    banned_in_ids=banned_in or None,
+                    nogood_cuts=nogood_cuts or None,
+                )
+                if solved is None:
+                    break
+                cand_squad, cand_bank = solved
+                cand_ids = {p.id for p in cand_squad}
+                cand_outs = tuple(sorted(owned_ids - cand_ids))
+                cand_ins = tuple(sorted(cand_ids - owned_ids))
+                if first_raw_solution is None:
+                    first_raw_solution = (cand_squad, cand_bank, cand_outs, cand_ins)
+
+                if not enforce_k_timing:
+                    solved_valid = (cand_squad, cand_bank, cand_outs, cand_ins)
+                    break
+
+                is_valid, bad_benched_ins, gw0_dominated = _validate_entry_timing(
+                    snapshot=snapshot,
+                    new_squad=cand_squad,
+                    rem_bank=cand_bank,
+                    outs=cand_outs,
+                    ins=cand_ins,
+                    owned_selling_price=owned_selling_price,
+                    gw0=gw0,
+                    base_gw1_xp=base_gw1_xp,
+                    chip_mode=chip_mode,
+                )
+                if is_valid:
+                    solved_valid = (cand_squad, cand_bank, cand_outs, cand_ins)
+                    break
+
+                if bad_benched_ins:
+                    if k == 1:
+                        banned_in.update(bad_benched_ins)
+                    else:
+                        nogood_cuts.append((cand_ins, cand_outs))
+                        banned_in.update(bad_benched_ins)
+                elif gw0_dominated:
+                    nogood_cuts.append((cand_ins, cand_outs))
+
+            if solved_valid is None and allow_burn_guard_fallback:
+                solved_valid = first_raw_solution
+            if solved_valid is None:
                 continue
-            new_squad, rem_bank = solved
-            new_ids = {p.id for p in new_squad}
-            outs = tuple(sorted(owned_ids - new_ids))
-            ins = tuple(sorted(new_ids - owned_ids))
+            new_squad, rem_bank, outs, ins = solved_valid
 
             hits = max(0, k - free_transfers)
             h_cost = int(hits * HIT_COST)
@@ -979,22 +1235,25 @@ def suggest_transfers(
             hold_pen = round(sum(hold_bias_by_id.get(oid, 0.0) for oid in outs), 2)
             sell_bonus = round(
                 sum(
-                    snapshot.players_by_id[oid].elite_sell_priority
-                    * (
-                        MILP_STARTER_SELL_PRIORITY_WEIGHT
-                        if oid in base_starter_ids
-                        else MILP_BENCH_SELL_PRIORITY_WEIGHT
+                    _out_sell_bonus(
+                        snapshot.players_by_id[oid], oid in base_starter_ids, consensus_decay
                     )
                     for oid in outs
                 ),
-                2,
+                3,
             )
             buy_bonus = round(
                 sum(
-                    snapshot.players_by_id[iid].elite_buy_priority * MILP_BUY_PRIORITY_WEIGHT
+                    _in_buy_bonus(snapshot.players_by_id[iid], consensus_decay)
                     for iid in ins
                 ),
-                2,
+                3,
+            )
+            # Cap positive consensus subsidy so elite tie-breakers NEVER manufacture fake xP
+            # to slash the Roll FT bar! Negative anti-dump / anti-obscure penalties apply in full.
+            capped_consensus_lift = min(
+                sell_bonus + buy_bonus,
+                MAX_CONSENSUS_LIFT_PER_TRANSFER * k,
             )
             in_sell_pen = round(sum(snapshot.players_by_id[iid].elite_sell_priority * 1.50 for iid in ins), 2)
             dump_pen = round(
@@ -1010,7 +1269,14 @@ def suggest_transfers(
                 2,
             )
             sel_score = round(
-                raw_5gw - h_cost - hold_pen + sell_bonus + buy_bonus - in_sell_pen - dump_pen - non_elite_pen + roll_v,
+                raw_5gw
+                - h_cost
+                - hold_pen
+                + capped_consensus_lift
+                - in_sell_pen
+                - dump_pen
+                - non_elite_pen
+                + roll_v,
                 3,
             )
 
@@ -1038,29 +1304,56 @@ def suggest_transfers(
         free_plans = [sc for sc in scenarios if sc.hits_taken == 0]
         hit_plans = [sc for sc in scenarios if sc.hits_taken > 0]
 
-        # Hard Pareto & Non-Negative-xP Discipline when squad is already budget-legal:
-        # 1) Never choose a k>=1 free plan whose pure 6-GW xP is worse than holding (net <= 0).
-        # 2) Never choose a higher-k free plan strictly dominated by a lower-k free plan
-        #    (lower 6-GW xP AND lower/equal GW1 xP while spending more Free Transfers!).
+        # Hard Pareto, Pure-xP Roll Discipline & Non-Negative-xP Guards when squad is budget-legal:
+        # 1) Never spend a Free Transfer (when FT < 5 and not fixing an unavailable/blanking starter)
+        #    unless pure weighted 6-GW xP gain clears >= 75% of the Roll FT option cost!
+        # 2) Never piggyback extra transfer(s) whose marginal pure xP gain fails to clear >= 75% of
+        #    the marginal Roll FT option cost vs a smaller-k free plan!
+        # 3) Never choose a higher-k free plan dominated in pure xP by a lower-k free plan!
         eligible_free = free_plans
         if base_is_legal and free_plans:
-            non_negative = [
-                sc
-                for sc in free_plans
-                if sc.transfers_count == 0 or (sc.raw_weighted_5gw_xp - base_5gw_xp) > 0.05
-            ]
-            if non_negative:
-                eligible_free = non_negative
-            non_dominated = [
-                sc
-                for sc in eligible_free
-                if not any(
-                    other.transfers_count < sc.transfers_count
-                    and other.raw_weighted_5gw_xp >= sc.raw_weighted_5gw_xp
-                    and other.gw1_xi_xp_with_captain >= sc.gw1_xi_xp_with_captain - 0.05
-                    for other in eligible_free
-                )
-            ]
+            next_ft_0_val = NEXT_FT_OPTION_VALUE[max(1, min(MAX_FREE_TRANSFERS, free_transfers + 1))]
+            clears_roll_floor: list[SolvedScenario] = []
+            for sc in free_plans:
+                if sc.transfers_count == 0:
+                    clears_roll_floor.append(sc)
+                    continue
+                pure_gain = sc.raw_weighted_5gw_xp - base_5gw_xp
+                if pure_gain <= 0.05:
+                    continue
+                replaces_broken = bool(base_broken_xi_ids & set(sc.out_ids))
+                if free_transfers < MAX_FREE_TRANSFERS and not replaces_broken:
+                    roll_opp = max(0.0, next_ft_0_val - sc.roll_ft_value)
+                    if pure_gain < MIN_PURE_GAIN_FRACTION_OF_ROLL * roll_opp:
+                        continue
+                clears_roll_floor.append(sc)
+            if clears_roll_floor:
+                eligible_free = clears_roll_floor
+
+            non_dominated: list[SolvedScenario] = []
+            for sc in eligible_free:
+                dominated = False
+                replaces_broken = bool(base_broken_xi_ids & set(sc.out_ids))
+                for other in eligible_free:
+                    if other.transfers_count >= sc.transfers_count:
+                        continue
+                    if (
+                        other.raw_weighted_5gw_xp >= sc.raw_weighted_5gw_xp
+                        and other.gw1_xi_xp_with_captain >= sc.gw1_xi_xp_with_captain - 0.05
+                    ):
+                        dominated = True
+                        break
+                    if (
+                        other.transfers_count > 0
+                        and not replaces_broken
+                    ):
+                        marg_roll_opp = max(0.0, other.roll_ft_value - sc.roll_ft_value)
+                        marg_pure_gain = sc.raw_weighted_5gw_xp - other.raw_weighted_5gw_xp
+                        if marg_roll_opp > 0.0 and marg_pure_gain < MIN_PURE_GAIN_FRACTION_OF_ROLL * marg_roll_opp:
+                            dominated = True
+                            break
+                if not dominated:
+                    non_dominated.append(sc)
             if non_dominated:
                 eligible_free = non_dominated
 
@@ -1115,10 +1408,12 @@ def suggest_transfers(
         out_recs=out_recs,
         in_recs=in_recs,
         owned_selling_price=owned_selling_price,
+        remaining_bank=chosen.remaining_bank,
         gw0=gw0,
         horizon=horizon,
         weights=weights,
         captain_id=final_xi.captain.id,
+        final_starter_ids={p.id for p in final_xi.starters},
         base_5gw_xp=base_5gw_xp,
         final_5gw_xp=chosen.raw_weighted_5gw_xp,
         chip_mode=chip_mode,

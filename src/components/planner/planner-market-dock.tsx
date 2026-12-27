@@ -154,6 +154,7 @@ const FDR_PILL_CLASSES: Record<number, string> = {
 
 export function PlannerMarketDock({
   locale,
+  baseGw,
   dataset,
   gwState,
   optimizerBundle,
@@ -178,9 +179,11 @@ export function PlannerMarketDock({
   onExecuteComboMoves,
   onExecuteAddEmpty,
   onOpenPlayerDossier,
+  onJumpToGw,
   inModal = false,
 }: {
   locale: Locale;
+  baseGw: number;
   dataset: PlannerDataset;
   gwState: ResolvedPlannerGwState;
   optimizerBundle: DoctorSuggestBundleResponse | null;
@@ -212,6 +215,7 @@ export function PlannerMarketDock({
   ) => void;
   onExecuteAddEmpty: (inId: number) => void;
   onOpenPlayerDossier: (playerId: number) => void;
+  onJumpToGw?: (gw: number) => void;
   inModal?: boolean;
 }) {
   const dictionary = getDictionary(locale);
@@ -1283,6 +1287,7 @@ export function PlannerMarketDock({
       {activeTab === "smart" ? (
         <DoctorSuggestPanel
           locale={locale}
+          baseGw={baseGw}
           dataset={dataset}
           gwState={gwState}
           optimizerBundle={optimizerBundle}
@@ -1300,6 +1305,7 @@ export function PlannerMarketDock({
           isFreeSetupGw={isFreeSetupGw}
           onExecuteComboMoves={onExecuteComboMoves}
           onOpenPlayerDossier={onOpenPlayerDossier}
+          onJumpToGw={onJumpToGw}
         />
       ) : null}
     </div>

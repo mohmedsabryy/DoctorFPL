@@ -62,6 +62,6 @@ def get_settings() -> Settings:
             os.getenv("CRON_SECRET", "dev-local-optimizer-secret"),
         ),
         optimizer_reload_url=os.getenv("OPTIMIZER_RELOAD_URL") or None,
-        horizon_gws=max(5, int(os.getenv("XPTS_HORIZON_GWS", "6"))),
+        horizon_gws=max(5, int(os.getenv("XPTS_HORIZON_GWS", "8"))),
         pipeline_lock_ttl_sec=int(os.getenv("XPTS_LOCK_TTL_SEC", "300")),
     )

@@ -38,7 +38,7 @@ from .schemas import (
 from .solver.chip_strategy import evaluate_chips
 from .solver.milp_transfers import suggest_transfers
 from .solver.xi_optimizer import optimize_xi_response
-from .store import SnapshotStore
+from .store import SnapshotStore, is_gw_within_suggest_window
 
 logger = logging.getLogger(__name__)
 
@@ -133,12 +133,20 @@ def api_optimize_xi(
 ) -> OptimizeXiResponse:
     try:
         snap = store.get()
+        target_gw = req.gw if req.gw is not None else snap.base_gw
+        if target_gw not in snap.horizon_gws:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="gw_outside_horizon",
+            )
         return optimize_xi_response(
             snapshot=snap,
             squad_player_ids=req.squad_player_ids,
-            gw=req.gw,
+            gw=target_gw,
             chip_mode=req.chip_mode,
         )
+    except HTTPException:
+        raise
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -159,16 +167,24 @@ def api_suggest_transfers(
         raise HTTPException(status_code=503, detail="optimizer_busy_retry")
     try:
         snap = store.get()
+        target_gw = req.gw if req.gw is not None else snap.base_gw
+        if not is_gw_within_suggest_window(snap, target_gw):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="gw_outside_suggest_window",
+            )
         return suggest_transfers(
             snapshot=snap,
             squad_slots=req.squad,
             bank=req.bank,
             free_transfers=req.free_transfers,
-            gw=req.gw,
+            gw=target_gw,
             chip_mode=req.chip_mode,
             locked_player_ids=req.locked_player_ids,
             excluded_player_ids=req.excluded_player_ids,
         )
+    except HTTPException:
+        raise
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -191,14 +207,22 @@ def api_evaluate_chips(
         raise HTTPException(status_code=503, detail="optimizer_busy_retry")
     try:
         snap = store.get()
+        target_gw = req.gw if req.gw is not None else snap.base_gw
+        if not is_gw_within_suggest_window(snap, target_gw):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="gw_outside_suggest_window",
+            )
         return evaluate_chips(
             snapshot=snap,
             squad_slots=req.squad,
             bank=req.bank,
             free_transfers=req.free_transfers,
             available_chips=req.available_chips,
-            gw=req.gw,
+            gw=target_gw,
         )
+    except HTTPException:
+        raise
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:

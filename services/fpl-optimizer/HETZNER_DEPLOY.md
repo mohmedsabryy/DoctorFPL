@@ -46,7 +46,7 @@ OPTIMIZER_INTERNAL_SECRET="<generate-with: openssl rand -hex 32>"
 OPTIMIZER_PYTHON_BIN="/opt/doctorfpl/services/fpl-optimizer/.venv/bin/python"
 
 # 6-GW Projection Horizon (default: 6)
-XPTS_HORIZON_GWS="6"
+XPTS_HORIZON_GWS="8"
 
 # Optional: Enable later when switching from Upstash to local Redis on Hetzner
 # LOCAL_REDIS_URL="redis://127.0.0.1:6379/0"

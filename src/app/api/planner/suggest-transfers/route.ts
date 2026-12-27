@@ -7,7 +7,10 @@ import type {
   OptimizerSquadSlotIn,
 } from "@/lib/optimizer-types";
 import { allowOptimizerSuggest } from "@/lib/rate-limit";
-import { callDoctorSuggestBundle } from "@/server/services/optimizer-client";
+import {
+  callDoctorSuggestBundle,
+  OptimizerHttpError,
+} from "@/server/services/optimizer-client";
 
 export const dynamic = "force-dynamic";
 
@@ -155,6 +158,12 @@ export async function POST(request: Request) {
     });
     return NextResponse.json(bundle);
   } catch (error) {
+    if (error instanceof OptimizerHttpError && error.status === 400) {
+      return NextResponse.json(
+        { ok: false, error: error.detail || "invalid_request" },
+        { status: 400 }
+      );
+    }
     console.error("[api/planner/suggest-transfers] Python optimizer unavailable:", error);
     return NextResponse.json(
       { ok: false, error: "optimizer_unavailable" },
