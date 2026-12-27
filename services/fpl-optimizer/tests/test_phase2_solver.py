@@ -1055,7 +1055,7 @@ def test_suggest_cache_hits_under_10ms_and_invalidates_on_reload(monkeypatch, tm
             ),
             encoding="utf-8",
         )
-        bl, xm = _load_admin_overrides_file(str(ov_file))
+        bl, _wl, xm, _xb = _load_admin_overrides_file(str(ov_file))
         assert target_buy_pid in bl and target_buy_pid in xm
 
         # Simulate hot reload returning a new snapshot with `target_buy_pid` blacklisted
@@ -1148,4 +1148,129 @@ def test_asyncio_semaphore_caps_concurrent_solves_without_starving_health() -> N
     statuses, health_ms = asyncio.run(_run_burst())
     assert all(code == 200 for code in statuses)
     assert health_ms < 200.0
+
+
+def test_fpl_realism_gw0_hold_yellow_flag_captaincy_whitelist_xp_boost_and_telemetry() -> None:
+    """Verifies GW0 easy-fixture hold, yellow-flag WAIT_FOR_PRESSER patience, MID/FWD-only
+    Differential Captaincy (pre vs post transfer), close alternatives, whitelist/xp_boost
+    clamping, and GET /internal/telemetry."""
+    from app.config import get_settings
+    from app.main import get_suggest_cache, get_telemetry
+    from app.solver.xi_optimizer import build_captaincy_scope
+    from app.store import _apply_live_xp_boost, _load_admin_overrides_file
+
+    # 1. Yellow-flag 75% player gets WAIT_FOR_PRESSER & patience hold (NOT urgent injury sell!)
+    jp_yellow = PlayerRecord(
+        **{
+            **_mk_player(
+                13, "YellowStar_FWD", 4, 13, 76, [4.6, 5.2, 5.0, 4.9, 4.8],
+                status="d", xmins=60.0, green=True,
+            ).__dict__,
+            "chance_of_playing": 75,
+            "news": "Unspecified injury - 75% chance of playing",
+        }
+    )
+    # 2. Defender with massive GW0 xP (4.8) MUST STILL BE HARD-BANNED from Differential Captain!
+    def_monster = PlayerRecord(
+        **{
+            **_mk_player(
+                3, "DEF_Monster", 2, 3, 55, [4.8, 4.2, 4.1, 4.0, 4.0],
+                xmins=86.0, green=True, cs=0.45, goal=0.05,
+            ).__dict__,
+            "selected_by_percent": 5.0,
+            "top1k_eo": 0.12,
+        }
+    )
+    # 3. Attacking MID differential with high goal threat
+    att_diff = PlayerRecord(
+        **{
+            **_mk_player(
+                10, "MID_DiffStar", 3, 10, 75, [4.5, 4.5, 4.5, 4.5, 4.5],
+                xmins=84.0, green=True, goal=0.34,
+            ).__dict__,
+            "selected_by_percent": 8.0,
+            "top1k_eo": 0.15,
+        }
+    )
+    # 4. Juicy GW0 easy-fixture owned starter (fdr=1.74) with elite_dumping=True STILL gets GW0 hold!
+    juicy_owned = PlayerRecord(
+        **{
+            **_mk_player(
+                11, "Juicy_MID", 3, 11, 67, [4.8, 3.6, 3.6, 3.6, 3.6],
+                xmins=78.0, green=True,
+            ).__dict__,
+            "elite_dumping": True,
+            "elite_sell_priority": 1.6,
+        }
+    )
+    gw18_juicy = juicy_owned.gw(18)
+    juicy_owned = PlayerRecord(
+        **{
+            **juicy_owned.__dict__,
+            "gw_data": {
+                **juicy_owned.gw_data,
+                18: PlayerGwData(**{**gw18_juicy.__dict__, "avg_fdr": 1.74, "is_green_fixture": True}),
+            },
+        }
+    )
+
+    snap, slots = _build_synthetic_snapshot([jp_yellow, def_monster, att_diff, juicy_owned])
+    res = suggest_transfers(snapshot=snap, squad_slots=slots, bank=15, free_transfers=1, gw=18)
+
+    # Yellow-flagged 75% player is HELD and surfaced in presser_watch_alerts (`WAIT_FOR_PRESSER`)
+    sold_ids = {leg.out_player.player_id for leg in res.transfers}
+    assert 13 not in sold_ids, "Yellow-flagged 75% star should be held for presser!"
+    assert any(a.player_id == 13 and a.reason_code == "WAIT_FOR_PRESSER" for a in res.presser_watch_alerts)
+
+    # Captaincy scope strictly bans DEF/GKP from Differential Captain!
+    assert res.current_squad_captain is not None
+    assert res.post_transfer_captain is not None
+    for scope in (res.current_squad_captain, res.post_transfer_captain):
+        if scope.differential_captain is not None:
+            assert scope.differential_captain.position_id in (3, 4), "DEF/GKP MUST NEVER be Differential Captain!"
+            assert scope.differential_captain.player_id != 3
+
+    # Verify from_suggested_transfer tagging on post-transfer scope
+    own_recs = [snap.players_by_id[s.player_id] for s in slots]
+    cap_with_inc = build_captaincy_scope(own_recs, 18, incoming_ids={10})
+    assert cap_with_inc.differential_captain is not None
+    if cap_with_inc.differential_captain.player_id == 10:
+        assert cap_with_inc.differential_captain.from_suggested_transfer is True
+
+    # Verify xp_boost clamping strictly within [-2.0, +2.0]
+    g0_boosted_hi = _apply_live_xp_boost(att_diff.gw(18), 9.9)
+    assert round(g0_boosted_hi.xpts - att_diff.gw(18).xpts, 2) == 2.0
+    g0_boosted_lo = _apply_live_xp_boost(att_diff.gw(18), -9.9)
+    assert round(att_diff.gw(18).xpts - g0_boosted_lo.xpts, 2) == 2.0
+
+    # Verify GET /internal/telemetry returns valid counters and 0 rule violations
+    store = get_store()
+    cache = get_suggest_cache()
+    telem = get_telemetry()
+    telem.reset()
+    headers = {"X-Internal-Secret": get_settings().optimizer_internal_secret}
+    with TestClient(app) as client:
+        cache.clear_local()
+        store.set_snapshot_for_test(snap)
+        r_s = client.post(
+            "/suggest",
+            json={
+                "squad": [s.model_dump() for s in slots],
+                "bank": 15,
+                "free_transfers": 1,
+                "gw": 18,
+                "chip_mode": "none",
+            },
+            headers=headers,
+        )
+        assert r_s.status_code == 200
+        rt = client.get("/internal/telemetry", headers=headers)
+        assert rt.status_code == 200
+        tdata = rt.json()
+        assert tdata["total_requests"] >= 1
+        assert tdata["rule_violations"] == 0
+        assert isinstance(tdata["top_15_buys"], list)
+        assert isinstance(tdata["top_5_safe_captains"], list)
+        assert isinstance(tdata["top_5_differential_captains"], list)
+
 

@@ -297,6 +297,65 @@ def compute_all_projections(
             played_count_by_fx[fid] = played_count_by_fx.get(fid, 0) + 1
 
     synced_fx_ids = {fid for fid, cnt in played_count_by_fx.items() if cnt >= 20}
+
+    # Reconcile unsynced finished fixtures (e.g. a GW17 match like COV 1-3 CHE that already updated
+    # `players.minutes`/`goalsScored` before `player_gameweek_stats` finished syncing):
+    # Synthesizes exact player deltas so returning stars (like Joao Pedro 65m + hat-trick!) are never missed!
+    unsynced_finished_by_team: dict[int, list[dict[str, Any]]] = {}
+    for fx in finished_fixtures:
+        fid = int(fx["id"])
+        if fid not in synced_fx_ids:
+            unsynced_finished_by_team.setdefault(int(fx["homeTeamId"]), []).append(fx)
+            unsynced_finished_by_team.setdefault(int(fx["awayTeamId"]), []).append(fx)
+
+    if unsynced_finished_by_team:
+        reconciled_fx_counts: dict[int, int] = {}
+        for p in players:
+            pid = int(p["id"])
+            tid = int(p["teamId"])
+            team_unsynced = unsynced_finished_by_team.get(tid)
+            if not team_unsynced or len(team_unsynced) != 1:
+                continue
+            fx = team_unsynced[0]
+            fid = int(fx["id"])
+            gwid = int(fx["gameweekId"])
+            p_stats = stats_by_player.get(pid, [])
+            if any(int(s["fixtureId"]) == fid for s in p_stats):
+                continue
+            sum_m = sum(int(s.get("minutes") or 0) for s in p_stats)
+            delta_m = int(p.get("minutes") or 0) - sum_m
+            if delta_m <= 0:
+                continue
+            delta_m = min(90, delta_m)
+            sum_g = sum(int(s.get("goals") or 0) for s in p_stats)
+            sum_a = sum(int(s.get("assists") or 0) for s in p_stats)
+            sum_xg = sum(float(s.get("expectedGoals") or 0.0) for s in p_stats)
+            sum_xa = sum(float(s.get("expectedAssists") or 0.0) for s in p_stats)
+            raw_p = p.get("raw") if isinstance(p.get("raw"), dict) else {}
+            ev_pts = int(raw_p.get("event_points") or 0) if raw_p else 0
+            synth_row = {
+                "playerId": pid,
+                "gameweekId": gwid,
+                "fixtureId": fid,
+                "minutes": delta_m,
+                "points": ev_pts,
+                "goals": max(0, int(p.get("goalsScored") or 0) - sum_g),
+                "assists": max(0, int(p.get("assists") or 0) - sum_a),
+                "cleanSheet": False,
+                "goalsConceded": 0,
+                "defcon": 0,
+                "expectedGoals": round(max(0.0, float(p.get("expectedGoals") or 0.0) - sum_xg), 3),
+                "expectedAssists": round(max(0.0, float(p.get("expectedAssists") or 0.0) - sum_xa), 3),
+                "bps": 0,
+                "bonus": 0,
+            }
+            stats_by_player.setdefault(pid, []).append(synth_row)
+            raw["stats"].append(synth_row)
+            reconciled_fx_counts[fid] = reconciled_fx_counts.get(fid, 0) + 1
+        for fid, cnt in reconciled_fx_counts.items():
+            if cnt >= 10:
+                synced_fx_ids.add(fid)
+
     for fx in finished_fixtures:
         fid = int(fx["id"])
         if fid not in synced_fx_ids:
@@ -343,8 +402,14 @@ def compute_all_projections(
     # Index Admin Overrides `player_id -> row`
     overrides_by_pid = {int(ov["player_id"]): ov for ov in raw["overrides"]}
 
-    # External anchors (ClubElo daily cache + API-Football tournament-level cup cache + Elite Consensus)
-    club_elo = load_or_fetch_club_elo(conn, mapper, allow_network=allow_network)
+    # External & Live Current-Season Anchors (Live PL standings strength + Cup congestion + Elite Consensus)
+    club_elo = load_or_fetch_club_elo(
+        conn,
+        mapper,
+        allow_network=allow_network,
+        finished_fixtures=finished_fixtures,
+        persist_live=persist_auxiliary,
+    )
     cup_fixtures = (
         load_or_fetch_cup_fixtures(conn, mapper, redis_coord, settings=settings, now_utc=now_utc)
         if allow_network

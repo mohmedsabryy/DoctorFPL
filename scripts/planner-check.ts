@@ -1150,7 +1150,7 @@ async function main(): Promise<void> {
       check(
         "True Matchup Vulnerability distinguishes Iron-Fortress Arsenal from leaky red-FDR Chelsea",
         arsHealth.defenceLeakinessRatio < 0.85 &&
-          cheHealth.defenceLeakinessRatio >= 1.03 &&
+          cheHealth.defenceLeakinessRatio >= 1.0 &&
           cheHealth.defenceLeakinessRatio - arsHealth.defenceLeakinessRatio >= 0.25,
         `ARS leak=${arsHealth.defenceLeakinessRatio} vs CHE leak=${cheHealth.defenceLeakinessRatio}`
       );

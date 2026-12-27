@@ -43,14 +43,16 @@ from .schemas import (
     SuggestTransfersResponse,
 )
 from .solver.chip_strategy import evaluate_chips
-from .solver.milp_transfers import suggest_transfers
+from .solver.milp_transfers import FplRuleViolationError, suggest_transfers
 from .solver.xi_optimizer import optimize_xi_response
 from .store import SnapshotStore, is_gw_within_suggest_window
+from .telemetry import OptimizerTelemetry
 
 logger = logging.getLogger(__name__)
 
 _SETTINGS = get_settings()
 _STORE = SnapshotStore(_SETTINGS)
+_TELEMETRY = OptimizerTelemetry()
 _SUGGEST_CACHE = SuggestResponseCache(
     _STORE.redis_coord,
     ttl_sec=_SETTINGS.suggest_cache_ttl_sec,
@@ -70,6 +72,10 @@ def get_store() -> SnapshotStore:
 
 def get_suggest_cache() -> SuggestResponseCache:
     return _SUGGEST_CACHE
+
+
+def get_telemetry() -> OptimizerTelemetry:
+    return _TELEMETRY
 
 
 def _get_solver_semaphore() -> asyncio.Semaphore:
@@ -148,7 +154,9 @@ async def health_check(
             local_redis_connected=store.redis_coord.has_local_redis,
             max_concurrent_solves=settings.max_concurrent_solves,
             blacklisted_count=0,
+            whitelisted_count=0,
             xmins_overrides_count=0,
+            xp_boosts_count=0,
             cache_entries=cache.l1_size,
         )
     return HealthResponse(
@@ -160,9 +168,19 @@ async def health_check(
         local_redis_connected=store.redis_coord.has_local_redis,
         max_concurrent_solves=settings.max_concurrent_solves,
         blacklisted_count=len(snap.blacklisted_player_ids),
+        whitelisted_count=len(snap.whitelisted_player_ids),
         xmins_overrides_count=snap.xmins_overrides_count,
+        xp_boosts_count=snap.xp_boosts_count,
         cache_entries=cache.l1_size,
     )
+
+
+@app.get("/internal/telemetry", dependencies=[Depends(verify_internal_secret)])
+async def internal_telemetry(
+    telemetry: OptimizerTelemetry = Depends(get_telemetry),
+) -> dict[str, object]:
+    """Rolling lightweight telemetry: Top 15 BUYS/SELLS, Top 5 Safe/Diff Captains, errors & violations."""
+    return telemetry.snapshot()
 
 
 @app.post("/internal/reload", dependencies=[Depends(verify_internal_secret)])
@@ -184,7 +202,9 @@ async def internal_reload(
         "base_gw": snap.base_gw,
         "players_loaded": len(snap.players_by_id),
         "blacklisted_count": len(snap.blacklisted_player_ids),
+        "whitelisted_count": len(snap.whitelisted_player_ids),
         "xmins_overrides_count": snap.xmins_overrides_count,
+        "xp_boosts_count": snap.xp_boosts_count,
     }
 
 
@@ -255,6 +275,7 @@ async def _handle_suggest_transfers(
     if cached is not None:
         response.headers["X-Suggest-Cache"] = "HIT"
         hit_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        _TELEMETRY.record_suggest(cached, cache_hit=True)
         return cached.model_copy(update={"solve_ms": hit_ms})
 
     sem = await _acquire_solver_slot()
@@ -264,6 +285,7 @@ async def _handle_suggest_transfers(
         if cached_after is not None:
             response.headers["X-Suggest-Cache"] = "HIT"
             hit_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+            _TELEMETRY.record_suggest(cached_after, cache_hit=True)
             return cached_after.model_copy(update={"solve_ms": hit_ms})
 
         result = await asyncio.to_thread(
@@ -278,13 +300,20 @@ async def _handle_suggest_transfers(
             excluded_player_ids=req.excluded_player_ids,
         )
         cache.set(cache_key, result)
+        _TELEMETRY.record_suggest(result, cache_hit=False)
         response.headers["X-Suggest-Cache"] = "MISS"
         return result
     except HTTPException:
+        _TELEMETRY.record_error()
         raise
+    except FplRuleViolationError as exc:
+        _TELEMETRY.record_error(is_rule_violation=True)
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
     except ValueError as exc:
+        _TELEMETRY.record_error()
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
+        _TELEMETRY.record_error()
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     finally:
         sem.release()

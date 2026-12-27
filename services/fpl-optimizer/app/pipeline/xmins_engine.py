@@ -51,6 +51,7 @@ class PlayerHistorySummary:
     season_apps: int
     season_avg_start_mins: float
     zero_min_tail_streak: int  # consecutive recent club fixtures with 0 mins
+    last_match_returns: int = 0  # goals + assists in most recent club fixture
 
 
 @dataclass(frozen=True)
@@ -107,6 +108,10 @@ def summarize_player_minutes_history(
 ) -> PlayerHistorySummary:
     """Computes last-8-GW and season nailedness stats per player."""
     mins_by_fx: dict[int, int] = {int(s["fixtureId"]): int(s["minutes"]) for s in player_stats}
+    returns_by_fx: dict[int, int] = {
+        int(s["fixtureId"]): int(s.get("goals") or 0) + int(s.get("assists") or 0)
+        for s in player_stats
+    }
     last8_ids = club_recent_fixture_ids[-8:]
     last4_ids = club_recent_fixture_ids[-4:]
 
@@ -139,6 +144,7 @@ def summarize_player_minutes_history(
                 l4_start_mins.append(m)
 
     last_match_mins = mins_by_fx.get(last8_ids[-1], 0) if last8_ids else 0
+    last_match_returns = returns_by_fx.get(last8_ids[-1], 0) if last8_ids else 0
 
     # Consecutive trailing 0-minute club fixtures
     streak = 0
@@ -186,6 +192,7 @@ def summarize_player_minutes_history(
         last4_apps=l4_apps,
         last4_avg_start_mins=round(l4_avg, 1),
         last_match_mins=last_match_mins,
+        last_match_returns=last_match_returns,
         season_club_fixtures=max(len(club_recent_fixture_ids), len(last8_ids)),
         season_starts=season_starts,
         season_apps=season_apps,
@@ -353,17 +360,36 @@ def compute_fixture_xmins(
     elif is_single_rest_ironman:
         base_p_start = max(base_p_start, 0.91)
 
-    # C) Conservative Returning Starter Protection (NO stale `base_gw - 1` lineup carryover!):
-    #    - Predicted lineups ONLY apply to the EXACT `gw_id` they belong to (`exact_lineup`), NEVER
-    #      carrying over `base_gw - 1` into future GWs or overriding 0/8 / 1/4 actual starts!
-    #    - Players with 0 recent starts (`last4_starts == 0`, e.g., Joao Pedro after a 28m cameo or
-    #      Nketiah with 1m) stay strictly capped until they actually earn PL starts again!
+    # C) Return-from-Injury Reset & Conservative Returning Starter Protection:
+    #    1) RETURN-FROM-INJURY RESET: When an established player returning from injury starts and
+    #       plays >= 55 mins in their most recent PL fixture (especially with goals/assists, e.g.
+    #       Joao Pedro 65m + hat-trick vs Coventry!), STOP letting old 0-minute injury GWs drag
+    #       their expected minutes down to ~30m! Reset their healthy start baseline cleanly.
+    #    2) Predicted lineups ONLY apply to the EXACT `gw_id` they belong to (`exact_lineup`),
+    #       NEVER carrying over `base_gw - 1` into future GWs or overriding 0/8 actual starts!
     exact_lineup = published_lineup_starters_by_gw.get((tid, gw_id))
     has_consensus_return = bool(consensus is not None and consensus.returning_starter_signal)
+    is_fit_or_yellow75 = is_fit_now or (status == "d" and (chance is None or chance >= 75))
 
     returning_starter = False
     confirmed_returnee = False
-    if (
+    is_returned_with_start = (
+        not is_recent_locked_starter
+        and not is_single_rest_ironman
+        and is_fit_or_yellow75
+        and hist.last_match_mins >= 55
+        and hist.season_starts >= 4
+        and (season_start_given_app >= 0.70 or is_premium_or_established)
+    )
+    if is_returned_with_start:
+        returning_starter = True
+        confirmed_returnee = True
+        # Strong post-injury reset: >=55m start (+ attacking returns!) proves they are back in the XI!
+        reset_floor = 0.86 if hist.last_match_returns >= 1 else 0.78
+        if gw_offset >= 1:
+            reset_floor = max(reset_floor, 0.88 if hist.last_match_returns >= 1 else 0.82)
+        base_p_start = max(base_p_start, reset_floor)
+    elif (
         not is_recent_locked_starter
         and not is_single_rest_ironman
         and is_fit_now
@@ -373,13 +399,12 @@ def compute_fixture_xmins(
     ):
         returning_starter = True
         if hist.last4_starts >= 2:
-            # Proven recent starts + elite return signal -> steady return ramp
             confirmed_returnee = True
             ramp_floor = 0.76 if gw_offset == 0 else (0.82 if gw_offset == 1 else 0.85)
         elif hist.last4_starts == 1:
             ramp_floor = 0.58 if gw_offset == 0 else (0.68 if gw_offset == 1 else 0.75)
         else:
-            # 0 starts in last 4 GWs (e.g. Joao Pedro 28m cameo): stay conservative until he starts!
+            # 0 starts in last 4 GWs: stay conservative until they actually start a match!
             ramp_floor = 0.36 if gw_offset == 0 else (0.48 if gw_offset == 1 else 0.58)
         base_p_start = max(base_p_start, ramp_floor)
     elif (

@@ -119,6 +119,21 @@ class SuggestTransfersRequest(BaseModel):
         return v
 
 
+class CloseAlternativeOut(BaseModel):
+    player_id: int
+    web_name: str
+    web_name_ar: str | None = None
+    team_short: str
+    position_id: int
+    now_cost: int
+    gw_xp: float
+    weighted_5gw_xp: float
+    xp_gap_vs_pick: float
+    expected_minutes: float
+    top1k_eo: float = 0.0
+    is_rising_differential: bool = False
+
+
 class TransferLegOut(BaseModel):
     out_player: PlayerProjectionOut
     in_player: PlayerProjectionOut
@@ -128,6 +143,40 @@ class TransferLegOut(BaseModel):
     weighted_5gw_xp_delta: float
     reason_code: TransferReasonCode
     reason_meta: dict[str, str | int | float | bool | None] = Field(default_factory=dict)
+    close_alternatives: list[CloseAlternativeOut] = Field(default_factory=list)
+
+
+class PresserWatchAlertOut(BaseModel):
+    player_id: int
+    web_name: str
+    web_name_ar: str | None = None
+    team_short: str
+    chance_of_playing: int | None = None
+    news: str | None = None
+    expected_minutes: float
+    reason_code: Literal["WAIT_FOR_PRESSER"] = "WAIT_FOR_PRESSER"
+
+
+class CaptainPickOut(BaseModel):
+    player_id: int
+    web_name: str
+    web_name_ar: str | None = None
+    team_short: str
+    position_id: int
+    gw_xp: float
+    attacking_ceiling: float
+    goal_prob: float
+    expected_minutes: float
+    top1k_eo: float = 0.0
+    selected_by_percent: float = 0.0
+    is_true_differential: bool = False
+    from_suggested_transfer: bool = False
+    reason_code: str = "safe_captain"
+
+
+class CaptaincyScopeOut(BaseModel):
+    safe_captain: CaptainPickOut
+    differential_captain: CaptainPickOut | None = None
 
 
 class ScenarioSummaryOut(BaseModel):
@@ -171,6 +220,9 @@ class SuggestTransfersResponse(BaseModel):
     vice_captain_id: int
     formation: str
     rotation_alerts: list[RotationAlertOut]
+    presser_watch_alerts: list[PresserWatchAlertOut] = Field(default_factory=list)
+    current_squad_captain: CaptaincyScopeOut | None = None
+    post_transfer_captain: CaptaincyScopeOut | None = None
     held_green_starters: list[int] = Field(default_factory=list)
     scenarios_evaluated: list[ScenarioSummaryOut] = Field(default_factory=list)
 
@@ -222,5 +274,7 @@ class HealthResponse(BaseModel):
     local_redis_connected: bool
     max_concurrent_solves: int = 2
     blacklisted_count: int = 0
+    whitelisted_count: int = 0
     xmins_overrides_count: int = 0
+    xp_boosts_count: int = 0
     cache_entries: int = 0

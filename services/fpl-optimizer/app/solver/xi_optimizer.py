@@ -11,6 +11,8 @@ import time
 from dataclasses import dataclass
 
 from ..schemas import (
+    CaptainPickOut,
+    CaptaincyScopeOut,
     OptimizeXiResponse,
     PlayerProjectionOut,
     RotationAlertOut,
@@ -198,6 +200,154 @@ def solve_exact_xi(
         bench_xp=round(bench_xp, 2),
         playing_starters_count=playing_starters,
     )
+
+
+def _attacking_ceiling_score(rec: PlayerRecord, gw: int) -> float:
+    """Ranks Differential Captain candidates by GW0 attacking ceiling (NOT floor/DEFCON)."""
+    g = rec.gw(gw)
+    if g.fixtures_count <= 0 or g.expected_minutes <= 0.0:
+        return 0.0
+    goal_pts = 5.0 if rec.position_id == 3 else (4.0 if rec.position_id == 4 else 0.0)
+    attack_pts = g.expected_goals * goal_pts + g.expected_assists * 3.0
+    fdr = g.avg_fdr if g.avg_fdr is not None else 3.0
+    fdr_lift = 0.45 if g.is_green_fixture else (0.12 if fdr <= 3.0 else -0.35)
+    bonus_up = 0.50 * max(0.0, g.bonus_pts)
+    return round(attack_pts + 1.35 * g.goal_prob + bonus_up + fdr_lift, 3)
+
+
+def _to_captain_pick(
+    rec: PlayerRecord,
+    gw: int,
+    *,
+    is_true_differential: bool,
+    from_suggested_transfer: bool,
+    reason_code: str,
+) -> CaptainPickOut:
+    g = rec.gw(gw)
+    return CaptainPickOut(
+        player_id=rec.id,
+        web_name=rec.web_name,
+        web_name_ar=rec.web_name_ar,
+        team_short=rec.team_short,
+        position_id=rec.position_id,
+        gw_xp=round(g.xpts, 2),
+        attacking_ceiling=_attacking_ceiling_score(rec, gw),
+        goal_prob=round(g.goal_prob, 3),
+        expected_minutes=round(g.expected_minutes, 1),
+        top1k_eo=round(rec.top1k_eo, 4),
+        selected_by_percent=round(rec.selected_by_percent, 1),
+        is_true_differential=is_true_differential,
+        from_suggested_transfer=from_suggested_transfer,
+        reason_code=reason_code,
+    )
+
+
+def build_captaincy_scope(
+    squad: list[PlayerRecord],
+    gw: int,
+    *,
+    incoming_ids: set[int] | None = None,
+    chip_mode: str = "none",
+) -> CaptaincyScopeOut:
+    """Computes authoritative Safe Captain & Differential Captain strictly from `squad`.
+
+    Differential Captain Hard Guards:
+    - Strictly MID (3) or FWD (4) ONLY — GKP (1) and DEF (2) are HARD-BANNED!
+    - Strictly `status == 'a'`, `cop >= 75`, nailed (`gw0_xmins >= 75`), NOT dumped/benched/blacklisted.
+    - Ranked by attacking ceiling (goal/assist/anytime-scorer upside + favorable fixture), NEVER floor/DEFCON.
+    - Explicitly tags `from_suggested_transfer = True` when selected from incoming buys.
+    """
+    inc = incoming_ids or set()
+    xi = solve_exact_xi(
+        squad,
+        gw,
+        chip_mode=chip_mode if chip_mode in ("bench_boost", "triple_captain") else "none",
+    )
+
+    # Safe Captain: prefer fit, nailed starter with highest GW0 xP (fallback to exact XI captain)
+    fit_safe = [
+        p
+        for p in xi.starters
+        if p.status == "a"
+        and (p.chance_of_playing is None or p.chance_of_playing >= 75)
+        and p.gw(gw).fixtures_count >= 1
+        and p.gw(gw).expected_minutes >= 70.0
+    ]
+    safe_rec = max(fit_safe, key=lambda p: _captain_sort_key(p, gw)) if fit_safe else xi.captain
+
+    # Differential Captain: STRICTLY MID or FWD ONLY (position_id in (3, 4))!
+    diff_pool = [
+        p
+        for p in squad
+        if p.id != safe_rec.id
+        and p.position_id in (3, 4)
+        and p.status == "a"
+        and (p.chance_of_playing is None or p.chance_of_playing >= 75)
+        and not p.admin_blacklisted
+        and not p.admin_ruled_out_gw0
+        and not p.elite_dumping
+        and not p.benched_by_top1k
+        and p.gw(gw).fixtures_count >= 1
+        and p.gw(gw).expected_minutes >= 75.0
+    ]
+
+    def _diff_sort_key(p: PlayerRecord) -> tuple[float, float, float]:
+        g = p.gw(gw)
+        return (_attacking_ceiling_score(p, gw), g.xpts, g.goal_prob)
+
+    true_diffs = [
+        p
+        for p in diff_pool
+        if p.top1k_eo < 0.35 or p.selected_by_percent < 20.0
+    ]
+    diff_pick: CaptainPickOut | None = None
+    if true_diffs:
+        best_diff = max(true_diffs, key=_diff_sort_key)
+        diff_pick = _to_captain_pick(
+            best_diff,
+            gw,
+            is_true_differential=True,
+            from_suggested_transfer=(best_diff.id in inc),
+            reason_code="attacking_differential_ceiling",
+        )
+    elif diff_pool:
+        best_alt = max(diff_pool, key=_diff_sort_key)
+        diff_pick = _to_captain_pick(
+            best_alt,
+            gw,
+            is_true_differential=False,
+            from_suggested_transfer=(best_alt.id in inc),
+            reason_code="attacking_alt_captain",
+        )
+    else:
+        # Emergency fallback if squad has <2 nailed 75m+ attackers: STILL strictly MID/FWD only!
+        any_att = [
+            p
+            for p in squad
+            if p.id != safe_rec.id
+            and p.position_id in (3, 4)
+            and p.status == "a"
+            and p.gw(gw).fixtures_count >= 1
+            and p.gw(gw).expected_minutes >= 55.0
+        ]
+        if any_att:
+            best_alt = max(any_att, key=_diff_sort_key)
+            diff_pick = _to_captain_pick(
+                best_alt,
+                gw,
+                is_true_differential=(best_alt.top1k_eo < 0.35 or best_alt.selected_by_percent < 20.0),
+                from_suggested_transfer=(best_alt.id in inc),
+                reason_code="attacking_alt_captain",
+            )
+
+    safe_pick = _to_captain_pick(
+        safe_rec,
+        gw,
+        is_true_differential=False,
+        from_suggested_transfer=(safe_rec.id in inc),
+        reason_code="safe_captain",
+    )
+    return CaptaincyScopeOut(safe_captain=safe_pick, differential_captain=diff_pick)
 
 
 def optimize_xi_response(

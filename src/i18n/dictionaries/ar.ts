@@ -1717,6 +1717,8 @@ export const ar: Dictionary = {
         diffCaptainCardTitle: "كابتن ديفرينشال",
         altCaptainCardTitle: "الكابتن البديل",
         captainOwnShort: "{pct}%",
+        captainAfterTransferTag: "بعد التبديل",
+        waitForPresserNote: "انتظر المؤتمر الصحفي — {names} (علم أصفر، احتفظ به لحين الأخبار)",
         transfersSectionDivider: "التبديلات",
         horizonLabel: "مكسب {gws} جولات",
         gwGainLabel: "مكسب ج{gw}",

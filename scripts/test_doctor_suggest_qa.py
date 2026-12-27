@@ -398,14 +398,37 @@ def run_qa_and_stress_test() -> int:
             f"t1k_eo={rec.top1k_eo*100:.1f}%, ln={rec.live_net_transfers:+d}",
         )
 
-    # 2. Confirm Joao Pedro, Nketiah, Saka, Coyle, Muharemovic, Silva, and dumped Isak
-    #    no longer get inflated xMins/xP or BUY recommendations
+    # 2. Confirm João Pedro return-from-injury reset + yellow-flag WAIT_FOR_PRESSER patience + blocked from BUYING
     jp = _find_by_name(snap, "João Pedro", "CHE")
     add_check(
-        "Regression (Anti-Inflation)",
-        "João Pedro (28m L4, 0/8 starts) xMins & hXP de-inflated (no stale GW17 ramp)",
-        jp.gw(gw0).expected_minutes < 45.0 and jp.weighted_xp(horizon, weights) < 14.5,
-        f"GW18 xM={jp.gw(gw0).expected_minutes:.1f}m (was 71.0m), hXP={jp.weighted_xp(horizon, weights):.2f} (was 20.55)",
+        "Regression (Yellow Flag & Return Reset)",
+        "João Pedro (65m hat-trick in GW17, st='d' cop=75) xMins reset >= 50m, blocked from buying & held for presser",
+        (
+            jp.gw(gw0).expected_minutes >= 50.0
+            and jp.weighted_xp(horizon, weights) >= 18.0
+            and jp.id not in pruned_normal_ids
+            and jp.id not in pruned_wc_ids
+        ),
+        f"GW18 xM={jp.gw(gw0).expected_minutes:.1f}m (was 31.6m), hXP={jp.weighted_xp(horizon, weights):.2f} (was 11.82), in_normal={jp.id in pruned_normal_ids}, in_wc={jp.id in pruned_wc_ids}",
+    )
+
+    # 2b. Confirm Havertz (Rising Differential) enters buy pools without harsh Top-1K lag ban
+    havertz = _find_by_name(snap, "Havertz", "ARS")
+    add_check(
+        "Regression (Rising Differentials)",
+        "Havertz (ARS, +6k live net, 1147m, 19.6+ xP) recognized as Rising Differential & unblocked in normal + WC pools",
+        havertz.is_rising_differential and (havertz.id in pruned_normal_ids) and (havertz.id in pruned_wc_ids),
+        f"rising={havertz.is_rising_differential}, ln={havertz.live_net_transfers:+d}, xM0={havertz.gw(gw0).expected_minutes:.1f}m, hXP={havertz.weighted_xp(horizon, weights):.2f}, in_normal={havertz.id in pruned_normal_ids}, in_wc={havertz.id in pruned_wc_ids}",
+    )
+
+    # 2c. Confirm Brighton De Cuyper > teammate Gómez in GW18 Starting XI xP (live 2026/27 #1 defense)
+    decuyper = _find_by_name(snap, "De Cuyper", "BHA")
+    gomez_bha = _find_by_name(snap, "Gomez", "BHA")
+    add_check(
+        "Regression (Live Team Strength & DEF)",
+        "De Cuyper (BHA attacking wingback, #1 defense 11 CS) outscores teammate Gómez in GW18 xP",
+        decuyper.gw(gw0).xpts > gomez_bha.gw(gw0).xpts and decuyper.gw(gw0).cs_prob >= 0.29,
+        f"De Cuyper GW18={decuyper.gw(gw0).xpts:.2f} (CS={decuyper.gw(gw0).cs_prob:.3f}) vs Gómez GW18={gomez_bha.gw(gw0).xpts:.2f}",
     )
 
     nk = _find_by_name(snap, "Nketiah", "CRY")
@@ -699,10 +722,27 @@ def run_qa_and_stress_test() -> int:
 
     normal_solve_times_ms: list[float] = []
     wc_fh_solve_times_ms: list[float] = []
-    squads_buying_gomez: list[tuple[RealSquadCase, list[SquadSlotIn]]] = []
-    squads_buying_ajer: list[tuple[RealSquadCase, list[SquadSlotIn]]] = []
+    squads_buying_by_pid: dict[int, list[tuple[RealSquadCase, list[SquadSlotIn]]]] = {}
     gomez_rec = _find_by_name(snap, "Gomez", "BHA")
     ajer_rec = _find_by_name(snap, "Ajer", "BRE")
+    tavernier_rec = _find_by_name(snap, "Tavernier", "BOU")
+    evanilson_rec = _find_by_name(snap, "Evanilson", "BOU")
+    jp_rec = _find_by_name(snap, "João Pedro", "CHE")
+    haaland_rec = _find_by_name(snap, "Haaland", "MCI")
+
+    tav_owned_12ft = 0
+    tav_sold_12ft = 0
+    eva_owned_12ft = 0
+    eva_sold_12ft = 0
+    jp_owned_cnt = 0
+    jp_held_with_presser = 0
+    jp_sold_cnt = 0
+    catastrophic_sells: list[str] = []
+    def_diff_captains = 0
+    safe_cap_counts: Counter[int] = Counter()
+    diff_cap_counts: Counter[int] = Counter()
+    legs_with_close_alts = 0
+    total_legs_100 = 0
 
     for idx, sq in enumerate(squads_100):
         tier_counts[sq.tier] += 1
@@ -732,13 +772,63 @@ def run_qa_and_stress_test() -> int:
                 response=res,
             )
 
+            sold_ids_this = {leg.out_player.player_id for leg in res.transfers}
             bought_ids_this = {leg.in_player.player_id for leg in res.transfers}
-            if gomez_rec.id in bought_ids_this:
-                squads_buying_gomez.append((sq, slots))
-            if ajer_rec.id in bought_ids_this:
-                squads_buying_ajer.append((sq, slots))
+            owned_set_this = set(sq.player_ids)
+
+            # Audit Captaincy Scope (ZERO GKP/DEF Differential Captains!)
+            for cap_scope in (res.current_squad_captain, res.post_transfer_captain):
+                if cap_scope and cap_scope.differential_captain:
+                    if cap_scope.differential_captain.position_id <= 2:
+                        def_diff_captains += 1
+            if res.post_transfer_captain:
+                safe_cap_counts[res.post_transfer_captain.safe_captain.player_id] += 1
+                if res.post_transfer_captain.differential_captain:
+                    diff_cap_counts[res.post_transfer_captain.differential_captain.player_id] += 1
+
+            # Audit Tavernier/Evanilson GW0 easy-fixture hold vs Crystal Palace (1-2 FT)
+            if sq.free_transfers <= 2:
+                if tavernier_rec.id in owned_set_this:
+                    tav_owned_12ft += 1
+                    if tavernier_rec.id in sold_ids_this:
+                        tav_sold_12ft += 1
+                if evanilson_rec.id in owned_set_this:
+                    eva_owned_12ft += 1
+                    if evanilson_rec.id in sold_ids_this:
+                        eva_sold_12ft += 1
+
+            # Audit João Pedro yellow-flag patience + WAIT_FOR_PRESSER
+            if jp_rec.id in owned_set_this:
+                jp_owned_cnt += 1
+                if jp_rec.id in sold_ids_this:
+                    jp_sold_cnt += 1
+                elif any(a.player_id == jp_rec.id and a.reason_code == "WAIT_FOR_PRESSER" for a in res.presser_watch_alerts):
+                    jp_held_with_presser += 1
+
+            # Catastrophic-sell audit: NEVER sell healthy Haaland or healthy nailed Protected Core in green GW0!
+            for oid in sold_ids_this:
+                op = snap.players_by_id[oid]
+                og0 = op.gw(gw0)
+                if oid == haaland_rec.id and op.status == "a" and og0.fixtures_count >= 1:
+                    catastrophic_sells.append(f"{sq.label}: sold healthy Haaland")
+                elif (
+                    op.is_protected_core
+                    and op.status == "a"
+                    and og0.fixtures_count >= 1
+                    and og0.expected_minutes >= 70.0
+                    and og0.is_green_fixture
+                    and not op.elite_dumping
+                    and op.elite_sell_priority < 0.25
+                ):
+                    catastrophic_sells.append(f"{sq.label}: sold Protected Core {op.web_name} in green GW{gw0}")
+
+            for bid in bought_ids_this:
+                squads_buying_by_pid.setdefault(bid, []).append((sq, slots))
 
             for leg in res.transfers:
+                total_legs_100 += 1
+                if leg.close_alternatives:
+                    legs_with_close_alts += 1
                 in_p = snap.players_by_id[leg.in_player.player_id]
                 out_p = snap.players_by_id[leg.out_player.player_id]
                 buy_counts[in_p.id] += 1
@@ -870,9 +960,17 @@ def run_qa_and_stress_test() -> int:
 
         # 2. Admin Override Live Hot-Reload Smoke Test (`POST /internal/reload` — ZERO server restart!)
         ov_path = Path(settings.admin_overrides_path)
-        original_ov_text = ov_path.read_text(encoding="utf-8") if ov_path.is_file() else '{"blacklist":[],"xmins_override":{}}\n'
-        gomez_before = len(squads_buying_gomez)
-        ajer_before = len(squads_buying_ajer)
+        original_ov_text = ov_path.read_text(encoding="utf-8") if ov_path.is_file() else '{"blacklist":[],"whitelist":[],"xmins_override":{},"xp_boost":{}}\n'
+        # Pick Gomez if bought (else top-bought DEF/MID) for blacklist test, and top-bought distinct player for xmins_override=0 test!
+        ranked_buys = sorted(squads_buying_by_pid.items(), key=lambda kv: -len(kv[1]))
+        bl_pid = gomez_rec.id if len(squads_buying_by_pid.get(gomez_rec.id, [])) >= 1 else ranked_buys[0][0]
+        xm_pid = next((pid for pid, lst in ranked_buys if pid != bl_pid and len(lst) >= 2), ranked_buys[1][0])
+        bl_rec = snap.players_by_id[bl_pid]
+        xm_rec = snap.players_by_id[xm_pid]
+        squads_buying_bl = squads_buying_by_pid.get(bl_pid, [])[:8]
+        squads_buying_xm = squads_buying_by_pid.get(xm_pid, [])[:8]
+        gomez_before = len(squads_buying_bl)
+        ajer_before = len(squads_buying_xm)
         gomez_after_bl = -1
         ajer_after_xm0 = -1
         ajer_xmins_after = -1.0
@@ -883,9 +981,9 @@ def run_qa_and_stress_test() -> int:
         cache_invalidated_on_reload = False
 
         try:
-            # Prime cache for first Gomez-buying squad so we prove `/internal/reload` flushes stale cache too!
-            if squads_buying_gomez:
-                sq_g0, sl_g0 = squads_buying_gomez[0]
+            # Prime cache for first target-buying squad so we prove `/internal/reload` flushes stale cache too!
+            if squads_buying_bl:
+                sq_g0, sl_g0 = squads_buying_bl[0]
                 p_g0 = {
                     "squad": [s.model_dump() for s in sl_g0],
                     "bank": sq_g0.bank,
@@ -895,18 +993,23 @@ def run_qa_and_stress_test() -> int:
                 }
                 client.post("/suggest", json=p_g0, headers=secret_headers)
 
-            # Write test admin_overrides (`blacklist` Gomez + `xmins_override=0` Ajer)
+            # Write test admin_overrides (`blacklist` + `whitelist` Kostoulas + `xmins_override=0` + `xp_boost` Havertz)
+            kostoulas_rec = _find_by_name(snap, "Kostoulas", "BHA")
             ov_path.write_text(
                 json.dumps(
                     {
-                        "blacklist": [gomez_rec.id],
+                        "blacklist": [bl_rec.id],
+                        "whitelist": [kostoulas_rec.id],
                         "xmins_override": {
-                            str(ajer_rec.id): {
+                            str(xm_rec.id): {
                                 "gw": gw0,
                                 "xmins": 0,
                                 "rotation_flag": "high",
                                 "note": "Smoke test late knock",
                             }
+                        },
+                        "xp_boost": {
+                            str(havertz.id): 1.5,
                         },
                     },
                     indent=2,
@@ -919,10 +1022,16 @@ def run_qa_and_stress_test() -> int:
             rel_resp = client.post("/internal/reload", json={}, headers=secret_headers)
             reload_ms = (time.perf_counter() - t_rel) * 1000.0
             assert rel_resp.status_code == 200, f"Reload failed: {rel_resp.text}"
+            rel_payload = rel_resp.json()
+            assert rel_payload.get("whitelisted_count", 0) >= 1
+            assert rel_payload.get("xp_boosts_count", 0) >= 1
+            reloaded_live_snap = store.get()
+            assert reloaded_live_snap.players_by_id[kostoulas_rec.id].admin_whitelisted is True
+            assert round(reloaded_live_snap.players_by_id[havertz.id].gw(gw0).xpts - havertz.gw(gw0).xpts, 2) == 1.5
 
-            # Check every squad that previously bought Gomez -> MUST vanish (0 buys) & cache MUST be MISS!
+            # Check every squad that previously bought bl_rec -> MUST vanish (0 buys) & cache MUST be MISS!
             gomez_after_bl = 0
-            for idx_g, (sq_g, sl_g) in enumerate(squads_buying_gomez):
+            for idx_g, (sq_g, sl_g) in enumerate(squads_buying_bl):
                 p_g = {
                     "squad": [s.model_dump() for s in sl_g],
                     "bank": sq_g.bank,
@@ -934,16 +1043,16 @@ def run_qa_and_stress_test() -> int:
                 assert rg.status_code == 200
                 if idx_g == 0:
                     cache_invalidated_on_reload = rg.headers.get("X-Suggest-Cache") == "MISS"
-                if any(leg["in_player"]["player_id"] == gomez_rec.id for leg in rg.json()["transfers"]):
+                if any(leg["in_player"]["player_id"] == bl_rec.id for leg in rg.json()["transfers"]):
                     gomez_after_bl += 1
 
-            # Also verify Ajer immediately got 0 xMins / 0 xP and vanished from BUYS!
+            # Also verify xm_rec immediately got 0 xMins / 0 xP and vanished from BUYS!
             live_snap_after = store.get()
-            ajer_live = live_snap_after.players_by_id[ajer_rec.id]
-            ajer_xmins_after = ajer_live.gw(gw0).expected_minutes
-            ajer_xp_after = ajer_live.gw(gw0).xpts
+            xm_live = live_snap_after.players_by_id[xm_rec.id]
+            ajer_xmins_after = xm_live.gw(gw0).expected_minutes
+            ajer_xp_after = xm_live.gw(gw0).xpts
             ajer_after_xm0 = 0
-            for sq_a, sl_a in squads_buying_ajer:
+            for sq_a, sl_a in squads_buying_xm:
                 p_a = {
                     "squad": [s.model_dump() for s in sl_a],
                     "bank": sq_a.bank,
@@ -953,7 +1062,7 @@ def run_qa_and_stress_test() -> int:
                 }
                 ra = client.post("/suggest", json=p_a, headers=secret_headers)
                 assert ra.status_code == 200
-                if any(leg["in_player"]["player_id"] == ajer_rec.id for leg in ra.json()["transfers"]):
+                if any(leg["in_player"]["player_id"] == xm_rec.id for leg in ra.json()["transfers"]):
                     ajer_after_xm0 += 1
         finally:
             # Always revert admin_overrides.json cleanly and hot-reload back!
@@ -963,9 +1072,9 @@ def run_qa_and_stress_test() -> int:
             revert_reload_ms = (time.perf_counter() - t_rev) * 1000.0
             assert rev_resp.status_code == 200
 
-        # Confirm Gomez is cleanly restored after revert!
+        # Confirm blacklisted player is cleanly restored after revert!
         gomez_after_revert = 0
-        for sq_g, sl_g in squads_buying_gomez:
+        for sq_g, sl_g in squads_buying_bl:
             p_g = {
                 "squad": [s.model_dump() for s in sl_g],
                 "bank": sq_g.bank,
@@ -975,8 +1084,13 @@ def run_qa_and_stress_test() -> int:
             }
             rg_rev = client.post("/suggest", json=p_g, headers=secret_headers)
             assert rg_rev.status_code == 200
-            if any(leg["in_player"]["player_id"] == gomez_rec.id for leg in rg_rev.json()["transfers"]):
+            if any(leg["in_player"]["player_id"] == bl_rec.id for leg in rg_rev.json()["transfers"]):
                 gomez_after_revert += 1
+
+        # Verify GET /internal/telemetry live endpoint!
+        telem_resp = client.get("/internal/telemetry", headers=secret_headers)
+        assert telem_resp.status_code == 200
+        telem_data = telem_resp.json()
 
     # 3. Asyncio Concurrency Deadline Spike Test (12 simultaneous cold solves + concurrent /health probes)
     async def _run_deadline_spike() -> tuple[list[int], float, float]:
@@ -1051,8 +1165,26 @@ def run_qa_and_stress_test() -> int:
         f"12/12 HTTP 200 in {spike_wall_ms:.1f}ms total, max_concurrent={settings.max_concurrent_solves}, /health during burst={spike_health_ms:.2f}ms",
     )
     add_check(
+        "FPL Realism (GW0 Hold & Yellow Flag)",
+        "GW0 Easy-Fixture Hold protects Tavernier/Evanilson before Crystal Palace (1-2 FT) & Yellow-Flag Patience holds João Pedro with WAIT_FOR_PRESSER",
+        tav_sold_12ft == 0 and eva_sold_12ft == 0 and jp_sold_cnt == 0 and (jp_owned_cnt == 0 or jp_held_with_presser == jp_owned_cnt),
+        f"Tavernier(1-2FT) sold={tav_sold_12ft}/{tav_owned_12ft}, Evanilson(1-2FT) sold={eva_sold_12ft}/{eva_owned_12ft}, João Pedro sold={jp_sold_cnt}/{jp_owned_cnt} (WAIT_FOR_PRESSER={jp_held_with_presser}/{jp_owned_cnt})",
+    )
+    add_check(
+        "FPL Realism (Captaincy & Zero Crazy Sells)",
+        "0 DEF/GKP Differential Captains, 0 catastrophic sells across 100 squads & close_alternatives populated",
+        def_diff_captains == 0 and len(catastrophic_sells) == 0 and legs_with_close_alts > 0,
+        f"def_diff_captains={def_diff_captains}, catastrophic_sells={len(catastrophic_sells)}, legs_with_close_alts={legs_with_close_alts}/{total_legs_100}",
+    )
+    add_check(
+        "Operational Telemetry",
+        "GET /internal/telemetry reports rolling BUYS/SELLS/Captains with 0 errors & 0 rule violations",
+        telem_data.get("total_requests", 0) >= 60 and telem_data.get("errors") == 0 and telem_data.get("rule_violations") == 0,
+        f"reqs={telem_data.get('total_requests')}, hit_rate={telem_data.get('cache_hit_rate')}, errors={telem_data.get('errors')}, violations={telem_data.get('rule_violations')}",
+    )
+    add_check(
         "Admin Overrides Smoke Test",
-        "Hot-reload `blacklist` (Gomez) & `xmins_override=0` (Ajer) via POST /internal/reload without restart, then revert",
+        f"Hot-reload `blacklist` ({bl_rec.web_name}), `whitelist` (Kostoulas), `xmins_override=0` ({xm_rec.web_name}) & `xp_boost` (+1.5 Havertz) via POST /internal/reload without restart, then revert",
         (
             gomez_before >= 1
             and gomez_after_bl == 0
@@ -1063,7 +1195,7 @@ def run_qa_and_stress_test() -> int:
             and cache_invalidated_on_reload
             and gomez_after_revert == gomez_before
         ),
-        f"Gomez buys: {gomez_before} -> {gomez_after_bl} (reverted -> {gomez_after_revert}) | Ajer buys: {ajer_before} -> {ajer_after_xm0} (xM={ajer_xmins_after}, xP={ajer_xp_after}) | cache_flushed={cache_invalidated_on_reload} | reload={reload_ms:.1f}ms, revert={revert_reload_ms:.1f}ms",
+        f"{bl_rec.web_name} buys: {gomez_before} -> {gomez_after_bl} (reverted -> {gomez_after_revert}) | {xm_rec.web_name} buys: {ajer_before} -> {ajer_after_xm0} (xM={ajer_xmins_after}, xP={ajer_xp_after}) | whitelist+xp_boost verified | cache_flushed={cache_invalidated_on_reload} | reload={reload_ms:.1f}ms",
     )
 
     total_elapsed_s = time.perf_counter() - t_start
@@ -1155,7 +1287,7 @@ def run_qa_and_stress_test() -> int:
     md.append(f"| Cold Max Solve Time | **{max_ms:.1f} ms** |")
     md.append(f"| Repeat `/suggest` Cache HIT (30 squads via FastAPI HTTP) | Avg **{hit_avg_ms:.2f} ms** · P95 **{hit_p95_ms:.2f} ms** · Max **{hit_max_ms:.2f} ms** (`solve_ms` avg **{hit_inner_avg_ms:.2f} ms**) |")
     md.append(f"| 12-Request Concurrent Deadline Burst (`asyncio.Semaphore({settings.max_concurrent_solves})`) | **12/12 HTTP 200** in `{spike_wall_ms:.1f} ms` · `/health` during burst: **{spike_health_ms:.2f} ms** |")
-    md.append(f"| Admin Override Hot-Reload (`POST /internal/reload`, no restart) | Gomez buys `{gomez_before} -> {gomez_after_bl} -> {gomez_after_revert}` · Ajer buys `{ajer_before} -> {ajer_after_xm0}` (`0.0m / 0.0 xP`) · reload `{reload_ms:.1f} ms` |")
+    md.append(f"| Admin Override Hot-Reload (`POST /internal/reload`, no restart) | {bl_rec.web_name} buys `{gomez_before} -> {gomez_after_bl} -> {gomez_after_revert}` · {xm_rec.web_name} buys `{ajer_before} -> {ajer_after_xm0}` (`0.0m / 0.0 xP`) · whitelist+xp_boost PASS · reload `{reload_ms:.1f} ms` |")
     md.append(f"| Peak Traced Python RAM (`tracemalloc`, 10-squad sample) | **{peak_ram_mb:.2f} MB** |")
     md.append(f"| End-to-End Script Wall Time | `{total_elapsed_s:.1f} s` |")
     md.append("")

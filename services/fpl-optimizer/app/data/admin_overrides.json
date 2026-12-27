@@ -1,4 +1,6 @@
 {
   "blacklist": [],
-  "xmins_override": {}
+  "whitelist": [],
+  "xmins_override": {},
+  "xp_boost": {}
 }

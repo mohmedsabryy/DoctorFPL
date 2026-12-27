@@ -29,7 +29,9 @@ import numpy as np
 
 from ..schemas import (
     ChipMode,
+    CloseAlternativeOut,
     PlanVerdictCode,
+    PresserWatchAlertOut,
     RotationAlertOut,
     ScenarioSummaryOut,
     SquadSlotIn,
@@ -41,6 +43,7 @@ from ..store import DEFAULT_WEIGHTS, OptimizerSnapshot, PlayerRecord
 from .xi_optimizer import (
     LEGAL_FORMATIONS,
     _RISK_PENALTY,
+    build_captaincy_scope,
     collect_rotation_alerts,
     solve_exact_xi,
     to_player_out,
@@ -79,16 +82,25 @@ MIN_EMERGENCY_HIT_NET_GAIN = 0.5
 
 # Hold bias protecting fit, nailed starters entering green fixture runs from sideways churn
 HOLD_GREEN_STARTER_BIAS = 1.25
+# GW0 Easy-Fixture Hold Protection (prevents selling fit nailed starters like Tavernier/Evanilson
+# right before facing a bottom-tier defense like Crystal Palace 38 GA!)
+GW0_ELITE_EASY_FIXTURE_HOLD = 3.90
+GW0_EASY_FIXTURE_HOLD = 2.00
+# Yellow-Flag Patience Hold Friction (`WAIT_FOR_PRESSER`): stops knee-jerk selling 75% yellow flags
+# (e.g. Joao Pedro fresh knock after 65m hat-trick) before press conference news!
+YELLOW_FLAG_PATIENCE_HOLD = 3.20
 # Strict Do-Not-Sell Shield for Protected Core stars (e.g. Palmer +6/-0, Rogers, Thiago, Gabriel, Wirtz)
 # Set high enough (7.50) so even 4-5 FT combos NEVER break a fit green-run Protected Core star!
 PROTECTED_CORE_SHIELD = 7.50
 
 # Anti-trap frictions on INCOMING transfers (Layer 2 Elite Intelligence discipline):
 # - Never buy into an active Top-1K sell-off (`elite_dumping`) or Top-1K bench fodder (`benched_by_top1k`)
-# - Prefer active Elite-trusted starters over obscure non-elite players!
+# - Prefer active Elite-trusted starters over obscure non-elite players, while letting
+#   nailed high-xP Rising Differentials (e.g. Havertz) and Admin-whitelisted players compete fairly!
 INCOMING_ELITE_DUMP_FRICTION = 2.60
 INCOMING_BENCHED_TOP1K_FRICTION = 2.10
 NON_ELITE_ENABLER_FRICTION = 2.35
+RISING_DIFFERENTIAL_TIE_FRICTION = 0.15
 
 
 class FplRuleViolationError(RuntimeError):
@@ -142,9 +154,67 @@ def _in_buy_bonus(rec: PlayerRecord, consensus_decay: float) -> float:
     )
 
 
-def _out_sell_bonus(rec: PlayerRecord, is_starter: bool, consensus_decay: float) -> float:
+def _non_elite_buy_penalty(
+    rec: PlayerRecord,
+    has_elite_consensus: bool,
+    *,
+    scale: float = 1.0,
+) -> float:
+    """Computes incoming Top-1K lag friction: 0.0 for elite/whitelisted, tiny tie-breaker
+    for Rising Differentials (e.g. Havertz), full friction for obscure non-elite players."""
+    if not has_elite_consensus or rec.is_elite_buy_eligible or rec.admin_whitelisted:
+        return 0.0
+    if rec.is_rising_differential:
+        return round(RISING_DIFFERENTIAL_TIE_FRICTION * scale, 3)
+    return round(NON_ELITE_ENABLER_FRICTION * scale, 3)
+
+
+def _is_yellow_flag_patience(rec: PlayerRecord, gw0: int) -> bool:
+    """True for yellow-flagged players (`status == 'd'`, `cop >= 75` or unspecified knock)
+    who should trigger `WAIT_FOR_PRESSER` patience instead of an urgent injury sell."""
+    return (
+        rec.status == "d"
+        and (rec.chance_of_playing is None or rec.chance_of_playing >= 75)
+        and not rec.admin_ruled_out_gw0
+        and rec.gw(gw0).fixtures_count >= 1
+    )
+
+
+def _is_gw0_easy_fixture_hold_candidate(rec: PlayerRecord, gw0: int) -> tuple[bool, bool]:
+    """Returns `(is_easy_green, is_elite_juicy)` for a healthy nailed starter on GW0."""
+    g0 = rec.gw(gw0)
+    if not (
+        rec.status == "a"
+        and (rec.chance_of_playing is None or rec.chance_of_playing >= 75)
+        and not rec.admin_ruled_out_gw0
+        and g0.fixtures_count >= 1
+        and g0.expected_minutes >= 70.0
+        and g0.rotation_risk != "high"
+        and g0.is_green_fixture
+        and g0.avg_fdr is not None
+    ):
+        return False, False
+    if g0.avg_fdr <= 2.10:
+        return True, True
+    if g0.avg_fdr <= 2.35:
+        return True, False
+    return False, False
+
+
+def _out_sell_bonus(
+    rec: PlayerRecord,
+    is_starter: bool,
+    consensus_decay: float,
+    *,
+    gw0: int | None = None,
+) -> float:
     if rec.elite_sell_priority <= 0.0:
         return 0.0
+    # Suppress past-GW sell pressure right before a juicy GW0 easy fixture or yellow-flag presser wait!
+    if gw0 is not None:
+        is_easy, _ = _is_gw0_easy_fixture_hold_candidate(rec, gw0)
+        if is_easy or _is_yellow_flag_patience(rec, gw0):
+            return 0.0
     if is_starter:
         return min(
             MILP_STARTER_SELL_PRIORITY_CAP * consensus_decay,
@@ -173,9 +243,36 @@ class SolvedScenario:
     selection_score: float
 
 
-def _hold_bias_for_starter(rec: PlayerRecord, gw0: int, horizon: tuple[int, ...]) -> float:
-    """Computes Layer-2 Protected Core Shield & green-run Hold Bias for an owned starter."""
+def _hold_bias_for_starter(
+    rec: PlayerRecord,
+    gw0: int,
+    horizon: tuple[int, ...],
+    *,
+    free_transfers: int = 1,
+) -> float:
+    """Computes Protected Core Shield, Yellow-Flag Patience (`WAIT_FOR_PRESSER`),
+    and GW0 Easy-Fixture Hold Protection for an owned player."""
     g0 = rec.gw(gw0)
+    # Never lock a player right before a GW+1 Blank Gameweek!
+    next_gw_blank = len(horizon) >= 2 and rec.gw(horizon[1]).fixtures_count == 0
+    if next_gw_blank:
+        return 0.0
+
+    # 1. Yellow-Flag Patience Rule (`WAIT_FOR_PRESSER`):
+    #    Do NOT trigger urgent sells on a 75% / unspecified yellow-flagged player with strong
+    #    healthy multi-GW projection (e.g. Joao Pedro fresh knock after 65m hat-trick)!
+    if _is_yellow_flag_patience(rec, gw0):
+        weights_h = DEFAULT_WEIGHTS[: len(horizon)]
+        h_xp = rec.weighted_xp(horizon, weights_h)
+        gw1_mins = rec.gw(horizon[1]).expected_minutes if len(horizon) >= 2 else g0.expected_minutes
+        if h_xp >= 13.5 or gw1_mins >= 60.0:
+            if free_transfers >= MAX_FREE_TRANSFERS:
+                return 0.85
+            if free_transfers >= 4:
+                return 1.80
+            return YELLOW_FLAG_PATIENCE_HOLD
+        return 0.0
+
     if not (
         g0.fixtures_count >= 1
         and g0.avg_mins_per_fixture >= 68.0
@@ -183,17 +280,31 @@ def _hold_bias_for_starter(rec: PlayerRecord, gw0: int, horizon: tuple[int, ...]
         and rec.status == "a"
     ):
         return 0.0
-    # Never lock a starter right before a GW+1 Blank Gameweek!
-    if len(horizon) >= 2 and rec.gw(horizon[1]).fixtures_count == 0:
-        return 0.0
+
     near_greens = sum(1 for g in horizon[:3] if rec.gw(g).is_green_fixture)
     horizon_greens = sum(1 for g in horizon[:5] if rec.gw(g).is_green_fixture)
 
-    # NEVER lock a player on the Elite Sell List (`elite_dumping` or `elite_sell_priority >= 0.25`)!
-    if rec.elite_dumping or rec.elite_sell_priority >= 0.25 or rec.elite_trend <= -0.015:
-        return 0.0
+    # 2. GW0 Easy-Fixture Hold Protection (active EVEN IF elite_sell_priority is high!):
+    #    Stop selling fit nailed starters (like Tavernier/Evanilson) right before facing
+    #    bottom-tier defenses (CRY 38 GA, COV 37 GA, IPS 35 GA) unless user is burning FTs!
+    is_easy_gw0, is_elite_juicy_gw0 = _is_gw0_easy_fixture_hold_candidate(rec, gw0)
+    gw0_easy_hold = 0.0
+    if is_easy_gw0:
+        ft_scale = (
+            1.0
+            if free_transfers <= 2
+            else (0.72 if free_transfers == 3 else (0.35 if free_transfers == 4 else 0.0))
+        )
+        gw0_easy_hold = round(
+            (GW0_ELITE_EASY_FIXTURE_HOLD if is_elite_juicy_gw0 else GW0_EASY_FIXTURE_HOLD) * ft_scale,
+            2,
+        )
 
-    # Strict Protected Core Shield (The Palmer Rule!): fit, nailed, elite-backed star in a green run
+    # NEVER apply Protected Core Shield to players on the Elite Sell List — only GW0 easy-fixture hold applies!
+    if rec.elite_dumping or rec.elite_sell_priority >= 0.25 or rec.elite_trend <= -0.015:
+        return gw0_easy_hold
+
+    # 3. Strict Protected Core Shield (The Haaland / Palmer / Wirtz Shield!)
     if (
         (rec.is_protected_core or rec.elite_hold_protected)
         and (g0.is_green_fixture or horizon_greens >= 3)
@@ -202,8 +313,8 @@ def _hold_bias_for_starter(rec: PlayerRecord, gw0: int, horizon: tuple[int, ...]
         return PROTECTED_CORE_SHIELD
 
     if g0.is_green_fixture or near_greens >= 2:
-        return HOLD_GREEN_STARTER_BIAS
-    return 0.0
+        return max(HOLD_GREEN_STARTER_BIAS, gw0_easy_hold)
+    return gw0_easy_hold
 
 
 def _is_unavailable_or_blank(rec: PlayerRecord, gw: int) -> bool:
@@ -325,16 +436,16 @@ def _prune_candidates(
         ]
 
         if has_cons:
-            # Primary pool: Elite-trusted active starters (active Top-1K EO, Protected Core,
-            # or real elite buying — never benched/dumped!).
-            # Also require proven minutes (`season_mins >= 720` or `mins_last_4_gws >= 180` or
-            # `gw0.expected_minutes >= 60`) so small-sample returning subs cannot flood the pool!
+            # Primary pool: Elite-trusted active starters + Admin-whitelisted players +
+            # Rising Differentials (nailed, fit, high-xP positive-momentum stars like Havertz!).
+            # Never benched/dumped; require proven minutes so small-sample ghosts cannot flood the pool!
             elite_primary = [
                 p
                 for p in playable_all
-                if p.is_elite_buy_eligible
+                if (p.is_elite_buy_eligible or p.is_rising_differential or p.admin_whitelisted)
                 and (
-                    not has_mins_data
+                    p.admin_whitelisted
+                    or not has_mins_data
                     or p.gw(gw0).expected_minutes >= 60.0
                     or p.mins_last_4_gws >= 180
                 )
@@ -616,20 +727,22 @@ class _ReusableSinglePeriodMilp:
                 if c_col is not None:
                     col_cost[c_col] += disc * cap_mult * xp
 
+        gw0_for_sell = horizon[0] if horizon else None
         if chip_mode not in ("wildcard", "free_hit"):
             for i, p in enumerate(candidates):
                 if p.id in self.owned_ids:
-                    # Owned player: Protected Core Shield / Hold Bias encourages keeping;
+                    # Owned player: Protected Core Shield / Yellow-Flag Patience / GW0 Easy Hold;
                     # Capped Elite Sell Priority gently prioritizes upgrading declining starters first!
                     hb = hold_bias_by_id.get(p.id, 0.0)
                     if hb > 0.0:
                         col_cost[i] += hb
-                    sp_eff = _out_sell_bonus(p, p.id in starter_ids, consensus_decay)
+                    sp_eff = _out_sell_bonus(p, p.id in starter_ids, consensus_decay, gw0=gw0_for_sell)
                     if sp_eff > 0.0:
                         col_cost[i] -= sp_eff
                 else:
                     # Incoming candidate: capped Elite Buy Priority nudges close calls toward Top-1K/Stars;
-                    # strong frictions block dumped, Top-1K-benched, or non-elite players!
+                    # strong frictions block dumped/benched/obscure players while Rising Differentials &
+                    # Admin-whitelisted players compete fairly without harsh Top-1K lag penalties!
                     bp_eff = _in_buy_bonus(p, consensus_decay)
                     if bp_eff > 0.0:
                         col_cost[i] += bp_eff
@@ -639,8 +752,7 @@ class _ReusableSinglePeriodMilp:
                         col_cost[i] -= INCOMING_ELITE_DUMP_FRICTION
                     if p.benched_by_top1k:
                         col_cost[i] -= INCOMING_BENCHED_TOP1K_FRICTION
-                    if has_elite_consensus and not p.is_elite_buy_eligible:
-                        col_cost[i] -= NON_ELITE_ENABLER_FRICTION
+                    col_cost[i] -= _non_elite_buy_penalty(p, has_elite_consensus, scale=1.0)
         elif has_elite_consensus:
             # Keep anti-dumping, anti-Top-1K-bench & elite-consensus discipline ACTIVE on Wildcard/Free Hit!
             # (Allow cheap backup GK fodder on WC/FH without penalizing £3.8m-£4.2m 2nd GKs.)
@@ -658,8 +770,7 @@ class _ReusableSinglePeriodMilp:
                         col_cost[i] -= INCOMING_ELITE_DUMP_FRICTION
                     if p.benched_by_top1k:
                         col_cost[i] -= INCOMING_BENCHED_TOP1K_FRICTION
-                    if not p.is_elite_buy_eligible:
-                        col_cost[i] -= NON_ELITE_ENABLER_FRICTION * 0.85
+                    col_cost[i] -= _non_elite_buy_penalty(p, has_elite_consensus, scale=0.85)
 
         # Tiny tie-breaker preserving bank on exact xP ties
         for i in range(P):
@@ -1122,7 +1233,7 @@ def _solve_k1_exact(
     for o in owned_recs:
         out_meta[o.id] = (
             hold_bias_by_id.get(o.id, 0.0),
-            _out_sell_bonus(o, o.id in starter_ids, consensus_decay),
+            _out_sell_bonus(o, o.id in starter_ids, consensus_decay, gw0=gw0),
         )
 
     in_meta: dict[int, tuple[float, float]] = {}
@@ -1137,8 +1248,7 @@ def _solve_k1_exact(
             pen += INCOMING_ELITE_DUMP_FRICTION
         if n.benched_by_top1k:
             pen += INCOMING_BENCHED_TOP1K_FRICTION
-        if snapshot.has_elite_consensus and not n.is_elite_buy_eligible:
-            pen += NON_ELITE_ENABLER_FRICTION
+        pen += _non_elite_buy_penalty(n, snapshot.has_elite_consensus, scale=1.0)
         in_meta[n.id] = (buy_b, pen)
 
     best_valid: tuple[list[PlayerRecord], int, tuple[int, ...], tuple[int, ...]] | None = None
@@ -1619,10 +1729,13 @@ def suggest_transfers(
 
     hold_bias_by_id: dict[int, float] = {}
     if bank >= 0 and chip_mode not in ("wildcard", "free_hit"):
-        for p in base_xi.starters:
-            hb = _hold_bias_for_starter(p, gw0, horizon)
-            if hb > 0.0:
-                hold_bias_by_id[p.id] = hb
+        starter_id_set = {p.id for p in base_xi.starters}
+        for p in owned_recs:
+            # Apply hold protection to all starters PLUS Protected Core & yellow-flagged (`WAIT_FOR_PRESSER`) owned players
+            if p.id in starter_id_set or p.is_protected_core or _is_yellow_flag_patience(p, gw0):
+                hb = _hold_bias_for_starter(p, gw0, horizon, free_transfers=free_transfers)
+                if hb > 0.0:
+                    hold_bias_by_id[p.id] = hb
     hold_green_ids: set[int] = set(hold_bias_by_id.keys())
 
     candidates = _prune_candidates(
@@ -1885,7 +1998,7 @@ def suggest_transfers(
             sell_bonus = round(
                 sum(
                     _out_sell_bonus(
-                        snapshot.players_by_id[oid], oid in base_starter_ids, consensus_decay
+                        snapshot.players_by_id[oid], oid in base_starter_ids, consensus_decay, gw0=gw0
                     )
                     for oid in outs
                 ),
@@ -1915,9 +2028,8 @@ def suggest_transfers(
             )
             non_elite_pen = round(
                 sum(
-                    NON_ELITE_ENABLER_FRICTION
+                    _non_elite_buy_penalty(snapshot.players_by_id[iid], snapshot.has_elite_consensus, scale=1.0)
                     for iid in ins
-                    if snapshot.has_elite_consensus and not snapshot.players_by_id[iid].is_elite_buy_eligible
                 ),
                 2,
             )
@@ -2092,6 +2204,86 @@ def suggest_transfers(
         high_rot_bench_boost=final_high_rot and not is_unlimited,
     )
 
+    # Populate up to 2 close_alternatives per recommended BUY (same pos, affordable, available, nailed, within ~1.5 6-GW xP)
+    final_id_set = {p.id for p in final_squad}
+    final_club_counts: dict[int, int] = {}
+    for p in final_squad:
+        final_club_counts[p.team_id] = final_club_counts.get(p.team_id, 0) + 1
+    enriched_legs: list[TransferLegOut] = []
+    for leg in legs:
+        in_rec = snapshot.players_by_id[leg.in_player.player_id]
+        in_hxp = in_rec.weighted_xp(horizon, weights)
+        max_alt_cost = in_rec.now_cost + chosen.remaining_bank
+        alts: list[tuple[float, PlayerRecord]] = []
+        for cand in snapshot.players_by_pos.get(in_rec.position_id, ()):
+            if (
+                cand.id in owned_ids
+                or cand.id in final_id_set
+                or cand.id in excluded_set
+                or cand.id in snapshot.blacklisted_player_ids
+                or not _is_available_to_buy(cand)
+                or cand.now_cost > max_alt_cost
+            ):
+                continue
+            if cand.team_id != in_rec.team_id and final_club_counts.get(cand.team_id, 0) >= MAX_PER_CLUB:
+                continue
+            cg0 = cand.gw(gw0)
+            if cg0.fixtures_count < 1 or cg0.expected_minutes < 65.0 or cg0.rotation_risk == "high":
+                continue
+            if snapshot.has_elite_consensus:
+                if cand.elite_dumping or cand.benched_by_top1k or cand.elite_sell_priority >= 0.25:
+                    continue
+                if not (cand.is_elite_buy_eligible or cand.is_rising_differential or cand.admin_whitelisted):
+                    continue
+            cand_hxp = cand.weighted_xp(horizon, weights)
+            gap = round(in_hxp - cand_hxp, 2)
+            if -0.75 <= gap <= 1.50:
+                alts.append((cand_hxp, cand))
+        alts.sort(key=lambda item: (-item[0], item[1].now_cost))
+        close_alts = [
+            CloseAlternativeOut(
+                player_id=c.id,
+                web_name=c.web_name,
+                web_name_ar=c.web_name_ar,
+                team_short=c.team_short,
+                position_id=c.position_id,
+                now_cost=c.now_cost,
+                gw_xp=round(c.gw(gw0).xpts, 2),
+                weighted_5gw_xp=round(chxp, 2),
+                xp_gap_vs_pick=round(chxp - in_hxp, 2),
+                expected_minutes=round(c.gw(gw0).expected_minutes, 1),
+                top1k_eo=round(c.top1k_eo, 4),
+                is_rising_differential=c.is_rising_differential,
+            )
+            for chxp, c in alts[:2]
+        ]
+        enriched_legs.append(leg.model_copy(update={"close_alternatives": close_alts}))
+    legs = enriched_legs
+
+    # Separate Pre-Transfer vs Post-Transfer Captaincy Scopes (hard-banning GKP/DEF from Differential Captain!)
+    current_captain_scope = build_captaincy_scope(
+        owned_recs, gw0, incoming_ids=set(), chip_mode=chip_mode
+    )
+    post_captain_scope = build_captaincy_scope(
+        final_squad, gw0, incoming_ids=set(chosen.in_ids), chip_mode=chip_mode
+    )
+
+    # Yellow-Flag Patience (`WAIT_FOR_PRESSER`) alerts for held yellow-flagged players
+    presser_alerts = [
+        PresserWatchAlertOut(
+            player_id=p.id,
+            web_name=p.web_name,
+            web_name_ar=p.web_name_ar,
+            team_short=p.team_short,
+            chance_of_playing=p.chance_of_playing,
+            news=p.news,
+            expected_minutes=round(p.gw(gw0).expected_minutes, 1),
+            reason_code="WAIT_FOR_PRESSER",
+        )
+        for p in final_squad
+        if _is_yellow_flag_patience(p, gw0)
+    ]
+
     verdict: PlanVerdictCode
     if chip_mode == "wildcard":
         verdict = "wildcard_rebuild"
@@ -2181,6 +2373,9 @@ def suggest_transfers(
         vice_captain_id=final_xi.vice_captain.id,
         formation=final_xi.formation,
         rotation_alerts=alerts,
+        presser_watch_alerts=presser_alerts,
+        current_squad_captain=current_captain_scope,
+        post_transfer_captain=post_captain_scope,
         held_green_starters=held_green,
         scenarios_evaluated=scenario_summaries,
     )

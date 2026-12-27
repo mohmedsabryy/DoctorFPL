@@ -432,16 +432,16 @@ def compute_fixture_xp(
         workload = clamp(0.96 + 0.03 * fixture.lambda_against + (0.015 if not fixture.is_home else -0.01), 0.94, 1.04)
         cond_mu_dc = rates.defcon_90 * clamp(mins_share / max(0.35, p60 + 0.35 * p_short), 0.72, 1.0) * workload
         nb_tail = negbin_tail_at_least(cond_mu_dc, def_thresh, r=DEFCON_NB_R)
-        # Blend 45% overdispersed NB + 55% Beta-shrunk empirical hit rate; cap strictly at 0.24 DEF / 0.14 MID
-        # so busy mid-table CBs cannot harvest an artificial +2.8..+3.2 xP bonus over attacking/CS defenders!
+        # Blend 45% overdispersed NB + 55% Beta-shrunk empirical hit rate; cap strictly at 0.17 DEF / 0.12 MID
+        # so flat DEFCON never systematically overrides easier fixtures, Clean Sheet odds, or attacking wingbacks!
         defcon_hit_prob = clamp(
             0.45 * nb_tail + 0.55 * rates.emp_defcon_hit_rate,
             0.0,
-            0.24 if pos_id == 2 else (0.14 if pos_id == 3 else 0.06),
+            0.17 if pos_id == 2 else (0.12 if pos_id == 3 else 0.05),
         )
-        # Penalize DEFCON for porous teams getting thrashed (`lambda_against >= 1.55`)
-        if pos_id == 2 and fixture.lambda_against >= 1.55:
-            defcon_hit_prob *= clamp(1.0 - (fixture.lambda_against - 1.55) * 0.18, 0.76, 1.0)
+        # Penalize DEFCON for porous teams getting thrashed (`lambda_against >= 1.50`)
+        if pos_id == 2 and fixture.lambda_against >= 1.50:
+            defcon_hit_prob *= clamp(1.0 - (fixture.lambda_against - 1.50) * 0.22, 0.72, 1.0)
         defcon_or_saves_pts = 2.0 * p60 * defcon_hit_prob
 
     # 6. Calibrated Expected Bonus (BPS) — Elite CS defenders & match winners earn real bonus!

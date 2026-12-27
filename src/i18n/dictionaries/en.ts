@@ -1727,6 +1727,8 @@ export const en = {
         diffCaptainCardTitle: "Differential C",
         altCaptainCardTitle: "Alt Captain",
         captainOwnShort: "{pct}%",
+        captainAfterTransferTag: "After move",
+        waitForPresserNote: "Wait for presser — {names} (yellow flag, hold for news)",
         transfersSectionDivider: "Transfers",
         horizonLabel: "{gws}-GW Gain",
         gwGainLabel: "GW {gw} Gain",

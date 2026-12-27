@@ -489,31 +489,53 @@ export function DoctorSuggestPanel({
     baseGw
   );
 
-  // Derive Captain + honest Differential Captain (or Alt Captain) from post-transfer Starting XI
+  // Derive authoritative Captain + strictly MID/FWD Differential Captain from backend captaincy scope
+  // (prefers post-transfer scope when transfers exist and flags `from_suggested_transfer` cleanly!)
   const captainPair = useMemo(() => {
     if (!suggest) return null;
+    const scope =
+      suggest.post_transfer_captain ?? suggest.current_squad_captain ?? null;
+    if (scope) {
+      const capPlayer = playerMap.get(scope.safe_captain.player_id) ?? null;
+      const diffPick = scope.differential_captain;
+      const diffPlayer =
+        diffPick && diffPick.position_id >= 3
+          ? (playerMap.get(diffPick.player_id) ?? null)
+          : null;
+      return {
+        capPlayer,
+        capFromTransfer: Boolean(scope.safe_captain.from_suggested_transfer),
+        diffPlayer:
+          diffPlayer && diffPlayer.id !== capPlayer?.id ? diffPlayer : null,
+        diffFromTransfer: Boolean(diffPick?.from_suggested_transfer),
+        isTrueDiff: Boolean(diffPick?.is_true_differential),
+      };
+    }
+
+    // Legacy fallback: strictly MID/FWD only (HARD-BAN GKP & DEF from Differential Captain!)
     const capPlayer = playerMap.get(suggest.captain_id) ?? null;
-    const xiCandidates = suggest.starting_xi_ids
+    const incomingIds = new Set(
+      suggest.transfers.map((leg) => leg.in_player.player_id)
+    );
+    const xiAttackers = suggest.starting_xi_ids
       .map((id) => playerMap.get(id))
       .filter(
         (p): p is PlannerPlayer =>
           p !== undefined &&
           p.id !== suggest.captain_id &&
-          p.position.id !== 1
+          p.position.id >= 3
       );
 
-    const trueDiffs = xiCandidates
+    const trueDiffs = xiAttackers
       .filter((p) => (p.selectedByPercent ?? 100) < TRUE_DIFFERENTIAL_MAX_OWN)
       .sort(
         (a, b) => getPlayerGwXpts(b, suggest.gw) - getPlayerGwXpts(a, suggest.gw)
       );
 
     const fallbackAlt =
-      playerMap.get(suggest.vice_captain_id) ??
-      [...xiCandidates].sort(
+      [...xiAttackers].sort(
         (a, b) => getPlayerGwXpts(b, suggest.gw) - getPlayerGwXpts(a, suggest.gw)
-      )[0] ??
-      null;
+      )[0] ?? null;
 
     const diffPlayer = trueDiffs[0] ?? fallbackAlt;
     const isTrueDiff = Boolean(
@@ -523,8 +545,10 @@ export function DoctorSuggestPanel({
 
     return {
       capPlayer,
+      capFromTransfer: Boolean(capPlayer && incomingIds.has(capPlayer.id)),
       diffPlayer:
         diffPlayer && diffPlayer.id !== capPlayer?.id ? diffPlayer : null,
+      diffFromTransfer: Boolean(diffPlayer && incomingIds.has(diffPlayer.id)),
       isTrueDiff,
     };
   }, [suggest, playerMap]);
@@ -862,7 +886,7 @@ export function DoctorSuggestPanel({
                               <div className="truncate text-xs font-extrabold text-navy">
                                 {capName}
                               </div>
-                              <div className="mt-1 flex items-center gap-1">
+                              <div className="mt-1 flex flex-wrap items-center gap-1">
                                 <TeamBadge
                                   code={cap.team.code}
                                   shortName={cap.team.shortName}
@@ -877,6 +901,11 @@ export function DoctorSuggestPanel({
                                 >
                                   {capFx.label}
                                 </span>
+                                {captainPair.capFromTransfer ? (
+                                  <span className="rounded bg-pitch-soft px-1.5 py-0.5 text-[length:var(--text-badge-micro)] leading-none font-bold text-pitch-strong">
+                                    {v2.captainAfterTransferTag}
+                                  </span>
+                                ) : null}
                               </div>
                             </div>
                           </div>
@@ -959,6 +988,11 @@ export function DoctorSuggestPanel({
                                       pct: ownPct,
                                     })}
                                   </span>
+                                  {captainPair.diffFromTransfer ? (
+                                    <span className="rounded bg-pitch-soft px-1.5 py-0.5 text-[length:var(--text-badge-micro)] leading-none font-bold text-pitch-strong">
+                                      {v2.captainAfterTransferTag}
+                                    </span>
+                                  ) : null}
                                 </div>
                               </div>
                             </div>
@@ -966,6 +1000,18 @@ export function DoctorSuggestPanel({
                         );
                       })()
                     ) : null}
+                  </div>
+                ) : null}
+
+                {/* 2b. Yellow-Flag Patience (`WAIT_FOR_PRESSER`) Watch Banner */}
+                {suggest.presser_watch_alerts &&
+                suggest.presser_watch_alerts.length > 0 ? (
+                  <div className="rounded-xl border border-warning/35 bg-warning/10 px-3 py-2 text-micro font-bold text-navy">
+                    {format(v2.waitForPresserNote, {
+                      names: suggest.presser_watch_alerts
+                        .map((a) => displayName(a.player_id, a.web_name, a.web_name_ar))
+                        .join(" · "),
+                    })}
                   </div>
                 ) : null}
 

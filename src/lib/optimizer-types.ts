@@ -99,6 +99,21 @@ export type OptimizeXiApiResponse = {
   source?: "python_highs" | "fallback";
 };
 
+export type OptimizerCloseAlternativeOut = {
+  player_id: number;
+  web_name: string;
+  web_name_ar: string | null;
+  team_short: string;
+  position_id: 1 | 2 | 3 | 4;
+  now_cost: number;
+  gw_xp: number;
+  weighted_5gw_xp: number;
+  xp_gap_vs_pick: number;
+  expected_minutes: number;
+  top1k_eo: number;
+  is_rising_differential: boolean;
+};
+
 export type OptimizerTransferLegOut = {
   out_player: OptimizerPlayerOut;
   in_player: OptimizerPlayerOut;
@@ -108,6 +123,40 @@ export type OptimizerTransferLegOut = {
   weighted_5gw_xp_delta: number;
   reason_code: OptimizerTransferReasonCode;
   reason_meta: Record<string, string | number | boolean | null>;
+  close_alternatives?: OptimizerCloseAlternativeOut[];
+};
+
+export type OptimizerPresserWatchAlertOut = {
+  player_id: number;
+  web_name: string;
+  web_name_ar: string | null;
+  team_short: string;
+  chance_of_playing: number | null;
+  news: string | null;
+  expected_minutes: number;
+  reason_code: "WAIT_FOR_PRESSER";
+};
+
+export type OptimizerCaptainPickOut = {
+  player_id: number;
+  web_name: string;
+  web_name_ar: string | null;
+  team_short: string;
+  position_id: 1 | 2 | 3 | 4;
+  gw_xp: number;
+  attacking_ceiling: number;
+  goal_prob: number;
+  expected_minutes: number;
+  top1k_eo: number;
+  selected_by_percent: number;
+  is_true_differential: boolean;
+  from_suggested_transfer: boolean;
+  reason_code: string;
+};
+
+export type OptimizerCaptaincyScopeOut = {
+  safe_captain: OptimizerCaptainPickOut;
+  differential_captain: OptimizerCaptainPickOut | null;
 };
 
 export type OptimizerScenarioSummaryOut = {
@@ -151,6 +200,9 @@ export type SuggestTransfersApiResponse = {
   vice_captain_id: number;
   formation: string;
   rotation_alerts: OptimizerRotationAlertOut[];
+  presser_watch_alerts?: OptimizerPresserWatchAlertOut[];
+  current_squad_captain?: OptimizerCaptaincyScopeOut | null;
+  post_transfer_captain?: OptimizerCaptaincyScopeOut | null;
   held_green_starters: number[];
   scenarios_evaluated: OptimizerScenarioSummaryOut[];
 };

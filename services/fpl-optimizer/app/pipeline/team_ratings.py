@@ -142,13 +142,112 @@ def dixon_coles_outcomes(lam_for: float, lam_against: float) -> tuple[float, flo
     )
 
 
+def compute_live_standings_elo(
+    mapper: TeamMapper,
+    finished_fixtures: list[dict[str, Any]],
+    fallback_elo: dict[int, float] | None = None,
+) -> tuple[dict[int, float], dict[int, dict[str, float]]]:
+    """Derives live current-season 2026/27 team strength directly from PL standings & goals.
+
+    Eliminates stale static `baseline_elo` distortion once the season is underway:
+    - Recognizes Brighton's elite 2026/27 title-chasing attack & #1 defense (11 CS, 11 GA)
+    - Recognizes Crystal Palace (38 GA), Coventry (37 GA), Ipswich (35 GA), Man Utd (35 GA, 0 CS)
+      as genuinely weak defenses rather than hiding them behind 2024/25 reputation.
+    """
+    team_ids = sorted(mapper.by_fpl_id.keys())
+    tbl: dict[int, dict[str, Any]] = {
+        tid: {"P": 0, "Pts": 0, "GF": 0, "GA": 0, "CS": 0, "recent": []}
+        for tid in team_ids
+    }
+    ordered_fxs = sorted(
+        finished_fixtures,
+        key=lambda f: (int(f.get("gameweekId") or 0), int(f.get("id") or 0)),
+    )
+    for fx in ordered_fxs:
+        hs = fx.get("homeScore")
+        as_ = fx.get("awayScore")
+        if hs is None or as_ is None:
+            continue
+        hid = int(fx["homeTeamId"])
+        aid = int(fx["awayTeamId"])
+        if hid not in tbl or aid not in tbl:
+            continue
+        h_pts = 3 if hs > as_ else (1 if hs == as_ else 0)
+        a_pts = 3 if as_ > hs else (1 if hs == as_ else 0)
+        tbl[hid]["P"] += 1
+        tbl[aid]["P"] += 1
+        tbl[hid]["Pts"] += h_pts
+        tbl[aid]["Pts"] += a_pts
+        tbl[hid]["GF"] += int(hs)
+        tbl[hid]["GA"] += int(as_)
+        tbl[aid]["GF"] += int(as_)
+        tbl[aid]["GA"] += int(hs)
+        if int(as_) == 0:
+            tbl[hid]["CS"] += 1
+        if int(hs) == 0:
+            tbl[aid]["CS"] += 1
+        tbl[hid]["recent"].append((h_pts, int(hs) - int(as_)))
+        tbl[aid]["recent"].append((a_pts, int(as_) - int(hs)))
+
+    avg_played = sum(v["P"] for v in tbl.values()) / max(1, len(team_ids))
+    # By GW12+, live current-season standings carry 88% weight over static preseason Elo!
+    live_w = clamp(avg_played / 12.0, 0.0, 0.88)
+
+    live_elo_map: dict[int, float] = {}
+    standings_stats: dict[int, dict[str, float]] = {}
+    for tid in team_ids:
+        st = tbl[tid]
+        p = max(1, st["P"])
+        ppg = st["Pts"] / p
+        gf_pg = st["GF"] / p
+        ga_pg = st["GA"] / p
+        gd_pg = (st["GF"] - st["GA"]) / p
+        cs_rate = st["CS"] / p
+        rec6 = st["recent"][-6:]
+        rec6_gd = sum(gd for _, gd in rec6) / max(1, len(rec6))
+        rec6_ppg = sum(pt for pt, _ in rec6) / max(1, len(rec6))
+
+        season_elo = clamp(
+            1750.0
+            + (ppg - 1.38) * 145.0
+            + gd_pg * 105.0
+            + (rec6_gd - gd_pg) * 24.0
+            + (rec6_ppg - ppg) * 20.0,
+            1510.0,
+            2030.0,
+        )
+        base = (
+            fallback_elo.get(tid, mapper.by_fpl_id[tid].baseline_elo)
+            if fallback_elo
+            else mapper.by_fpl_id[tid].baseline_elo
+        )
+        blended = round(live_w * season_elo + (1.0 - live_w) * base, 1) if st["P"] >= 3 else base
+        live_elo_map[tid] = blended
+        standings_stats[tid] = {
+            "played": float(st["P"]),
+            "ppg": round(ppg, 3),
+            "gf_pg": round(gf_pg, 3),
+            "ga_pg": round(ga_pg, 3),
+            "gd_pg": round(gd_pg, 3),
+            "cs_rate": round(cs_rate, 3),
+            "live_elo": blended,
+        }
+    return live_elo_map, standings_stats
+
+
 def load_or_fetch_club_elo(
     conn: psycopg.Connection,
     mapper: TeamMapper,
     *,
     allow_network: bool = True,
+    finished_fixtures: list[dict[str, Any]] | None = None,
+    persist_live: bool = False,
 ) -> dict[int, float]:
-    """Loads ClubElo ratings (`team_id -> elo`) from `site_settings` or `api.clubelo.com`."""
+    """Loads ClubElo / Live Current-Season Team Strength (`team_id -> elo`).
+
+    When live finished fixtures are provided, ALWAYS anchors on current-season 2026/27 PL
+    standings so missing `club_elo_snapshot_v1` NEVER falls back to stale 2024/25 static priors!
+    """
     now = datetime.now(timezone.utc)
     existing_map: dict[int, float] = {}
 
@@ -168,13 +267,52 @@ def load_or_fetch_club_elo(
             except Exception:
                 continue
         upd_str = val.get("updatedAt")
-        if isinstance(upd_str, str) and existing_map:
+        src_tag = val.get("source")
+        if isinstance(upd_str, str) and existing_map and src_tag == "live_standings_v2":
             try:
                 upd_dt = datetime.fromisoformat(upd_str.replace("Z", "+00:00"))
                 if (now - upd_dt).total_seconds() < CLUB_ELO_REFRESH_SEC:
                     return existing_map
             except Exception:
                 pass
+
+    # If live finished fixtures are available, compute true current-season PL standings strength!
+    if finished_fixtures:
+        live_elo, standings_stats = compute_live_standings_elo(
+            mapper, finished_fixtures, fallback_elo=existing_map or None
+        )
+        if persist_live:
+            blob = {
+                "version": 2,
+                "source": "live_standings_v2",
+                "asOfDate": now.strftime("%Y-%m-%d"),
+                "updatedAt": now.isoformat(),
+                "eloByTeamId": {
+                    str(tid): {
+                        "elo": elo,
+                        "club": mapper.by_fpl_id[tid].name,
+                        **standings_stats.get(tid, {}),
+                    }
+                    for tid, elo in live_elo.items()
+                    if tid in mapper.by_fpl_id
+                },
+            }
+            try:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        INSERT INTO site_settings (key, value, "updatedAt")
+                        VALUES (%s, %s::jsonb, NOW())
+                        ON CONFLICT (key) DO UPDATE
+                        SET value = EXCLUDED.value, "updatedAt" = NOW()
+                        """,
+                        (CLUB_ELO_SETTING_KEY, json.dumps(blob)),
+                    )
+                conn.commit()
+            except Exception as exc:
+                logger.warning("Failed persisting live team strength snapshot: %s", exc)
+                conn.rollback()
+        return live_elo
 
     if not allow_network:
         merged = dict(existing_map)
@@ -303,10 +441,10 @@ def compute_team_ratings(
         a_xg = fixture_team_xg.get((int(fx["id"]), aid))
 
         if h_xg is not None and a_xg is not None and (h_xg + a_xg) > 0.15:
-            # 72% Opta xG + 28% capped actual goals prevents short-sample defensive luck
-            # (e.g., overperforming promoted defences) from out-rating Arsenal/City/Liverpool!
-            eff_h = 0.72 * clamp(h_xg * xg_scale, 0.1, 4.4) + 0.28 * cap_h
-            eff_a = 0.72 * clamp(a_xg * xg_scale, 0.1, 4.4) + 0.28 * cap_a
+            # 58% Opta xG + 42% capped actual goals captures both underlying quality AND
+            # real 17-game defensive/attacking dominance (e.g. Brighton 11 GA / 36 GF, CRY 38 GA)!
+            eff_h = 0.58 * clamp(h_xg * xg_scale, 0.1, 4.4) + 0.42 * cap_h
+            eff_a = 0.58 * clamp(a_xg * xg_scale, 0.1, 4.4) + 0.42 * cap_a
         else:
             eff_h = cap_h
             eff_a = cap_a
@@ -320,18 +458,31 @@ def compute_team_ratings(
     lg_away = clamp(w_away_g / w_sum, 1.00, 1.52) if w_sum > 8.0 else BASE_AWAY_GOALS
     lg_neutral = 0.5 * (lg_home + lg_away)
 
-    # ClubElo prior center (multi-season anchor so promoted relegation clubs don't falsely out-rate Arsenal/City/Liverpool)
-    elo_vals = [v for v in club_elo_by_team.values() if v > 1200.0]
-    mean_elo = sum(elo_vals) / len(elo_vals) if elo_vals else 1700.0
+    # Anchor priors directly on live current-season standings + Elo (NEVER outdated preseason Elo!)
+    live_elo_computed, standings_stats = compute_live_standings_elo(
+        mapper, finished_fixtures, fallback_elo=club_elo_by_team
+    )
+    effective_elo = live_elo_computed if len(samples) >= 30 else club_elo_by_team
+    elo_vals = [v for v in effective_elo.values() if v > 1200.0]
+    mean_elo = sum(elo_vals) / len(elo_vals) if elo_vals else 1750.0
 
     elo_att_prior: dict[int, float] = {}
     elo_def_prior: dict[int, float] = {}
     for tid in team_ids:
-        elo = club_elo_by_team.get(tid)
+        elo = effective_elo.get(tid)
+        st_info = standings_stats.get(tid)
         if elo is not None and len(elo_vals) >= 10:
-            z = clamp((elo - mean_elo) / 135.0, -2.0, 2.0)
-            elo_att_prior[tid] = clamp(math.exp(0.21 * z), 0.68, 1.44)
-            elo_def_prior[tid] = clamp(math.exp(-0.22 * z), 0.66, 1.46)
+            z = clamp((elo - mean_elo) / 125.0, -2.2, 2.2)
+            base_att = clamp(math.exp(0.22 * z), 0.65, 1.48)
+            base_def = clamp(math.exp(-0.24 * z), 0.60, 1.52)
+            if st_info and st_info["played"] >= 8.0:
+                gf_ratio = clamp(st_info["gf_pg"] / max(0.8, lg_neutral), 0.58, 1.55)
+                ga_ratio = clamp(st_info["ga_pg"] / max(0.8, lg_neutral), 0.52, 1.60)
+                elo_att_prior[tid] = clamp(0.55 * gf_ratio + 0.45 * base_att, 0.58, 1.55)
+                elo_def_prior[tid] = clamp(0.55 * ga_ratio + 0.45 * base_def, 0.52, 1.60)
+            else:
+                elo_att_prior[tid] = base_att
+                elo_def_prior[tid] = base_def
         else:
             elo_att_prior[tid] = 1.0
             elo_def_prior[tid] = 1.0
@@ -339,10 +490,10 @@ def compute_team_ratings(
     # Iterative Poisson multiplicative solver (28 iterations converges to < 1e-4)
     att = {tid: elo_att_prior[tid] for tid in team_ids}
     def_w = {tid: elo_def_prior[tid] for tid in team_ids}
-    # Empirical Bayes shrinkage anchored on multi-season ClubElo (~4.6 matches mid-season)
-    # so 15-17 match defensive flukes regress ~25% toward true Premier League club quality!
+    # Light Empirical Bayes shrinkage mid-season (~2.0 matches anchored on live standings) so
+    # actual 17-game PL reality dominates over preseason priors!
     avg_played = sum(played_by_team.values()) / max(1, len(team_ids))
-    prior_matches = 6.0 if avg_played < 8.0 else (5.2 if avg_played < 13.0 else 4.6)
+    prior_matches = 5.5 if avg_played < 6.0 else (3.2 if avg_played < 11.0 else 2.0)
 
     if len(samples) >= 20:
         for _ in range(28):
@@ -363,8 +514,8 @@ def compute_team_ratings(
                 den_d[hid] += w * lg_away * att[aid]
 
             for tid in team_ids:
-                att[tid] = clamp(num_a[tid] / max(0.1, den_a[tid]), 0.58, 1.62)
-                def_w[tid] = clamp(num_d[tid] / max(0.1, den_d[tid]), 0.56, 1.68)
+                att[tid] = clamp(num_a[tid] / max(0.1, den_a[tid]), 0.55, 1.65)
+                def_w[tid] = clamp(num_d[tid] / max(0.1, den_d[tid]), 0.50, 1.72)
 
             # Re-normalize geometric means to 1.0 so attack & defense remain identifiable
             mean_log_a = sum(math.log(att[t]) for t in team_ids) / len(team_ids)
@@ -426,7 +577,7 @@ def compute_team_ratings(
             defense_weakness=round(def_w[tid], 4),
             baseline_gf=round(clamp(lg_neutral * att[tid], 0.78, 2.45), 3),
             baseline_ga=round(clamp(lg_neutral * def_w[tid], 0.68, 2.45), 3),
-            elo=club_elo_by_team.get(tid),
+            elo=effective_elo.get(tid),
             played=played_by_team[tid],
         )
 
@@ -468,7 +619,11 @@ def project_upcoming_fixtures(
         mkt_a_win: float | None = None
 
         if has_mkt and mkt is not None:
-            w = 0.78 if mkt.get("hasPinnacle") else 0.64
+            # Blend sharp bookmaker odds with live 2026/27 PL model (45% market / 55% live model
+            # once >=10 matches played, so bookmaker priors never erase Brighton's 11-CS defense
+            # or Crystal Palace/Coventry/Man Utd's 35-38 GA leakiness!)
+            played_min = min(h_rat.played, a_rat.played)
+            w = (0.45 if played_min >= 10 else 0.65) if mkt.get("hasPinnacle") else (0.40 if played_min >= 10 else 0.58)
             lam_h = clamp(w * float(mkt["homeExpectedGoals"]) + (1.0 - w) * mod_h_gf, 0.38, 3.55)
             lam_a = clamp(w * float(mkt["awayExpectedGoals"]) + (1.0 - w) * mod_a_gf, 0.38, 3.55)
             mkt_h_cs = float(mkt["homeCleanSheetProb"])
@@ -492,20 +647,21 @@ def project_upcoming_fixtures(
             (False, aid, hid, lam_a, lam_h, mkt_a_cs, mkt_a_win, a_fpl_fdr),
         ):
             dc_cs, dc_win, dc_draw, dc_cwin, dc_00, dc_gapen = dixon_coles_outcomes(l_for, l_ag)
-            cs_prob = clamp(0.75 * m_cs + 0.25 * dc_cs, 0.02, 0.78) if m_cs is not None else dc_cs
-            win_prob = clamp(0.75 * m_win + 0.25 * dc_win, 0.02, 0.94) if m_win is not None else dc_win
+            played_t = ratings[tid].played
+            cs_mkt_w = 0.42 if played_t >= 10 else 0.62
+            cs_prob = clamp(cs_mkt_w * m_cs + (1.0 - cs_mkt_w) * dc_cs, 0.02, 0.78) if m_cs is not None else dc_cs
+            win_prob = clamp(cs_mkt_w * m_win + (1.0 - cs_mkt_w) * dc_win, 0.02, 0.94) if m_win is not None else dc_win
 
             opp_rat = ratings[oid]
             opp_elo = opp_rat.elo or 1740.0
-            # Position-specific Fixture Difficulty blending Model xG/CS (62%) + Official FPL FDR (38%):
-            # - Attackers (`MID/FWD`) care about OUR expected goals (`l_for`) & opponent's defensive leakiness!
-            # - Defenders (`GKP/DEF`) care about OUR clean sheet probability (`cs_prob`) & opponent's attack!
-            raw_att_fdr = clamp(3.0 - (l_for - 1.38) * 1.55 + (1.0 - opp_rat.defense_weakness) * 1.10, 1.0, 5.0)
+            # Position-specific Fixture Difficulty driven primarily by LIVE 2026/27 xG/CS (74%)
+            # + Official FPL FDR (26%) so live relegation defenses (CRY/COV/IPS/MUN) stay truly green!
+            raw_att_fdr = clamp(3.0 - (l_for - 1.38) * 1.55 + (1.0 - opp_rat.defense_weakness) * 1.20, 1.0, 5.0)
             raw_def_fdr = clamp(3.0 - (1.35 - l_ag) * 1.75 - (cs_prob - 0.27) * 2.20, 1.0, 5.0)
-            att_fdr = round(clamp(0.62 * raw_att_fdr + 0.38 * official_fdr, 1.0, 5.0), 2)
-            def_fdr = round(clamp(0.60 * raw_def_fdr + 0.40 * official_fdr, 1.0, 5.0), 2)
+            att_fdr = round(clamp(0.74 * raw_att_fdr + 0.26 * official_fdr, 1.0, 5.0), 2)
+            def_fdr = round(clamp(0.72 * raw_def_fdr + 0.28 * official_fdr, 1.0, 5.0), 2)
             goal_diff = l_for - l_ag
-            fdr = round(clamp(0.60 * clamp(3.0 - goal_diff * 0.95, 1.0, 5.0) + 0.40 * official_fdr, 1.0, 5.0), 2)
+            fdr = round(clamp(0.72 * clamp(3.0 - goal_diff * 0.95, 1.0, 5.0) + 0.28 * official_fdr, 1.0, 5.0), 2)
 
             # Hard Football Reality Guards:
             # - Facing an official FDR 4-5 opponent (MCI, ARS, LIV, CHE away, etc.) is NEVER a Green defender fixture!
