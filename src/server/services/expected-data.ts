@@ -4,7 +4,9 @@ import {
   buildExpectedMatchCardsForGw,
   buildExpectedPlayerRowsForGw,
   estimateOverallCaptaincyFromTick,
+  resolveDefaultExpectedGameweek,
   selectDifferentialPicks,
+  selectVisibleExpectedGameweeks,
   sortExpectedClubRows,
   type ExpectedPlayerInput,
 } from "@/lib/expected-data-engine";
@@ -73,8 +75,14 @@ export async function queryExpectedDataDataset(): Promise<
         highestScore: true,
       },
     }),
+    // Load ALL fixtures for active/unfinished Gameweeks (including Day 1/2
+    // matches that already finished) so `/expected-data` always shows the full
+    // Gameweek (10/10 fixtures) instead of only the remaining day's matches.
     prisma.fixture.findMany({
-      where: { finished: false, gameweekId: { not: null } },
+      where: {
+        gameweekId: { not: null },
+        gameweek: { OR: [{ finished: false }, { isCurrent: true }] },
+      },
       select: {
         id: true,
         gameweekId: true,
@@ -83,6 +91,7 @@ export async function queryExpectedDataDataset(): Promise<
         awayTeamId: true,
         teamHDifficulty: true,
         teamADifficulty: true,
+        finished: true,
       },
     }),
     freshnessMeta("fixtures"),
@@ -111,11 +120,26 @@ export async function queryExpectedDataDataset(): Promise<
   }
 
   const dbFixtureById = new Map(dbFixtureRows.map((f) => [f.id, f]));
+  const totalScheduledByGw = new Map<number, number>();
+  const unfinishedByGw = new Map<number, number>();
+  for (const f of dbFixtureRows) {
+    if (f.gameweekId === null) continue;
+    totalScheduledByGw.set(
+      f.gameweekId,
+      (totalScheduledByGw.get(f.gameweekId) ?? 0) + 1
+    );
+    if (!f.finished) {
+      unfinishedByGw.set(
+        f.gameweekId,
+        (unfinishedByGw.get(f.gameweekId) ?? 0) + 1
+      );
+    }
+  }
 
   const rawFixtures: ExpectedDataRawFixture[] = [];
   for (const fx of snapshotFixtures) {
     const dbFx = dbFixtureById.get(fx.fixtureId);
-    // Keep only upcoming/unfinished fixtures still in the schedule
+    // Keep all fixtures belonging to retained (active/unfinished) Gameweeks
     if (!dbFx || dbFx.gameweekId === null) continue;
     rawFixtures.push({
       fixtureId: fx.fixtureId,
@@ -182,7 +206,7 @@ export async function queryExpectedDataDataset(): Promise<
   const matchesByGw: Record<number, ExpectedMatchCard[]> = {};
   const playersByGw: Record<number, ExpectedPlayerRow[]> = {};
   const differentialsByGw: Record<number, ExpectedPlayerRow[]> = {};
-  const gameweeks: ExpectedGameweekOption[] = [];
+  const allGameweeks: ExpectedGameweekOption[] = [];
 
   for (const gwId of gwIds) {
     const gwRow = gwRowById.get(gwId);
@@ -209,26 +233,34 @@ export async function queryExpectedDataDataset(): Promise<
     playersByGw[gwId] = players;
     differentialsByGw[gwId] = differentials;
 
-    gameweeks.push({
+    allGameweeks.push({
       id: gwId,
       name: gwRow?.name ?? String(gwId),
       deadlineTime: gwRow?.deadlineTime.toISOString() ?? "",
       isCurrent: Boolean(gwRow?.isCurrent),
       isNext: Boolean(gwRow?.isNext),
       fixtureCount: matches.length,
+      unfinishedFixtureCount: unfinishedByGw.get(gwId) ?? 0,
+      totalScheduledFixtures: totalScheduledByGw.get(gwId) ?? matches.length,
       hasPlayerProps: players.length > 0,
       playerPropsCount: players.length,
     });
   }
 
+  const gameweeks = selectVisibleExpectedGameweeks(allGameweeks);
+  const visibleGwIds = new Set(gameweeks.map((g) => g.id));
+  for (const gwId of gwIds) {
+    if (!visibleGwIds.has(gwId)) {
+      delete clubsByGw[gwId];
+      delete matchesByGw[gwId];
+      delete playersByGw[gwId];
+      delete differentialsByGw[gwId];
+    }
+  }
+
   const nowMs = Date.now();
-  // Stay on the active current Gameweek as long as it still has unfinished
-  // fixtures, then advance automatically to the next upcoming open Gameweek.
   const nextOpenOption =
-    gameweeks.find((g) => g.isCurrent && g.fixtureCount > 0) ??
-    gameweeks.find((g) => g.deadlineTime && Date.parse(g.deadlineTime) > nowMs) ??
-    gameweeks.find((g) => g.isNext) ??
-    gameweeks[0]!;
+    resolveDefaultExpectedGameweek(gameweeks, nowMs) ?? gameweeks[0]!;
   const propsGw =
     gameweeks.find((g) => g.id === nextOpenOption.id && g.hasPlayerProps)?.id ??
     gameweeks.find((g) => g.hasPlayerProps)?.id ??
@@ -436,7 +468,7 @@ export async function queryExpectedDataDataset(): Promise<
 
 export const getExpectedDataDataset = cachedRead(
   queryExpectedDataDataset,
-  ["expected-data-v5"],
+  ["expected-data-v6"],
   {
     revalidate: 300,
     tags: [TAGS.fixtures, TAGS.bootstrap, TAGS.content],

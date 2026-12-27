@@ -524,12 +524,18 @@ export async function syncMarketOddsAndElo(options?: {
     };
   }
 
-  const [{ snapshot, ledger }, dbTeams, upcomingFixtures, upcomingGws, dbPlayers] =
+  const [{ snapshot, ledger }, dbTeams, retainedFixtures, upcomingGws, dbPlayers] =
     await Promise.all([
       loadMarketOddsSnapshotAndLedger(nowMs),
       prisma.team.findMany({ select: { id: true, name: true, shortName: true } }),
+      // Load ALL fixtures belonging to any active/unfinished Gameweek — including
+      // Day 1/2 matches that already finished — so snapshot pruning happens strictly
+      // at the Gameweek boundary rather than deleting fixtures day-by-day mid-GW.
       prisma.fixture.findMany({
-        where: { finished: false, gameweekId: { not: null } },
+        where: {
+          gameweekId: { not: null },
+          gameweek: { OR: [{ finished: false }, { isCurrent: true }] },
+        },
         orderBy: [{ gameweekId: "asc" }, { kickoffTime: "asc" }],
         select: {
           id: true,
@@ -538,6 +544,7 @@ export async function syncMarketOddsAndElo(options?: {
           awayTeamId: true,
           kickoffTime: true,
           started: true,
+          finished: true,
         },
       }),
       prisma.gameweek.findMany({
@@ -558,13 +565,17 @@ export async function syncMarketOddsAndElo(options?: {
       }),
     ]);
 
+  const upcomingFixtures = retainedFixtures.filter((f) => !f.finished);
+
   const pacing = evaluateOddsPacingBudget(ledger, nowMs);
   ledger.lastMode = pacing.mode;
 
-  // Prune finished fixtures from the snapshot so JSON stays compact & crisp
-  const activeFixtureIds = new Set(upcomingFixtures.map((f) => f.id));
+  // Prune only fixtures belonging to fully finished Gameweeks (or postponed
+  // fixtures with no GW) so every active Gameweek retains all 10/10 pre-kickoff
+  // fixtures across Day 1, Day 2, and Day 3 until the full GW finishes.
+  const retainedFixtureIds = new Set(retainedFixtures.map((f) => f.id));
   for (const existingFxId of Object.keys(snapshot.fixturesById)) {
-    if (!activeFixtureIds.has(Number(existingFxId))) {
+    if (!retainedFixtureIds.has(Number(existingFxId))) {
       delete snapshot.fixturesById[Number(existingFxId)];
     }
   }
@@ -627,10 +638,19 @@ export async function syncMarketOddsAndElo(options?: {
           });
           if (!matchedFx || matchedFx.gameweekId === null) continue;
 
+          const prev = snapshot.fixturesById[matchedFx.id];
+          const alreadyKickedOff =
+            Boolean(matchedFx.started) ||
+            matchedFx.finished ||
+            (matchedFx.kickoffTime !== null &&
+              matchedFx.kickoffTime.getTime() <= nowMs);
+          // Freeze pre-kickoff closing odds once a match starts so live in-play
+          // lines never overwrite locked pre-match expectations.
+          if (alreadyKickedOff && prev) continue;
+
           const cons = parseMatchEventConsensus(ev);
           if (!cons) continue;
 
-          const prev = snapshot.fixturesById[matchedFx.id];
           // Preserve prior event-level BTTS if present when bulk refreshes `h2h,totals`
           const effectiveBtts = cons.bttsProb ?? prev?.bttsProb ?? null;
           const inv = invertMatchOddsToExpectedGoals({

@@ -7,13 +7,16 @@ import {
   DIFFERENTIAL_OWNERSHIP_CAP,
   estimateModelAssistProb,
   filterAndSortExpectedPlayers,
+  resolveDefaultExpectedGameweek,
   selectDifferentialPicks,
+  selectVisibleExpectedGameweeks,
 } from "../src/lib/expected-data-engine";
 import { evaluateDixonColesSummary } from "../src/lib/odds-math";
 import { prisma } from "../src/lib/prisma";
 import { queryExpectedDataDataset } from "../src/server/services/expected-data";
 import type {
   ExpectedDataRawFixture,
+  ExpectedGameweekOption,
   ExpectedTeamRef,
 } from "../src/lib/expected-data-types";
 
@@ -155,6 +158,116 @@ async function main() {
       teamExpectedGoals: 1.5,
       positionShort: "GKP",
     }) === null
+  );
+
+  // 3b. Multi-Day Full-GW Retention & Sparse Future GW Filtering
+  const mockGwMidDay2: ExpectedGameweekOption[] = [
+    {
+      id: 18,
+      name: "Gameweek 18",
+      deadlineTime: "2026-12-29T18:00:00.000Z",
+      isCurrent: true,
+      isNext: false,
+      fixtureCount: 10,
+      unfinishedFixtureCount: 7, // Day 1 finished (3), Day 2 pending (7)
+      totalScheduledFixtures: 10,
+      hasPlayerProps: true,
+      playerPropsCount: 200,
+    },
+    {
+      id: 19,
+      name: "Gameweek 19",
+      deadlineTime: "2027-01-01T18:30:00.000Z",
+      isCurrent: false,
+      isNext: true,
+      fixtureCount: 1, // Sparse early single-match odds
+      unfinishedFixtureCount: 10,
+      totalScheduledFixtures: 10,
+      hasPlayerProps: false,
+      playerPropsCount: 0,
+    },
+  ];
+  const visMidDay2 = selectVisibleExpectedGameweeks(mockGwMidDay2);
+  const defMidDay2 = resolveDefaultExpectedGameweek(
+    visMidDay2,
+    Date.parse("2026-12-30T10:00:00.000Z")
+  );
+  check(
+    "Mid-GW Day 2 keeps full 10-fixture GW18 as default and hides sparse 1/10 GW19",
+    visMidDay2.map((g) => g.id).join(",") === "18" &&
+      defMidDay2?.id === 18 &&
+      defMidDay2?.fixtureCount === 10,
+    `visible=${visMidDay2.map((g) => g.id).join(",")}, default=${defMidDay2?.id}`
+  );
+
+  const mockGwAllMatchesEnded: ExpectedGameweekOption[] = [
+    {
+      id: 18,
+      name: "Gameweek 18",
+      deadlineTime: "2026-12-29T18:00:00.000Z",
+      isCurrent: true,
+      isNext: false,
+      fixtureCount: 10,
+      unfinishedFixtureCount: 0, // All 10 matches finished, GW not yet marked finished
+      totalScheduledFixtures: 10,
+      hasPlayerProps: true,
+      playerPropsCount: 200,
+    },
+    {
+      id: 19,
+      name: "Gameweek 19",
+      deadlineTime: "2027-01-01T18:30:00.000Z",
+      isCurrent: false,
+      isNext: true,
+      fixtureCount: 10,
+      unfinishedFixtureCount: 10,
+      totalScheduledFixtures: 10,
+      hasPlayerProps: true,
+      playerPropsCount: 190,
+    },
+  ];
+  const visEnd = selectVisibleExpectedGameweeks(mockGwAllMatchesEnded);
+  const defEnd = resolveDefaultExpectedGameweek(
+    visEnd,
+    Date.parse("2026-12-30T23:00:00.000Z")
+  );
+  check(
+    "End-of-GW auto-advances default to GW19 while keeping full 10/10 GW18 selectable",
+    visEnd.map((g) => g.id).join(",") === "18,19" && defEnd?.id === 19,
+    `visible=${visEnd.map((g) => g.id).join(",")}, default=${defEnd?.id}`
+  );
+
+  const mockBgwAndLegacyPartial: ExpectedGameweekOption[] = [
+    {
+      id: 17,
+      name: "Gameweek 17",
+      deadlineTime: "2026-12-26T11:00:00.000Z",
+      isCurrent: true,
+      isNext: false,
+      fixtureCount: 3, // Legacy partial completed GW
+      unfinishedFixtureCount: 0,
+      totalScheduledFixtures: 10,
+      hasPlayerProps: true,
+      playerPropsCount: 136,
+    },
+    {
+      id: 18,
+      name: "Gameweek 18",
+      deadlineTime: "2026-12-29T18:00:00.000Z",
+      isCurrent: false,
+      isNext: true,
+      fixtureCount: 4, // 4-match Blank Gameweek (4/4 = 100% coverage)
+      unfinishedFixtureCount: 4,
+      totalScheduledFixtures: 4,
+      hasPlayerProps: true,
+      playerPropsCount: 80,
+    },
+  ];
+  const visBgw = selectVisibleExpectedGameweeks(mockBgwAndLegacyPartial);
+  check(
+    "Suppresses legacy partial finished GW (3/10) while preserving complete 4/4 Blank GW",
+    visBgw.map((g) => g.id).join(",") === "18",
+    `visible=${visBgw.map((g) => g.id).join(",")}`
   );
 
   // 4. Live Postgres Dataset Integrity

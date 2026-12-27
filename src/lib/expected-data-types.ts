@@ -44,6 +44,10 @@ export type ExpectedGameweekOption = {
   isCurrent: boolean;
   isNext: boolean;
   fixtureCount: number;
+  /** Number of scheduled fixtures in this GW that have not finished yet (`0` once all GW matches end). */
+  unfinishedFixtureCount: number;
+  /** Total official FPL fixtures scheduled in this GW (e.g. `10` in a normal GW). */
+  totalScheduledFixtures: number;
   hasPlayerProps: boolean;
   playerPropsCount: number;
 };

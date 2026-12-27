@@ -1230,13 +1230,19 @@ export async function loadHomeDataPulsePayload(): Promise<HomeDataPulsePayload> 
     gwListRes.status === "fulfilled" ? (gwListRes.value.data ?? []) : [];
   const activeMatchdayGwId = resolveDefaultGameweekId(allGameweeks);
 
-  // Stay on the active live GW (e.g. GW 17) as long as it still has unfinished
-  // odds/matches in Expected Data, rolling automatically to GW 18 once finished.
+  // Stay on the active live GW (showing all 10/10 full-GW fixtures across Day 1/2/3)
+  // as long as it still has at least one unfinished match, then roll automatically
+  // to the next upcoming GW (`defaultGameweekId`) once all matches finish.
+  const activeMatchdayOption =
+    expectedDataset && activeMatchdayGwId !== null
+      ? (expectedDataset.gameweeks.find(
+          (g) => g.id === activeMatchdayGwId && g.unfinishedFixtureCount > 0
+        ) ?? null)
+      : null;
   const expGwId =
-    expectedDataset &&
-    activeMatchdayGwId !== null &&
-    (expectedDataset.clubsByGw[activeMatchdayGwId]?.length ?? 0) > 0
-      ? activeMatchdayGwId
+    activeMatchdayOption !== null &&
+    (expectedDataset?.clubsByGw[activeMatchdayOption.id]?.length ?? 0) > 0
+      ? activeMatchdayOption.id
       : (expectedDataset?.defaultGameweekId ?? null);
   const expClubsRaw =
     expectedDataset && expGwId !== null

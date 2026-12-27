@@ -2,6 +2,7 @@ import { evaluateDixonColesSummary } from "@/lib/odds-math";
 import type {
   ExpectedClubRow,
   ExpectedDataRawFixture,
+  ExpectedGameweekOption,
   ExpectedGwRecap,
   ExpectedMatchCard,
   ExpectedMatchScorerPreview,
@@ -22,6 +23,51 @@ import type {
  */
 
 export const DIFFERENTIAL_OWNERSHIP_CAP = 10;
+
+/**
+ * Filters out sparse/incomplete Gameweeks (e.g. an early future GW where
+ * bookmakers only priced 1/10 matches, or a finished legacy partial snapshot)
+ * while ALWAYS preserving any actively-playing current GW (`isCurrent &&
+ * unfinishedFixtureCount > 0`) and every GW with `>= 50%` fixture coverage
+ * (natively supporting Blank Gameweeks like 4/4).
+ */
+export function selectVisibleExpectedGameweeks(
+  options: ReadonlyArray<ExpectedGameweekOption>
+): ExpectedGameweekOption[] {
+  if (options.length <= 1) return [...options];
+  const filtered = options.filter((gw) => {
+    const isLiveActiveGw = gw.isCurrent && gw.unfinishedFixtureCount > 0;
+    if (isLiveActiveGw) return true;
+    if (gw.totalScheduledFixtures <= 0) return gw.fixtureCount > 0;
+    const minCoverage = Math.max(1, Math.ceil(gw.totalScheduledFixtures * 0.5));
+    return gw.fixtureCount >= minCoverage;
+  });
+  return filtered.length > 0 ? filtered : [...options];
+}
+
+/**
+ * Selects the default Gameweek tab for `/expected-data`:
+ * - Stays on the active current GW across Day 1, Day 2, and Day 3 as long as
+ *   at least one fixture in that GW has not finished yet (showing ALL 10/10
+ *   full-GW fixtures, never just the remaining day's fixtures).
+ * - Automatically advances to the next upcoming GW (`isNext`) as soon as all
+ *   fixtures in the current GW finish (while keeping the full current GW
+ *   selectable in the GW switcher until FPL marks the GW `finished: true`).
+ */
+export function resolveDefaultExpectedGameweek(
+  options: ReadonlyArray<ExpectedGameweekOption>,
+  nowMs = Date.now()
+): ExpectedGameweekOption | null {
+  if (options.length === 0) return null;
+  return (
+    options.find((g) => g.isCurrent && g.unfinishedFixtureCount > 0) ??
+    options.find((g) => g.isNext && g.fixtureCount > 0) ??
+    options.find((g) => g.deadlineTime && Date.parse(g.deadlineTime) > nowMs) ??
+    options.find((g) => g.unfinishedFixtureCount > 0) ??
+    options[0] ??
+    null
+  );
+}
 
 function clamp(v: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, v));
