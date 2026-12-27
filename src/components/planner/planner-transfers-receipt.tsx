@@ -43,7 +43,7 @@ function formatNextFixtureChip(
   const label =
     fixtures.length > 1
       ? `${fx.opponentShort.toUpperCase()}+`
-      : `${fx.opponentShort.toUpperCase()} ${fx.isHome ? homeCode : awayCode}`;
+      : `${fx.opponentShort.toUpperCase()} (${fx.isHome ? homeCode : awayCode})`;
   return {
     label,
     fdrClass: FDR_PILL_CLASSES[fx.difficulty] ?? "bg-fdr-3 text-navy",

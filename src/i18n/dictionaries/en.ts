@@ -1727,6 +1727,7 @@ export const en = {
         diffCaptainCardTitle: "Differential C",
         altCaptainCardTitle: "Alt Captain",
         captainOwnShort: "{pct}%",
+        transfersSectionDivider: "Transfers",
         horizonLabel: "{gws}-GW Gain",
         gwGainLabel: "GW {gw} Gain",
         bankAfterLabel: "Bank After",

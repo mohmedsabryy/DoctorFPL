@@ -5941,4 +5941,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6382 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6383 keys, generated from `src/i18n/dictionaries/en.ts`._

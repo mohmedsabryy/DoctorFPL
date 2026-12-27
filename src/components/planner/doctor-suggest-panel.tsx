@@ -10,12 +10,11 @@ import {
   CalendarClock,
   Check,
   Clock,
-  Crown,
+  Dices,
   Lock,
   RefreshCw,
   Route,
   Search,
-  Target,
   X,
 } from "lucide-react";
 import {
@@ -274,7 +273,7 @@ function formatMiniFixtureTile(
   const label =
     fixtures.length > 1
       ? `${fx.opponentShort.toUpperCase()}+`
-      : `${fx.opponentShort.toUpperCase()} ${fx.isHome ? homeCode : awayCode}`;
+      : `${fx.opponentShort.toUpperCase()} (${fx.isHome ? homeCode : awayCode})`;
   return {
     label,
     fdrClass: FDR_PILL_CLASSES[fx.difficulty] ?? "bg-fdr-3 text-navy",
@@ -833,11 +832,13 @@ export function DoctorSuggestPanel({
                           className="flex cursor-pointer flex-col justify-between rounded-2xl border border-gold/45 bg-card p-2.5 text-start shadow-xs transition-all hover:border-gold hover:bg-slate-50/70 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
                         >
                           <div className="flex items-center justify-between gap-1">
-                            <span className="inline-flex items-center gap-1 rounded-full bg-gold-soft px-2 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-navy">
-                              <Crown
+                            <span className="inline-flex items-center gap-1 rounded-full bg-gold-soft ps-1 pe-2 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-navy">
+                              <span
                                 aria-hidden="true"
-                                className="size-3 text-gold-strong"
-                              />
+                                className="inline-flex size-4 items-center justify-center rounded-full bg-navy font-heading text-[length:var(--text-badge-micro)] leading-none font-extrabold text-gold"
+                              >
+                                {dictionary.home.pitch.captainShort}
+                              </span>
                               <span>{v2.captainCardTitle}</span>
                             </span>
                             <span
@@ -909,9 +910,9 @@ export function DoctorSuggestPanel({
                           >
                             <div className="flex items-center justify-between gap-1">
                               <span className="inline-flex items-center gap-1 rounded-full bg-pitch-soft px-2 py-0.5 text-[length:var(--text-gw-sub)] font-extrabold text-pitch-strong">
-                                <Target
+                                <Dices
                                   aria-hidden="true"
-                                  className="size-3 shrink-0"
+                                  className="size-3.5 shrink-0"
                                 />
                                 <span className="truncate">
                                   {captainPair.isTrueDiff
@@ -971,6 +972,13 @@ export function DoctorSuggestPanel({
                 {/* 3. Transfer Cards (OUT on Start/Right in RTL w/ Red Down Arrow | IN on End/Left in RTL w/ Green Up Arrow + 3-GW FDR) */}
                 {suggest.transfers.length > 0 ? (
                   <div className="space-y-2.5">
+                    <div className="flex items-center gap-2.5 pt-0.5">
+                      <div aria-hidden="true" className="h-px flex-1 bg-border/80" />
+                      <span className="text-micro font-extrabold tracking-wide text-muted-foreground">
+                        {v2.transfersSectionDivider}
+                      </span>
+                      <div aria-hidden="true" className="h-px flex-1 bg-border/80" />
+                    </div>
                     {suggest.hit_cost > 0 ? (
                       <div className="rounded-xl border border-warning/35 bg-warning/10 px-3 py-1.5 text-center text-micro font-extrabold text-navy">
                         {format(v2.hitIncludedNote, { cost: suggest.hit_cost })}
@@ -1084,7 +1092,7 @@ export function DoctorSuggestPanel({
                                     key={idx}
                                     dir="ltr"
                                     className={cn(
-                                      "truncate rounded px-1 py-0.5 text-center font-heading text-[length:var(--text-gw-sub)] leading-none font-extrabold uppercase",
+                                      "truncate rounded px-0.5 py-0.5 text-center font-heading text-[length:var(--text-gw-sub)] leading-none font-extrabold whitespace-nowrap uppercase",
                                       tile.fdrClass
                                     )}
                                   >
@@ -1149,7 +1157,7 @@ export function DoctorSuggestPanel({
                                     key={idx}
                                     dir="ltr"
                                     className={cn(
-                                      "truncate rounded px-1 py-0.5 text-center font-heading text-[length:var(--text-gw-sub)] leading-none font-extrabold uppercase",
+                                      "truncate rounded px-0.5 py-0.5 text-center font-heading text-[length:var(--text-gw-sub)] leading-none font-extrabold whitespace-nowrap uppercase",
                                       tile.fdrClass
                                     )}
                                   >
