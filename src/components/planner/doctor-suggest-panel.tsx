@@ -123,6 +123,14 @@ function formatVerdictCopy(
                 nextFt: suggest.free_transfers_after,
               }),
       };
+    case "hold_no_hit":
+      return {
+        title: v2.verdictHoldNoHitTitle,
+        subtitle: format(v2.verdictHoldNoHitSub, {
+          gw: suggest.gw,
+          nextGw,
+        }),
+      };
     case "use_free_transfers":
       return {
         title:

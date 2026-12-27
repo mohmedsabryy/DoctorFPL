@@ -69,6 +69,7 @@ import {
   emptySlotPosFromToken,
   extractPlannedChipsByGw,
   getPlayerGwXpts,
+  getRemainingFreeTransfers,
   isEmptySlotToken,
   optimizeLineupForSquad,
   parsePlannerDraftPayload,
@@ -539,7 +540,16 @@ export function PlannerHub({
     return out;
   }, [deferredGwState.chips]);
 
-  // Stable request key tied to exact squad, selling prices, bank, FT, chips, GW & user constraints
+  const remainingOptimizerFt = useMemo(
+    () =>
+      Math.max(
+        0,
+        Math.min(5, getRemainingFreeTransfers(deferredGwState))
+      ),
+    [deferredGwState]
+  );
+
+  // Stable request key tied to exact squad, selling prices, bank, REMAINING FT, chips, GW & user constraints
   const optimizerRequestKey = useMemo(() => {
     if (!isDoctorSuggestVisible || !deferredGwState.isCompleteSquad) return "";
     const squadSig = deferredGwState.squad
@@ -549,7 +559,7 @@ export function PlannerHub({
     return [
       deferredGwState.gameweekId,
       deferredGwState.bankTenths,
-      deferredGwState.freeTransfersAvailable,
+      remainingOptimizerFt,
       effectiveOptimizerChipMode,
       availableOptimizerChips.join(","),
       squadSig,
@@ -560,6 +570,7 @@ export function PlannerHub({
   }, [
     isDoctorSuggestVisible,
     deferredGwState,
+    remainingOptimizerFt,
     effectiveOptimizerChipMode,
     availableOptimizerChips,
     doctorConstraints.lockedPlayerIds,
@@ -580,10 +591,7 @@ export function PlannerHub({
       selling_price: s.sellingPrice,
     })),
     bank: deferredGwState.bankTenths,
-    freeTransfers: Math.max(
-      0,
-      Math.min(5, deferredGwState.freeTransfersAvailable)
-    ),
+    freeTransfers: remainingOptimizerFt,
     availableChips: availableOptimizerChips,
     gw: deferredGwState.gameweekId,
     chipMode: effectiveOptimizerChipMode,
@@ -596,10 +604,7 @@ export function PlannerHub({
       selling_price: s.sellingPrice,
     })),
     bank: deferredGwState.bankTenths,
-    freeTransfers: Math.max(
-      0,
-      Math.min(5, deferredGwState.freeTransfersAvailable)
-    ),
+    freeTransfers: remainingOptimizerFt,
     availableChips: availableOptimizerChips,
     gw: deferredGwState.gameweekId,
     chipMode: effectiveOptimizerChipMode,

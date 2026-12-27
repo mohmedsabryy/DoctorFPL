@@ -1737,6 +1737,8 @@ export const ar: Dictionary = {
         verdictRollTitle: "رحّل التبديل المجاني",
         verdictRollSub: "تشكيلتك قوية للجولة {gw} — ادخل الجولة {nextGw} بـ {nextFt} تبديلات مجانية",
         verdictRollSubDual: "تشكيلتك قوية للجولة {gw} — ادخل الجولة {nextGw} بتبديلين مجانيين",
+        verdictHoldNoHitTitle: "لا داعي لسالب -4",
+        verdictHoldNoHitSub: "استهلكت تبديلاتك المجانية للجولة {gw} ولا يوجد تبديل بالسالب يحقق عائداً كافياً — ادخل الجولة {nextGw} بتبديل مجاني",
         verdictUseFtTitle: "تبديل مجاني",
         verdictUseFtDualTitle: "تبديلان مجانيان",
         verdictUseFtMultiTitle: "{count} تبديلات مجانية",

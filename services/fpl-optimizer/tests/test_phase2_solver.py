@@ -622,7 +622,7 @@ def test_exact_leg_delta_reconciliation_and_zero_ft_support() -> None:
     expected_gross = round(res2.weighted_5gw_net_gain + res2.hit_cost, 1)
     assert sum_legs == expected_gross, f"Leg sum {sum_legs} != top gross {expected_gross}"
 
-    # 0 FT on healthy squad -> MUST roll with 0 hits & 0 transfers!
+    # 0 FT on healthy squad -> MUST hold without taking a -4 hit (`hold_no_hit`)!
     snap_ok, slots_ok = _build_synthetic_snapshot()
     res0 = suggest_transfers(
         snapshot=snap_ok, squad_slots=slots_ok, bank=10, free_transfers=0, gw=18
@@ -631,4 +631,18 @@ def test_exact_leg_delta_reconciliation_and_zero_ft_support() -> None:
     assert res0.hits_taken == 0
     assert res0.free_transfers_before == 0
     assert res0.free_transfers_after == 1
-    assert res0.verdict_code == "roll_for_flexibility"
+    assert res0.verdict_code == "hold_no_hit"
+
+    # 0 FT with a massive +9.2 xP/GW superstar available within budget -> calculated -4 hit FIRES!
+    mega_fwd = _mk_player(131, "Haaland_Ultra", 4, 20, 80, [9.5, 9.5, 9.5, 9.5, 9.5], green=True, goal=0.75)
+    weak_fwd = _mk_player(15, "FWD_Weak", 4, 15, 60, [2.0, 2.0, 2.0, 2.0, 2.0])
+    snap_hit0, slots_hit0 = _build_synthetic_snapshot([mega_fwd, weak_fwd])
+    res0_hit = suggest_transfers(
+        snapshot=snap_hit0, squad_slots=slots_hit0, bank=25, free_transfers=0, gw=18
+    )
+    assert res0_hit.transfers_count == 1
+    assert res0_hit.hits_taken == 1
+    assert res0_hit.hit_cost == 4
+    assert res0_hit.verdict_code == "worth_the_hit"
+    assert res0_hit.weighted_5gw_net_gain >= 2.5
+    assert round(sum(l.weighted_5gw_xp_delta for l in res0_hit.transfers) - res0_hit.hit_cost, 1) == res0_hit.weighted_5gw_net_gain

@@ -1747,6 +1747,8 @@ export const en = {
         verdictRollTitle: "Roll Your Free Transfer",
         verdictRollSub: "Strong XI for GW {gw} — bank to {nextFt} FT for GW {nextGw}",
         verdictRollSubDual: "Strong XI for GW {gw} — bank to 2 FT for GW {nextGw}",
+        verdictHoldNoHitTitle: "Hold — Skip a -4 Hit",
+        verdictHoldNoHitSub: "No free transfers left in GW {gw} and no -4 hit clears the gain bar — enter GW {nextGw} with 1 FT",
         verdictUseFtTitle: "1 Free Transfer",
         verdictUseFtDualTitle: "2 Free Transfers",
         verdictUseFtMultiTitle: "{count} Free Transfers",

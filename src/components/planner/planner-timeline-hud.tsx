@@ -16,7 +16,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { dirFor, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
-import { FPL_HALF_SEASON_SPLIT_GW } from "@/lib/planner-engine";
+import {
+  FPL_HALF_SEASON_SPLIT_GW,
+  getRemainingFreeTransfers,
+} from "@/lib/planner-engine";
 import type {
   ExpertRatingInsight,
   PlannerGameweekDto,
@@ -183,6 +186,7 @@ export function PlannerTimelineHud({
     setOverrideOpen(false);
   };
 
+  const remainingFt = getRemainingFreeTransfers(gwState);
   const isOverBudget = gwState.bankTenths < 0;
   const absBankStr = (Math.abs(gwState.bankTenths) / 10).toFixed(1);
   const bankDisplayStr =
@@ -468,7 +472,7 @@ export function PlannerTimelineHud({
           </div>
 
           <dd className="mt-0.5 font-heading text-[length:var(--text-planner-hud-val-mobile)] font-extrabold leading-tight text-navy tabular-nums sm:text-xl">
-            {format(copy.hud.ftValue, { count: gwState.freeTransfersAvailable })}
+            {format(copy.hud.ftValue, { count: remainingFt })}
           </dd>
           <span className="hidden text-chip-gw font-semibold text-muted-foreground tabular-nums sm:block">
             {format(copy.hud.ftNextSub, { next: gwState.freeTransfersNextGw })}

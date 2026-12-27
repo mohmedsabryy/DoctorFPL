@@ -32,6 +32,7 @@ export type OptimizerTransferReasonCode =
 
 export type OptimizerPlanVerdictCode =
   | "roll_for_flexibility"
+  | "hold_no_hit"
   | "use_free_transfers"
   | "burn_guard_use_ft"
   | "worth_the_hit"

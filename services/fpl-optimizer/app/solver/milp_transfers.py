@@ -1070,25 +1070,35 @@ def suggest_transfers(
         if best_free is None:
             chosen = max(hit_plans, key=lambda sc: sc.selection_score)
         elif hit_plans:
-            best_hit = max(hit_plans, key=lambda sc: sc.selection_score)
-            net_after_hit_vs_free = (
-                (best_hit.raw_weighted_5gw_xp - best_hit.hit_cost - best_hit.hold_bias_penalty_paid)
-                - (best_free.raw_weighted_5gw_xp - best_free.hold_bias_penalty_paid)
-            )
             # Check if best_free STILL leaves an unavailable/blanking player in its Starting XI
             free_squad = [snapshot.players_by_id[pid] for pid in best_free.squad_ids]
             free_xi = solve_exact_xi(free_squad, gw0)
             free_broken_xi_ids = {p.id for p in free_xi.starters if _is_unavailable_or_blank(p, gw0)}
-            replaces_forced_broken_starter = bool(free_broken_xi_ids & set(best_hit.out_ids))
 
-            hits_n = best_hit.hits_taken
-            clears_strict_bar = net_after_hit_vs_free >= (MIN_HIT_NET_GAIN_PER_HIT * hits_n)
-            clears_emergency_bar = (
-                replaces_forced_broken_starter
-                and net_after_hit_vs_free >= MIN_EMERGENCY_HIT_NET_GAIN
-            )
-            if (clears_strict_bar or clears_emergency_bar) and best_hit.selection_score > best_free.selection_score:
-                chosen = best_hit
+            # Evaluate EVERY hit candidate independently so a failing -8 hit never masks a valid -4 hit!
+            qualifying_hits: list[SolvedScenario] = []
+            for hp in hit_plans:
+                if hp.selection_score <= best_free.selection_score:
+                    continue
+                pure_net_after_hit = (hp.raw_weighted_5gw_xp - hp.hit_cost) - best_free.raw_weighted_5gw_xp
+                adj_net_after_hit = pure_net_after_hit - (hp.hold_bias_penalty_paid - best_free.hold_bias_penalty_paid)
+                effective_hit_net = min(pure_net_after_hit, adj_net_after_hit)
+                replaces_forced_broken_starter = bool(free_broken_xi_ids & set(hp.out_ids))
+
+                hits_n = hp.hits_taken
+                clears_strict_bar = (
+                    effective_hit_net >= (MIN_HIT_NET_GAIN_PER_HIT * hits_n)
+                    and hp.hold_bias_penalty_paid <= best_free.hold_bias_penalty_paid
+                )
+                clears_emergency_bar = (
+                    replaces_forced_broken_starter
+                    and pure_net_after_hit >= MIN_EMERGENCY_HIT_NET_GAIN
+                )
+                if clears_strict_bar or clears_emergency_bar:
+                    qualifying_hits.append(hp)
+
+            if qualifying_hits:
+                chosen = max(qualifying_hits, key=lambda sc: sc.selection_score)
 
     assert chosen is not None
     final_squad = [snapshot.players_by_id[pid] for pid in chosen.squad_ids]
@@ -1127,7 +1137,7 @@ def suggest_transfers(
     elif bank < 0:
         verdict = "balance_budget"
     elif chosen.transfers_count == 0:
-        verdict = "roll_for_flexibility"
+        verdict = "hold_no_hit" if free_transfers == 0 else "roll_for_flexibility"
     elif chosen.hits_taken > 0:
         replaces_broken = any(
             l.reason_code in ("injury_replacement", "blank_gw_cover") for l in legs

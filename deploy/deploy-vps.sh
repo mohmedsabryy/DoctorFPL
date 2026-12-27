@@ -91,6 +91,44 @@ sudo -u doctorfpl bash -lc "cd '$TARGET_SLOT' && npx prisma generate"
 echo "[deploy] Running next build for commit $NEW_SHA..."
 sudo -u doctorfpl bash -lc "cd '$TARGET_SLOT' && NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS='--max-old-space-size=2560' npm run build"
 
+# Sync /opt/doctorfpl & restart Python optimizer BEFORE restarting web so Next.js never caches pre-restart solver responses!
+ENGINE_OLD_SHA="$(sudo -u doctorfpl git -C "$ENGINE_DIR" rev-parse HEAD)"
+if [[ "$ENGINE_OLD_SHA" != "$NEW_SHA" ]]; then
+  ENGINE_PREV_LOCK="$(sha256sum "$ENGINE_DIR/package-lock.json" | awk '{print $1}')"
+  sudo -u doctorfpl git -C "$ENGINE_DIR" fetch origin "$BRANCH" --prune
+  CHANGED_FILES="$(sudo -u doctorfpl git -C "$ENGINE_DIR" diff --name-only "$ENGINE_OLD_SHA" "origin/$BRANCH" || true)"
+  sudo -u doctorfpl git -C "$ENGINE_DIR" reset --hard "origin/$BRANCH"
+  chmod +x "$ENGINE_DIR"/deploy/*.sh 2>/dev/null || true
+  ENGINE_NEW_LOCK="$(sha256sum "$ENGINE_DIR/package-lock.json" | awk '{print $1}')"
+  if [[ "$ENGINE_PREV_LOCK" != "$ENGINE_NEW_LOCK" ]]; then
+    sudo -u doctorfpl bash -lc "cd '$ENGINE_DIR' && npm ci --prefer-offline --no-audit --no-fund"
+  fi
+  if echo "$CHANGED_FILES" | grep -qE '^(engine/|src/lib/|src/server/services/live-alert|package-lock\.json)'; then
+    echo "[deploy] Engine-related files changed — restarting doctorfpl-engine.service..."
+    systemctl restart doctorfpl-engine.service
+  fi
+  if echo "$CHANGED_FILES" | grep -qE '^services/fpl-optimizer/'; then
+    OPT_DIR="$ENGINE_DIR/services/fpl-optimizer"
+    if [[ -d "$OPT_DIR/.venv" ]]; then
+      if echo "$CHANGED_FILES" | grep -qE '^services/fpl-optimizer/requirements\.txt'; then
+        echo "[deploy] Python optimizer requirements changed — updating .venv..."
+        sudo -u doctorfpl "$OPT_DIR/.venv/bin/pip" install --no-cache-dir -r "$OPT_DIR/requirements.txt"
+      fi
+      if echo "$CHANGED_FILES" | grep -qE '^services/fpl-optimizer/systemd/'; then
+        echo "[deploy] Python optimizer systemd units changed — syncing & reloading daemon..."
+        cp "$OPT_DIR"/systemd/doctorfpl-*.service /etc/systemd/system/
+        cp "$OPT_DIR"/systemd/doctorfpl-*.timer /etc/systemd/system/
+        systemctl daemon-reload
+        systemctl restart doctorfpl-top1k-cron.timer doctorfpl-xpts-cron.timer 2>/dev/null || true
+      fi
+      if systemctl is-enabled --quiet doctorfpl-optimizer.service 2>/dev/null; then
+        echo "[deploy] Python optimizer files changed — restarting doctorfpl-optimizer.service..."
+        systemctl restart doctorfpl-optimizer.service
+      fi
+    fi
+  fi
+fi
+
 # Atomically switch symlink and restart web service
 ln -sfn "$TARGET_SLOT" "$CURRENT_LINK"
 chown -h doctorfpl:doctorfpl "$CURRENT_LINK"
@@ -122,36 +160,5 @@ fi
 
 echo "$NEW_SHA" > "$STATE_FILE"
 echo "[deploy] Web deploy healthy! Active commit: $NEW_SHA ($TARGET_SLOT)"
-
-# Keep /opt/doctorfpl engine checkout synced too; restart engine only if relevant files changed
-ENGINE_OLD_SHA="$(sudo -u doctorfpl git -C "$ENGINE_DIR" rev-parse HEAD)"
-if [[ "$ENGINE_OLD_SHA" != "$NEW_SHA" ]]; then
-  ENGINE_PREV_LOCK="$(sha256sum "$ENGINE_DIR/package-lock.json" | awk '{print $1}')"
-  sudo -u doctorfpl git -C "$ENGINE_DIR" fetch origin "$BRANCH" --prune
-  CHANGED_FILES="$(sudo -u doctorfpl git -C "$ENGINE_DIR" diff --name-only "$ENGINE_OLD_SHA" "origin/$BRANCH" || true)"
-  sudo -u doctorfpl git -C "$ENGINE_DIR" reset --hard "origin/$BRANCH"
-  chmod +x "$ENGINE_DIR"/deploy/*.sh 2>/dev/null || true
-  ENGINE_NEW_LOCK="$(sha256sum "$ENGINE_DIR/package-lock.json" | awk '{print $1}')"
-  if [[ "$ENGINE_PREV_LOCK" != "$ENGINE_NEW_LOCK" ]]; then
-    sudo -u doctorfpl bash -lc "cd '$ENGINE_DIR' && npm ci --prefer-offline --no-audit --no-fund"
-  fi
-  if echo "$CHANGED_FILES" | grep -qE '^(engine/|src/lib/|src/server/services/live-alert|package-lock\.json)'; then
-    echo "[deploy] Engine-related files changed — restarting doctorfpl-engine.service..."
-    systemctl restart doctorfpl-engine.service
-  fi
-  if echo "$CHANGED_FILES" | grep -qE '^services/fpl-optimizer/'; then
-    OPT_DIR="$ENGINE_DIR/services/fpl-optimizer"
-    if [[ -d "$OPT_DIR/.venv" ]]; then
-      if echo "$CHANGED_FILES" | grep -qE '^services/fpl-optimizer/requirements\.txt'; then
-        echo "[deploy] Python optimizer requirements changed — updating .venv..."
-        sudo -u doctorfpl "$OPT_DIR/.venv/bin/pip" install --no-cache-dir -r "$OPT_DIR/requirements.txt"
-      fi
-      if systemctl is-enabled --quiet doctorfpl-optimizer.service 2>/dev/null; then
-        echo "[deploy] Python optimizer files changed — restarting doctorfpl-optimizer.service..."
-        systemctl restart doctorfpl-optimizer.service
-      fi
-    fi
-  fi
-fi
 
 echo "[deploy] Complete."

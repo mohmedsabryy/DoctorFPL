@@ -4,7 +4,10 @@ import type {
   OptimizerChipMode,
   OptimizerTransferReasonCode,
 } from "@/lib/optimizer-types";
-import { computeDoctorSuggest } from "@/lib/planner-engine";
+import {
+  computeDoctorSuggest,
+  getRemainingFreeTransfers,
+} from "@/lib/planner-engine";
 import type {
   DoctorComboPlan,
   DoctorSuggestReport,
@@ -53,7 +56,7 @@ function mapOptimizerVerdict(
 ): DoctorSuggestReport["verdictKind"] {
   const v = bundle.suggest.verdict_code;
   if (v === "balance_budget") return "balance_budget";
-  if (v === "roll_for_flexibility") return "roll_ft";
+  if (v === "roll_for_flexibility" || v === "hold_no_hit") return "roll_ft";
   if (v === "worth_the_hit" || v === "emergency_hit") return "take_hit";
   if (v === "wildcard_rebuild" || v === "free_hit_rebuild") return "chip_active";
   if (
@@ -133,7 +136,10 @@ export async function computeUnifiedDoctorSuggestForAsk(params: {
         selling_price: s.sellingPrice,
       })),
       bank: gwState.bankTenths,
-      freeTransfers: Math.max(0, Math.min(5, gwState.freeTransfersAvailable)),
+      freeTransfers: Math.max(
+        0,
+        Math.min(5, getRemainingFreeTransfers(gwState))
+      ),
       availableChips,
       gw: gwState.gameweekId,
       chipMode,
