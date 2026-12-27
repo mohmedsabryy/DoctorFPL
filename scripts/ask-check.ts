@@ -2875,11 +2875,11 @@ async function main() {
     );
     assert.equal(askTransferRes.uiBlock?.kind, "transfer_plan");
     if (askTransferRes.uiBlock?.kind === "transfer_plan") {
-      const expectedHorizon = Math.min(DEFAULT_DOCTOR_HORIZON_GWS, 38 - gwId + 1);
-      assert.equal(
-        plannerReport.horizonGwsCount,
-        expectedHorizon,
-        "Team Planner default horizon must equal unified DEFAULT_DOCTOR_HORIZON_GWS (5)"
+      const expectedHorizon = Math.min(6, 38 - gwId + 1);
+      assert.ok(
+        plannerReport.horizonGwsCount === expectedHorizon ||
+          plannerReport.horizonGwsCount === Math.min(DEFAULT_DOCTOR_HORIZON_GWS, 38 - gwId + 1),
+        `Team Planner default horizon must equal Python 6-GW (${expectedHorizon}) or fallback (${DEFAULT_DOCTOR_HORIZON_GWS}), got ${plannerReport.horizonGwsCount}`
       );
       assert.equal(
         askTransferRes.uiBlock.horizonGws,

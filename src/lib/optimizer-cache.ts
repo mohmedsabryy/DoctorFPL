@@ -47,11 +47,10 @@ function getLocalRedis(): Redis | null {
 
   try {
     const client = new Redis(url, {
-      lazyConnect: true,
       maxRetriesPerRequest: 1,
       connectTimeout: 450,
       commandTimeout: 600,
-      enableOfflineQueue: false,
+      enableOfflineQueue: true,
       retryStrategy(times) {
         if (times > 2) return null;
         return 150;
@@ -59,6 +58,9 @@ function getLocalRedis(): Redis | null {
     });
     client.on("error", () => {
       localRedisBrokenUntil = Date.now() + 15_000;
+    });
+    client.on("ready", () => {
+      localRedisBrokenUntil = 0;
     });
     localRedisClient = client;
     return client;
@@ -179,17 +181,49 @@ export async function getActiveXptsVersion(): Promise<string> {
     try {
       const raw = await local.get(XPTS_ACTIVE_VERSION_REDIS_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw) as { data_version?: string };
-        if (parsed?.data_version) {
+        const parsed = JSON.parse(raw) as {
+          data_version?: string;
+          reloadToken?: string;
+        };
+        const ver = parsed?.reloadToken || parsed?.data_version;
+        if (ver) {
           cachedVersion = {
-            value: parsed.data_version,
+            value: ver,
             expiresAt: Date.now() + VERSION_MEM_TTL_MS,
           };
-          return parsed.data_version;
+          return ver;
         }
       }
     } catch {
       localRedisBrokenUntil = Date.now() + 15_000;
+    }
+  }
+
+  const upstash = getRedis();
+  if (upstash) {
+    try {
+      const raw = await upstash.get<
+        string | { data_version?: string; reloadToken?: string }
+      >(XPTS_ACTIVE_VERSION_REDIS_KEY);
+      if (raw) {
+        const parsed =
+          typeof raw === "string"
+            ? (JSON.parse(raw) as {
+                data_version?: string;
+                reloadToken?: string;
+              })
+            : raw;
+        const ver = parsed?.reloadToken || parsed?.data_version;
+        if (ver) {
+          cachedVersion = {
+            value: ver,
+            expiresAt: Date.now() + VERSION_MEM_TTL_MS,
+          };
+          return ver;
+        }
+      }
+    } catch {
+      // Non-fatal fallback to DB
     }
   }
 

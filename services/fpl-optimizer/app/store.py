@@ -65,11 +65,14 @@ class PlayerRecord:
     selected_by_percent: float
     doctor_note: str | None
     gw_data: dict[int, PlayerGwData] = field(default_factory=dict)
+    top1k_own: float = 0.0
+    star_own: float = 0.0
     elite_own: float = 0.0
     elite_active_own: float = 0.0
     elite_trend: float = 0.0
     elite_buy_priority: float = 0.0
     elite_sell_priority: float = 0.0
+    live_net_transfers: int = 0
     is_protected_core: bool = False
     is_elite_buy_eligible: bool = True
     elite_hold_protected: bool = False
@@ -260,11 +263,14 @@ def load_snapshot_from_db(requested_version: str | None = None) -> OptimizerSnap
             selected_by_percent=float(p["selectedByPercent"] or 0.0),
             doctor_note=notes_by_pid.get(pid),
             gw_data=gw_by_pid.get(pid, {}),
+            top1k_own=float(cons.get("t1k") if cons.get("t1k") is not None else (cons.get("eo") or 0.0)),
+            star_own=float(cons.get("so") or 0.0),
             elite_own=float(cons.get("eo") or 0.0),
             elite_active_own=float(cons.get("ao") or cons.get("eo") or 0.0),
             elite_trend=float(cons.get("et") or 0.0),
             elite_buy_priority=float(cons.get("bp") or 0.0),
             elite_sell_priority=float(cons.get("sp") or 0.0),
+            live_net_transfers=int(cons.get("ln") or 0),
             is_protected_core=is_pc,
             is_elite_buy_eligible=is_elig,
             elite_hold_protected=is_pc,
@@ -303,7 +309,9 @@ class SnapshotStore:
         self.redis_coord = RedisCoordinator(self.settings)
         self._lock = threading.Lock()
         self._snapshot: OptimizerSnapshot | None = None
+        self._loaded_reload_token: str | None = None
         self._last_version_check_ts: float = 0.0
+        self._test_mode: bool = False
         self._stop_event = threading.Event()
         self._sub_thread: threading.Thread | None = None
 
@@ -311,42 +319,96 @@ class SnapshotStore:
         snap = snapshot if snapshot is not None else load_snapshot_from_db()
         with self._lock:
             self._snapshot = snap
+            self._loaded_reload_token = snap.data_version
+            self._test_mode = False
         self._start_pubsub_listener()
         return snap
 
     def set_snapshot_for_test(self, snapshot: OptimizerSnapshot) -> None:
         with self._lock:
             self._snapshot = snapshot
+            self._loaded_reload_token = snapshot.data_version
+            self._test_mode = True
 
     def reload(self, requested_version: str | None = None, *, broadcast: bool = False) -> OptimizerSnapshot:
         snap = load_snapshot_from_db(requested_version)
+        reload_token = f"{snap.data_version}:{int(time.time() * 1000)}"
         with self._lock:
             self._snapshot = snap
+            self._loaded_reload_token = reload_token
         if broadcast:
             self.redis_coord.publish_active_version(
                 snap.data_version,
-                {"baseGw": snap.base_gw, "horizonGws": list(snap.horizon_gws)},
+                {
+                    "baseGw": snap.base_gw,
+                    "horizonGws": list(snap.horizon_gws),
+                    "reloadToken": reload_token,
+                },
             )
         return snap
 
     def get(self) -> OptimizerSnapshot:
-        """Returns current In-Memory Snapshot with throttled (15s) Redis version check."""
+        """Returns current In-Memory Snapshot with throttled multi-worker version sync.
+
+        Works reliably with Local Redis (15s poll + instant Pub/Sub), Upstash REST (30s poll),
+        AND direct DB fallback (60s poll) so `--workers 2` NEVER drifts stale!
+        """
         now = time.time()
         snap = self._snapshot
         if snap is None:
             return self.load_initial()
+        if self._test_mode:
+            return snap
 
-        # Lightweight multi-worker fallback check (only hits local Redis <0.3ms every 15s)
-        if self.redis_coord.has_local_redis and (now - self._last_version_check_ts) > 15.0:
+        poll_interval = (
+            15.0
+            if self.redis_coord.has_local_redis
+            else (30.0 if self.redis_coord.has_upstash else 60.0)
+        )
+        if (now - self._last_version_check_ts) > poll_interval:
             self._last_version_check_ts = now
-            active = self.redis_coord.get_json(XPTS_ACTIVE_VERSION_KEY)
-            if isinstance(active, dict):
-                remote_ver = active.get("data_version")
-                if isinstance(remote_ver, str) and remote_ver != snap.data_version:
-                    try:
-                        return self.reload(remote_ver, broadcast=False)
-                    except Exception as exc:
-                        logger.warning("Background version reload failed (%s); keeping current snapshot", exc)
+            remote_ver: str | None = None
+            remote_token: str | None = None
+
+            if self.redis_coord.has_local_redis or self.redis_coord.has_upstash:
+                active = self.redis_coord.get_json(XPTS_ACTIVE_VERSION_KEY)
+                if isinstance(active, dict):
+                    rv = active.get("data_version")
+                    rt = active.get("reloadToken") or rv
+                    remote_ver = rv if isinstance(rv, str) else None
+                    remote_token = rt if isinstance(rt, str) else None
+            else:
+                try:
+                    with get_db_conn(direct=False) as conn:
+                        with conn.cursor() as cur:
+                            cur.execute(
+                                'SELECT value, "updatedAt" FROM site_settings WHERE key = %s',
+                                (XPTS_ACTIVE_VERSION_SETTING,),
+                            )
+                            row = cur.fetchone()
+                            if row and isinstance(row.get("value"), dict):
+                                rv = row["value"].get("activeVersion")
+                                if isinstance(rv, str):
+                                    remote_ver = rv
+                                    remote_token = f"{rv}:{row.get('updatedAt')}"
+                except Exception as exc:
+                    logger.debug("DB version check skipped (%s)", exc)
+
+            if remote_ver and (
+                remote_ver != snap.data_version
+                or (remote_token and remote_token != self._loaded_reload_token)
+            ):
+                try:
+                    reloaded = self.reload(remote_ver, broadcast=False)
+                    if remote_token:
+                        with self._lock:
+                            self._loaded_reload_token = remote_token
+                    return reloaded
+                except Exception as exc:
+                    logger.warning(
+                        "Background version reload failed (%s); keeping current snapshot",
+                        exc,
+                    )
         return snap
 
     def _start_pubsub_listener(self) -> None:
@@ -363,12 +425,16 @@ class SnapshotStore:
                         if self._stop_event.is_set():
                             break
                         if msg.get("type") == "message":
-                            new_ver = str(msg.get("data") or "").strip() or None
+                            raw_msg = str(msg.get("data") or "").strip()
+                            new_ver = raw_msg.split("|", 1)[0].strip() or None
+                            new_token = raw_msg or new_ver
                             cur = self._snapshot
-                            if cur is None or (new_ver and new_ver != cur.data_version):
+                            if cur is None or (new_token and new_token != self._loaded_reload_token):
                                 logger.info("Pub/Sub reload received: version=%s", new_ver)
                                 try:
                                     self.reload(new_ver, broadcast=False)
+                                    with self._lock:
+                                        self._loaded_reload_token = new_token
                                 except Exception as exc:
                                     logger.warning("Pub/Sub reload failed: %s", exc)
                 except Exception as exc:

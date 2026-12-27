@@ -133,7 +133,7 @@ export async function computeUnifiedDoctorSuggestForAsk(params: {
         selling_price: s.sellingPrice,
       })),
       bank: gwState.bankTenths,
-      freeTransfers: Math.max(1, Math.min(5, gwState.freeTransfersAvailable)),
+      freeTransfers: Math.max(0, Math.min(5, gwState.freeTransfersAvailable)),
       availableChips,
       gw: gwState.gameweekId,
       chipMode,
@@ -174,15 +174,13 @@ export async function computeUnifiedDoctorSuggestForAsk(params: {
     });
   }
 
+  const hasFundingLeg = legs.some((l) => l.reasonKind === "funding_enabler");
   const comboPlans: DoctorComboPlan[] =
     legs.length > 0
       ? [
           {
             id: `py-highs-${bundle.suggest.gw}-${legs.map((l) => `${l.outPlayer.player.id}-${l.inPlayer.id}`).join("_")}`,
-            planKind:
-              bundle.suggest.transfers_count >= 2
-                ? "funding_combo"
-                : "primary_optimal",
+            planKind: hasFundingLeg ? "funding_combo" : "primary_optimal",
             legs,
             movesCount: bundle.suggest.transfers_count,
             extraHitCost: bundle.suggest.hit_cost,
@@ -204,7 +202,7 @@ export async function computeUnifiedDoctorSuggestForAsk(params: {
           ? "bboost"
           : bundle.chips.recommended_chip === "triple_captain"
             ? "3xc"
-            : base.recommendedChipCode;
+            : null;
 
   return {
     ...base,

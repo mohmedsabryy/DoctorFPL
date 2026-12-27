@@ -58,6 +58,8 @@ import { cn } from "@/lib/utils";
 type SuggestSubMode = "advice" | "unlock";
 type UnlockPosFilter = 0 | 2 | 3 | 4;
 
+const MAX_EXCLUDED_PER_POS = 3;
+
 const FDR_PILL_CLASSES: Record<number, string> = {
   1: "bg-fdr-1 text-white",
   2: "bg-fdr-2 text-navy",
@@ -90,6 +92,15 @@ function toFplChipOverride(
   return undefined;
 }
 
+function formatFtCount(
+  count: number,
+  v2: ReturnType<typeof getDictionary>["planner"]["doctorSuggest"]["v2"]
+): string {
+  if (count === 1) return v2.ftCountSingle;
+  if (count === 2) return v2.ftCountDual;
+  return format(v2.ftCountPlural, { count });
+}
+
 function formatVerdictCopy(
   suggest: SuggestTransfersApiResponse,
   v2: ReturnType<typeof getDictionary>["planner"]["doctorSuggest"]["v2"]
@@ -97,25 +108,31 @@ function formatVerdictCopy(
   const gws = Math.max(1, suggest.horizon_gws.length);
   const bankStr = (suggest.remaining_bank / 10).toFixed(1);
   const gainStr = Math.max(0, suggest.weighted_5gw_net_gain).toFixed(1);
+  const nextGw = Math.min(FPL_FINAL_GW, suggest.gw + 1);
 
   switch (suggest.verdict_code) {
     case "roll_for_flexibility":
       return {
         title: v2.verdictRollTitle,
-        subtitle: format(v2.verdictRollSub, {
-          gw: suggest.gw,
-          nextGw: Math.min(FPL_FINAL_GW, suggest.gw + 1),
-          nextFt: suggest.free_transfers_after,
-        }),
+        subtitle:
+          suggest.free_transfers_after === 2
+            ? format(v2.verdictRollSubDual, { gw: suggest.gw, nextGw })
+            : format(v2.verdictRollSub, {
+                gw: suggest.gw,
+                nextGw,
+                nextFt: suggest.free_transfers_after,
+              }),
       };
     case "use_free_transfers":
       return {
         title:
           suggest.transfers_count <= 1
             ? v2.verdictUseFtTitle
-            : format(v2.verdictUseFtMultiTitle, {
-                count: suggest.transfers_count,
-              }),
+            : suggest.transfers_count === 2
+              ? v2.verdictUseFtDualTitle
+              : format(v2.verdictUseFtMultiTitle, {
+                  count: suggest.transfers_count,
+                }),
         subtitle: format(v2.verdictUseFtSub, {
           gain: gainStr,
           gws,
@@ -220,8 +237,11 @@ function formatLegReason(
       });
     case "starter_upgrade":
     default:
+      if (leg.weighted_5gw_xp_delta <= 0.05) {
+        return v2.reasonSquadRebalance;
+      }
       return format(v2.reasonStarterUpgrade, {
-        gain: Math.max(0, leg.weighted_5gw_xp_delta).toFixed(1),
+        gain: leg.weighted_5gw_xp_delta.toFixed(1),
       });
   }
 }
@@ -263,6 +283,8 @@ function formatChipReason(
     case "bb_dgw_trigger":
     case "bb_high_bench_xp":
       return format(v2.chipReasonBbTrigger, { val: ev.score_value.toFixed(1) });
+    case "tc_dgw_captain_monster":
+    case "tc_late_season_sgw_haul":
     case "tc_dgw_monster":
     case "tc_late_season_sgw":
       return format(v2.chipReasonTcTrigger, { val: ev.score_value.toFixed(1) });
@@ -438,6 +460,14 @@ export function DoctorSuggestPanel({
     () => doctorConstraints?.excludedPlayerIds ?? [],
     [doctorConstraints?.excludedPlayerIds]
   );
+  const excludedCountByPos = useMemo(() => {
+    const counts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
+    for (const pid of excludedIds) {
+      const pos = playerMap.get(pid)?.position.id;
+      if (pos !== undefined) counts[pos] = (counts[pos] ?? 0) + 1;
+    }
+    return counts;
+  }, [excludedIds, playerMap]);
   const totalConstraints = lockedIds.length + excludedIds.length;
 
   // Get Player: search & top targets
@@ -627,9 +657,9 @@ export function DoctorSuggestPanel({
               </div>
             ) : null}
 
-            {/* Active Lock / Exclude Constraint Pills */}
+            {/* Active Lock / Exclude Constraint Strip (visible immediately above cards) */}
             {totalConstraints > 0 ? (
-              <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-slate-50 p-2">
+              <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-navy/15 bg-slate-50 px-2.5 py-2">
                 {lockedIds.map((pid) => {
                   const p = playerMap.get(pid);
                   if (!p) return null;
@@ -641,8 +671,10 @@ export function DoctorSuggestPanel({
                       className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-pitch-strong/30 bg-pitch/15 px-2 py-0.5 text-micro font-bold text-navy hover:bg-pitch/25"
                     >
                       <Lock aria-hidden="true" className="size-3 text-pitch-strong" />
-                      <span>{displayName(pid, p.webName, p.webNameAr)}</span>
-                      <X aria-hidden="true" className="size-3 opacity-60" />
+                      <span>
+                        {v2.lockedTag}: {displayName(pid, p.webName, p.webNameAr)}
+                      </span>
+                      <X aria-hidden="true" className="size-3 opacity-65" />
                     </button>
                   );
                 })}
@@ -657,8 +689,10 @@ export function DoctorSuggestPanel({
                       className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-danger/25 bg-danger/10 px-2 py-0.5 text-micro font-bold text-danger hover:bg-danger/15"
                     >
                       <Ban aria-hidden="true" className="size-3" />
-                      <span>{displayName(pid, p.webName, p.webNameAr)}</span>
-                      <X aria-hidden="true" className="size-3 opacity-60" />
+                      <span>
+                        {v2.excludedTag}: {displayName(pid, p.webName, p.webNameAr)}
+                      </span>
+                      <X aria-hidden="true" className="size-3 opacity-65" />
                     </button>
                   );
                 })}
@@ -666,9 +700,10 @@ export function DoctorSuggestPanel({
                   <button
                     type="button"
                     onClick={onClearDoctorConstraints}
-                    className="ms-auto cursor-pointer text-micro font-extrabold text-navy/70 underline-offset-2 hover:text-navy hover:underline"
+                    className="ms-auto inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-lg border border-border bg-white px-2 py-0.5 text-micro font-extrabold text-navy hover:bg-slate-100"
                   >
-                    {format(v2.resetLocksCta, { count: totalConstraints })}
+                    <RefreshCw aria-hidden="true" className="size-3" />
+                    <span>{v2.resetLocksCta}</span>
                   </button>
                 ) : null}
               </div>
@@ -722,7 +757,7 @@ export function DoctorSuggestPanel({
                         <div className="doctor-analyzing-shimmer absolute inset-x-0 top-0 h-1" />
                       ) : null}
 
-                      {/* Top Badges Row */}
+                      {/* Top Badges Row (clean single analysis horizon badge) */}
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-2.5 py-0.5 text-micro font-extrabold tracking-wide text-pitch">
                           <Sparkles aria-hidden="true" className="size-3" />
@@ -730,16 +765,11 @@ export function DoctorSuggestPanel({
                             {format(copy.verdict.badge, { gw: suggest.gw })}
                           </span>
                         </span>
-                        <div className="flex items-center gap-1.5">
-                          <span className="rounded-full bg-white/10 px-2 py-0.5 text-micro font-bold text-white/80 tabular-nums">
-                            {format(v2.engineBadge, { gws: horizonCount })}
-                          </span>
-                          {optimizerBundle?.cached ? (
-                            <span className="rounded-full bg-pitch/20 px-2 py-0.5 text-micro font-bold text-pitch">
-                              {v2.cachedBadge}
-                            </span>
-                          ) : null}
-                        </div>
+                        <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-micro font-bold text-white/85 tabular-nums">
+                          {horizonCount === 1
+                            ? v2.engineBadgeSingle
+                            : format(v2.engineBadge, { gws: horizonCount })}
+                        </span>
                       </div>
 
                       {/* Headline & Concise Doctor Verdict */}
@@ -791,12 +821,12 @@ export function DoctorSuggestPanel({
                         </div>
                         <div>
                           <div className="text-[length:var(--text-gw-sub)] font-bold text-white/65">
-                            {v2.ftAfterLabel}
+                            {format(v2.ftAfterLabel, {
+                              gw: Math.min(FPL_FINAL_GW, suggest.gw + 1),
+                            })}
                           </div>
                           <div className="mt-0.5 font-heading text-xs font-extrabold text-white tabular-nums">
-                            {format(copy.verdict.ftPill, {
-                              count: suggest.free_transfers_after,
-                            })}
+                            {formatFtCount(suggest.free_transfers_after, v2)}
                           </div>
                         </div>
                       </div>
@@ -836,8 +866,9 @@ export function DoctorSuggestPanel({
                           {!confirmOpen ? (
                             <button
                               type="button"
+                              disabled={isLoading}
                               onClick={() => setConfirmOpen(true)}
-                              className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-pitch px-4 py-2 text-xs font-extrabold text-navy shadow-sm transition-transform hover:brightness-105 active:translate-y-px"
+                              className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-pitch px-4 py-2 text-xs font-extrabold text-navy shadow-sm transition-transform hover:brightness-105 active:translate-y-px disabled:cursor-wait disabled:opacity-60"
                             >
                               <Check aria-hidden="true" className="size-4 stroke-3" />
                               <span>
@@ -908,6 +939,11 @@ export function DoctorSuggestPanel({
                 {/* Transfer Legs with Honest Reason Tags & Keep / Exclude Controls */}
                 {suggest.transfers.length > 0 ? (
                   <div className="space-y-2">
+                    {suggest.hit_cost > 0 ? (
+                      <div className="rounded-xl border border-warning/35 bg-warning/10 px-3 py-1.5 text-center text-micro font-extrabold text-navy">
+                        {format(v2.hitIncludedNote, { cost: suggest.hit_cost })}
+                      </div>
+                    ) : null}
                     {suggest.transfers.map((leg) => {
                       const outP = playerMap.get(leg.out_player.player_id);
                       const inP = playerMap.get(leg.in_player.player_id);
@@ -930,6 +966,9 @@ export function DoctorSuggestPanel({
                         leg.reason_code !== "elite_consensus_buy" &&
                         leg.reason_code !== "funding_enabler";
                       const isEnabler = leg.reason_code === "funding_enabler";
+                      const posExcluded =
+                        excludedCountByPos[leg.in_player.position_id] ?? 0;
+                      const noStrongerAlts = posExcluded >= MAX_EXCLUDED_PER_POS;
 
                       return (
                         <div
@@ -1078,15 +1117,25 @@ export function DoctorSuggestPanel({
                               {onToggleDoctorExclude ? (
                                 <button
                                   type="button"
+                                  disabled={noStrongerAlts || isLoading}
                                   onClick={() =>
                                     onToggleDoctorExclude(
                                       leg.in_player.player_id
                                     )
                                   }
-                                  className="inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-lg border border-border bg-slate-50 px-2 py-0.5 text-micro font-bold text-navy/80 transition-colors hover:border-danger/40 hover:text-danger"
+                                  className={cn(
+                                    "inline-flex min-h-7 items-center gap-1 rounded-lg border px-2 py-0.5 text-micro font-bold transition-colors",
+                                    noStrongerAlts
+                                      ? "cursor-not-allowed border-border/70 bg-slate-100 text-muted-foreground"
+                                      : "cursor-pointer border-border bg-slate-50 text-navy/80 hover:border-danger/40 hover:text-danger"
+                                  )}
                                 >
                                   <Ban aria-hidden="true" className="size-3" />
-                                  <span>{v2.otherTargetBtn}</span>
+                                  <span>
+                                    {noStrongerAlts
+                                      ? v2.noStrongerOptionsBtn
+                                      : v2.otherTargetBtn}
+                                  </span>
                                 </button>
                               ) : null}
                             </div>

@@ -18,7 +18,7 @@ import type {
 import { prisma } from "@/lib/prisma";
 
 const DEFAULT_OPTIMIZER_URL = "http://127.0.0.1:8001";
-const CIRCUIT_TIMEOUT_MS = 2500;
+const CIRCUIT_TIMEOUT_MS = 4500;
 const HEALTH_TIMEOUT_MS = 1200;
 const RELOAD_TIMEOUT_MS = 4000;
 const RESULT_CACHE_TTL_SEC = 1800;
@@ -163,8 +163,9 @@ export async function callDoctorSuggestBundle(input: {
     return { ...cached, cached: true };
   }
 
-  const [suggest, chips] = await Promise.all([
-    fetchPythonJson<SuggestTransfersApiResponse>("/suggest-transfers", {
+  const suggestPromise = fetchPythonJson<SuggestTransfersApiResponse>(
+    "/suggest-transfers",
+    {
       method: "POST",
       body: {
         squad: sortedSquad,
@@ -177,8 +178,12 @@ export async function callDoctorSuggestBundle(input: {
         excluded_player_ids: sortedExcluded,
       },
       timeoutMs: CIRCUIT_TIMEOUT_MS,
-    }),
-    fetchPythonJson<EvaluateChipsApiResponse>("/evaluate-chips", {
+    }
+  );
+
+  const chipsPromise = fetchPythonJson<EvaluateChipsApiResponse>(
+    "/evaluate-chips",
+    {
       method: "POST",
       body: {
         squad: sortedSquad,
@@ -188,8 +193,37 @@ export async function callDoctorSuggestBundle(input: {
         gw: input.gw ?? null,
       },
       timeoutMs: CIRCUIT_TIMEOUT_MS,
-    }),
-  ]);
+    }
+  ).catch(() => null);
+
+  const [suggest, chipsRaw] = await Promise.all([suggestPromise, chipsPromise]);
+  const chips: EvaluateChipsApiResponse = chipsRaw ?? {
+    gw: suggest.gw,
+    data_version: suggest.data_version,
+    solve_ms: 0,
+    recommended_chip: "save",
+    reason_code: "save_chips_normal_gw",
+    evaluations: (
+      ["wildcard", "free_hit", "bench_boost", "triple_captain"] as const
+    ).map((chip) => ({
+      chip,
+      available: sortedChips.includes(chip),
+      triggered: false,
+      score_value: 0,
+      threshold:
+        chip === "wildcard"
+          ? 22
+          : chip === "free_hit"
+            ? 18
+            : chip === "bench_boost"
+              ? 16.5
+              : 12,
+      reason_code: sortedChips.includes(chip)
+        ? "save_chips_normal_gw"
+        : "chip_unavailable",
+      meta: {},
+    })),
+  };
 
   const bundle: DoctorSuggestBundleResponse = {
     ok: true,
@@ -199,7 +233,9 @@ export async function callDoctorSuggestBundle(input: {
     suggest,
     chips,
   };
-  await setOptimizerCache(cacheKey, bundle, RESULT_CACHE_TTL_SEC);
+  if (chipsRaw !== null) {
+    await setOptimizerCache(cacheKey, bundle, RESULT_CACHE_TTL_SEC);
+  }
   return bundle;
 }
 
@@ -273,7 +309,8 @@ export type PrecomputedXptsOverlay = {
  */
 export async function loadPrecomputedXptsOverlay(): Promise<PrecomputedXptsOverlay | null> {
   try {
-    const activeVersion = await getActiveXptsVersion();
+    const rawVersion = await getActiveXptsVersion();
+    const activeVersion = rawVersion.split(":")[0] || rawVersion;
     if (!activeVersion || activeVersion === "v0") return null;
 
     const rows = await prisma.playerXpts.findMany({

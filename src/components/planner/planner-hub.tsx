@@ -462,15 +462,30 @@ export function PlannerHub({
     });
   }, []);
 
-  const handleToggleDoctorExclude = useCallback((playerId: number) => {
-    setDoctorConstraints((prev) => {
-      const cur = prev.excludedPlayerIds ?? [];
-      const next = cur.includes(playerId)
-        ? cur.filter((id) => id !== playerId)
-        : [...cur, playerId];
-      return { ...prev, excludedPlayerIds: next };
-    });
-  }, []);
+  const handleToggleDoctorExclude = useCallback(
+    (playerId: number) => {
+      setDoctorConstraints((prev) => {
+        const cur = prev.excludedPlayerIds ?? [];
+        if (cur.includes(playerId)) {
+          return {
+            ...prev,
+            excludedPlayerIds: cur.filter((id) => id !== playerId),
+          };
+        }
+        const targetPos = playerMap.get(playerId)?.position.id;
+        if (targetPos !== undefined) {
+          const samePosCount = cur.filter(
+            (id) => playerMap.get(id)?.position.id === targetPos
+          ).length;
+          if (samePosCount >= 3) {
+            return prev;
+          }
+        }
+        return { ...prev, excludedPlayerIds: [...cur, playerId] };
+      });
+    },
+    [playerMap]
+  );
 
   const handleClearDoctorConstraints = useCallback(() => {
     setDoctorConstraints((prev) => ({
@@ -566,7 +581,7 @@ export function PlannerHub({
     })),
     bank: deferredGwState.bankTenths,
     freeTransfers: Math.max(
-      1,
+      0,
       Math.min(5, deferredGwState.freeTransfersAvailable)
     ),
     availableChips: availableOptimizerChips,
@@ -582,7 +597,7 @@ export function PlannerHub({
     })),
     bank: deferredGwState.bankTenths,
     freeTransfers: Math.max(
-      1,
+      0,
       Math.min(5, deferredGwState.freeTransfersAvailable)
     ),
     availableChips: availableOptimizerChips,
@@ -607,7 +622,7 @@ export function PlannerHub({
     setIsOptimizerLoading(true);
     let timeoutId: number | null = null;
     const timer = window.setTimeout(async () => {
-      timeoutId = window.setTimeout(() => controller.abort(), 4500);
+      timeoutId = window.setTimeout(() => controller.abort(), 6500);
       const inp = optimizerInputRef.current;
       try {
         const res = await fetch("/api/planner/suggest-transfers", {
@@ -667,7 +682,11 @@ export function PlannerHub({
   }, [optimizerRequestKey, optimizerState.key, optimizerState.bundle]);
 
   const activeOptimizerBundle =
-    optimizerState.key === optimizerRequestKey ? optimizerState.bundle : optimizerState.bundle;
+    optimizerState.key === optimizerRequestKey
+      ? optimizerState.bundle
+      : optimizerState.bundle?.suggest.gw === deferredGwState.gameweekId
+        ? optimizerState.bundle
+        : null;
   const activeOptimizerError =
     optimizerState.key === optimizerRequestKey ? optimizerState.error : null;
 

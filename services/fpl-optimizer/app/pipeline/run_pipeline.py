@@ -250,6 +250,7 @@ def compute_all_projections(
     redis_coord: RedisCoordinator,
     settings: Settings,
     allow_network: bool = True,
+    persist_auxiliary: bool = True,
 ) -> dict[str, Any]:
     """Runs the complete Stage 1 computation in memory and returns structured artifacts."""
     t0 = time.perf_counter()
@@ -354,7 +355,7 @@ def compute_all_projections(
         conn,
         players,
         latest_finished_gw,
-        persist=True,
+        persist=persist_auxiliary,
     )
 
     # Team ratings & per-fixture Dixon-Coles + Odds projections
@@ -581,6 +582,7 @@ def run_pipeline(*, dry_run: bool = False, allow_network: bool = True) -> dict[s
                 redis_coord=redis_coord,
                 settings=settings,
                 allow_network=allow_network,
+                persist_auxiliary=not dry_run,
             )
             data_version: str | None = None
             if not dry_run:

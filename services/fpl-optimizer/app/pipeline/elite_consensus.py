@@ -145,7 +145,7 @@ async def fetch_top_managers_snapshot_async(
         )
 
         prev_gw = target_gw - 1
-        prev_picks_by_eid: dict[int, set[int]] = {}
+        prev_picks_by_eid: dict[int, tuple[set[int], str | None]] = {}
         if prev_gw >= 1 and prev_gw_sample > 0:
             sub_ids = entry_ids[: min(prev_gw_sample, len(entry_ids))]
             prev_urls = [f"{FPL_API_BASE}/entry/{eid}/event/{prev_gw}/picks/" for eid in sub_ids]
@@ -154,9 +154,10 @@ async def fetch_top_managers_snapshot_async(
             )
             for eid, payload in zip(sub_ids, prev_list):
                 if isinstance(payload, dict) and isinstance(payload.get("picks"), list):
-                    prev_picks_by_eid[eid] = {
-                        int(pk["element"]) for pk in payload["picks"] if "element" in pk
-                    }
+                    prev_picks_by_eid[eid] = (
+                        {int(pk["element"]) for pk in payload["picks"] if "element" in pk},
+                        payload.get("active_chip"),
+                    )
 
     own_counts: dict[int, int] = {}
     eo_units: dict[int, float] = {}
@@ -172,6 +173,7 @@ async def fetch_top_managers_snapshot_async(
         picks = payload["picks"]
         if len(picks) < 11:
             continue
+        cur_chip = payload.get("active_chip")
         valid_managers += 1
         cur_set: set[int] = set()
         for pk in picks:
@@ -186,13 +188,17 @@ async def fetch_top_managers_snapshot_async(
             if pk.get("is_captain"):
                 cap_counts[pid] = cap_counts.get(pid, 0) + 1
 
-        prev_set = prev_picks_by_eid.get(eid)
-        if prev_set:
-            valid_diff_managers += 1
-            for pid in cur_set - prev_set:
-                bought_counts[pid] = bought_counts.get(pid, 0) + 1
-            for pid in prev_set - cur_set:
-                sold_counts[pid] = sold_counts.get(pid, 0) + 1
+        # Exclude Free Hit squads from GW-over-GW buy/sell diff so temporary 1-GW FH teams
+        # (especially in Blank GWs) never inject 10+ fake buys/sells!
+        prev_entry = prev_picks_by_eid.get(eid)
+        if prev_entry and cur_chip != "freehit":
+            prev_set, prev_chip = prev_entry
+            if prev_set and prev_chip != "freehit":
+                valid_diff_managers += 1
+                for pid in cur_set - prev_set:
+                    bought_counts[pid] = bought_counts.get(pid, 0) + 1
+                for pid in prev_set - cur_set:
+                    sold_counts[pid] = sold_counts.get(pid, 0) + 1
 
     if valid_managers < 50:
         raise RuntimeError(f"Too few valid Top manager squads fetched ({valid_managers}).")
@@ -254,21 +260,39 @@ def build_elite_consensus(
         cur.execute("SELECT value FROM site_settings WHERE key = %s", (TOP1K_SETTING_KEY,))
         top1k_row = cur.fetchone()
 
-        cur.execute('SELECT MAX("gameweekId") as max_gw FROM exclusive_star_gws')
-        max_star_row = cur.fetchone()
-        star_gw = (
-            int(max_star_row["max_gw"])
-            if max_star_row and max_star_row.get("max_gw")
-            else latest_finished_gw
+        # Use the latest GW that has at least 50 synced active stars (prevents partial mid-sync distortion!)
+        cur.execute(
+            """
+            SELECT g."gameweekId" AS gw_id, COUNT(*) AS cnt
+            FROM exclusive_star_gws g
+            JOIN exclusive_stars es ON es.id = g."starId"
+            WHERE es.active = true
+            GROUP BY g."gameweekId"
+            HAVING COUNT(*) >= 50
+            ORDER BY g."gameweekId" DESC
+            LIMIT 1
+            """
         )
+        max_star_row = cur.fetchone()
+        if max_star_row and max_star_row.get("gw_id"):
+            star_gw = int(max_star_row["gw_id"])
+        else:
+            cur.execute('SELECT MAX("gameweekId") as max_gw FROM exclusive_star_gws')
+            fb_row = cur.fetchone()
+            star_gw = (
+                int(fb_row["max_gw"])
+                if fb_row and fb_row.get("max_gw")
+                else latest_finished_gw
+            )
 
         star_rows: list[dict[str, Any]] = []
         if star_gw >= 1:
             cur.execute(
                 """
-                SELECT "starId", "gameweekId", picks
-                FROM exclusive_star_gws
-                WHERE "gameweekId" IN (%s, %s)
+                SELECT g."starId", g."gameweekId", g.picks, g."activeChip"
+                FROM exclusive_star_gws g
+                JOIN exclusive_stars es ON es.id = g."starId"
+                WHERE es.active = true AND g."gameweekId" IN (%s, %s)
                 """,
                 (star_gw, max(1, star_gw - 1)),
             )
@@ -294,15 +318,21 @@ def build_elite_consensus(
                 except (TypeError, ValueError):
                     continue
 
-    # 2. Aggregate Exclusive Stars (148+ verified FPL legends & creators)
-    by_star: dict[str, dict[int, set[int]]] = {}
+    # 2. Aggregate Exclusive Stars (148+ active FPL experts & creators; exclude Free Hit from diffs)
+    by_star: dict[str, dict[int, tuple[set[int], str | None]]] = {}
     for r in star_rows:
         sid = str(r["starId"])
         gwid = int(r["gameweekId"])
         picks = r.get("picks") or []
-        by_star.setdefault(sid, {})[gwid] = {
-            int(pk["e"]) for pk in picks if isinstance(pk, dict) and isinstance(pk.get("e"), int)
-        }
+        chip = str(r["activeChip"]) if r.get("activeChip") else None
+        by_star.setdefault(sid, {})[gwid] = (
+            {
+                int(pk["e"])
+                for pk in picks
+                if isinstance(pk, dict) and isinstance(pk.get("e"), int)
+            },
+            chip,
+        )
 
     star_own_cnt: dict[int, int] = {}
     star_bought: dict[int, int] = {}
@@ -313,15 +343,18 @@ def build_elite_consensus(
 
     for gws in by_star.values():
         if star_gw in gws:
+            cur_pids, cur_chip = gws[star_gw]
             n_stars_cur += 1
-            for pid in gws[star_gw]:
+            for pid in cur_pids:
                 star_own_cnt[pid] = star_own_cnt.get(pid, 0) + 1
-        if prev_star_gw >= 1 and prev_star_gw in gws and star_gw in gws:
-            n_stars_both += 1
-            for pid in gws[star_gw] - gws[prev_star_gw]:
-                star_bought[pid] = star_bought.get(pid, 0) + 1
-            for pid in gws[prev_star_gw] - gws[star_gw]:
-                star_sold[pid] = star_sold.get(pid, 0) + 1
+            if prev_star_gw >= 1 and prev_star_gw in gws and cur_chip != "FH":
+                prev_pids, prev_chip = gws[prev_star_gw]
+                if prev_chip != "FH":
+                    n_stars_both += 1
+                    for pid in cur_pids - prev_pids:
+                        star_bought[pid] = star_bought.get(pid, 0) + 1
+                    for pid in prev_pids - cur_pids:
+                        star_sold[pid] = star_sold.get(pid, 0) + 1
 
     # 3. Compute the 3 explicit Layer-2 outputs per player
     result: dict[int, PlayerConsensusSignal] = {}
@@ -375,14 +408,20 @@ def build_elite_consensus(
             or (pos_id == 1 and now_cost >= 45)
         )
 
-        # Benched by Top 1K (e.g. Muharemovic 79% owned but only 19% EO -> 76% benched!)
-        benched_by_top1k = has_top1k and t1k_own >= 0.30 and (t1k_eo / max(0.01, t1k_own)) < 0.45
+        # Outfielders benched by Top 1K (e.g. Muharemovic 79% owned / 19% EO).
+        # NEVER flag Goalkeepers (backup GKs naturally sit on the bench!).
+        benched_by_top1k = (
+            pos_id != 1
+            and has_top1k
+            and t1k_own >= 0.30
+            and (t1k_eo / max(0.01, t1k_own)) < 0.45
+        )
 
-        # ── GW+1 LIVE BREAKOUT TREND RADAR (catches players surging AFTER GW-1 deadline!) ──
-        # Catches returning stars (Joao Pedro +63k, N.Jackson +56k, Maddison +16k) and
-        # new GW+1 fixture-swing breakouts (Manzambi +63k, Barnes +38k, Odegaard +11k, Hall +8.8k)
-        # while filtering out knee-jerk traps via strong buy/sell ratio (>= 2.0x) and fitness!
+        # ── GW+1 LIVE NET TRANSFERS & BREAKOUT TREND RADAR ──
+        # Strictly uses `live_net = transfers_in_event - transfers_out_event` (never raw IN!).
+        # Any player experiencing net selling (`live_net < 0`) is NEVER given a green light to buy!
         buy_sell_ratio = (tin / max(1, tout)) if tin > 0 else 0.0
+        has_positive_net_market = live_net >= 0
         is_strong_live_comeback = (
             is_fit and live_net >= 25_000 and buy_sell_ratio >= 2.2
         )
@@ -392,46 +431,56 @@ def build_elite_consensus(
             or is_strong_live_comeback
         )
 
-        # ── OUTPUT A: ELITE BUY ELIGIBILITY (Anti-Obscure Rule + GW+1 Live Breakout Radar) ──
-        is_elite_buy_eligible = is_fit and (
-            (t1k_own >= 0.05)
-            or (s_own >= 0.05)
-            or (elite_trend >= 0.015)
-            or (s_net_raw >= 4)
-            or (t1k_b >= max(6, int(0.015 * top1k_diff_cnt)) and t1k_b > t1k_s)
-            or is_live_breakout
+        # ── OUTPUT A: ELITE BUY ELIGIBILITY (Anti-Obscure Rule + Strict Net Transfers >= 0 Gate) ──
+        # Blocks BOTH obscure <5% players AND players currently being net-sold (`live_net < 0`),
+        # such as Szoboszlai (NET -2,921), Isak (-51k), Gibbs-White (-11k), Barry (-23k)!
+        is_elite_buy_eligible = (
+            is_fit
+            and has_positive_net_market
+            and (
+                (t1k_own >= 0.05)
+                or (s_own >= 0.05)
+                or (elite_trend >= 0.015)
+                or (s_net_raw >= 4)
+                or (t1k_b >= max(6, int(0.015 * top1k_diff_cnt)) and t1k_b > t1k_s)
+                or is_live_breakout
+            )
         )
 
-        # ── OUTPUT B: ELITE BUY PRIORITY (0.0 .. 2.2) — Top 1K + Stars + GW+1 Live Trend ──
+        # ── OUTPUT B: ELITE BUY PRIORITY (0.0 .. 2.2) — Top 1K + Stars + GW+1 Live Net Trend ──
         buy_priority = 0.0
         if is_fit and is_elite_buy_eligible and not benched_by_top1k:
+            is_mega_template = t1k_own >= 0.70 and t1k_trend >= -0.02
             # 1) Strongest signal: Top 1K + Exclusive Stars net buying in latest GW (+0.0 .. +1.45)
             if elite_trend > 0.005:
                 buy_priority += _clamp(elite_trend / 0.09, 0.0, 1.45)
-            # 2) Active Top-1K starting trust (only when NOT being net-sold by elites!)
-            if elite_trend >= -0.005 and elite_active_own >= 0.15:
+            # 2) Active Top-1K starting trust (including 70%+ mega-templates like Haaland!)
+            if (elite_trend >= -0.005 or is_mega_template) and elite_active_own >= 0.15:
                 buy_priority += _clamp((elite_active_own - 0.12) * 0.85, 0.0, 0.65)
-            # 3) Fresh Pre-Deadline GW+1 Live Transfer Momentum (+0.0 .. +0.80)
-            #    Rewards new GW+1 rising trends even if Top 1K didn't own them yet in GW-1!
-            if live_net >= 5_000 and (elite_trend >= -0.005 or is_strong_live_comeback):
+            # 3) Fresh Pre-Deadline GW+1 Live Net Transfer Momentum (+0.0 .. +0.80)
+            if live_net >= 5_000 and (elite_trend >= -0.005 or is_strong_live_comeback or is_mega_template):
                 live_boost = math.log1p((live_net - 4_000) / 10_000.0) / math.log1p(7.0)
                 ratio_mult = 1.15 if buy_sell_ratio >= 3.0 else (1.0 if buy_sell_ratio >= 1.8 else 0.70)
                 buy_priority += _clamp(live_boost * 0.72 * ratio_mult, 0.0, 0.80)
-            # Cool down if elites are net selling AND there is NO strong GW+1 live comeback
-            if elite_trend < -0.005 and not is_strong_live_comeback:
+            # Cool down if elites are net selling AND there is NO strong comeback / mega-template status
+            if elite_trend < -0.005 and not is_strong_live_comeback and not is_mega_template:
                 buy_priority = 0.0
         buy_priority = round(_clamp(buy_priority, 0.0, 2.20), 3)
 
         # ── OUTPUT C: ELITE SELL PRIORITY (0.0 .. 1.8) — tells MILP who to upgrade FIRST ──
-        # Note: if a player sold in GW-1 (e.g. suspended/injured last week) is now fit and
-        # surging back with +25k live GW+1 buys (`is_strong_live_comeback`, e.g. N.Jackson),
-        # clear their stale GW-1 sell flag!
+        is_mega_template_held = (
+            t1k_own >= 0.70
+            and t1k_trend >= -0.02
+            and not benched_by_top1k
+            and live_net >= 0
+        )
         sell_priority = 0.0
-        if not is_strong_live_comeback:
+        if not is_strong_live_comeback and not is_mega_template_held:
             if elite_trend < -0.010:
                 sell_priority += _clamp(abs(elite_trend) / 0.075, 0.0, 1.25)
-            if benched_by_top1k and elite_trend <= 0.0:
-                sell_priority += 0.55
+            # Only penalize benched_by_top1k if the market isn't actively buying them for GW+1!
+            if benched_by_top1k and elite_trend <= 0.0 and live_net < 3_000:
+                sell_priority += 0.45
             if live_net <= -10_000 and elite_trend <= 0.0:
                 live_sell = math.log1p((abs(live_net) - 8_000) / 15_000.0) / math.log1p(5.0)
                 sell_priority += _clamp(live_sell * 0.55, 0.0, 0.55)
@@ -439,24 +488,33 @@ def build_elite_consensus(
                 sell_priority += 0.30
         sell_priority = round(_clamp(sell_priority, 0.0, 1.80), 3)
 
-        elite_dumping = sell_priority >= 0.55
+        elite_dumping = sell_priority >= 0.55 or (live_net <= -15_000 and elite_trend <= 0.0)
 
-        # ── OUTPUT D: PROTECTED CORE (The Palmer Rule — Do-Not-Sell Shield!) ──
-        # Protects fit stars actively bought by elites (e.g. Palmer +6/-0 Top250 & +9/-2 Stars,
-        # Rogers +33/-1, Thiago +96/-0, Gabriel +17/-1, Wirtz +5/-2, Joao Pedro +24/-0) OR
-        # heavy Top-1K starters with zero sell-off (Haaland, De Cuyper, Raya)!
-        actively_bought_by_elites = (
+        # ── OUTPUT D: PROTECTED CORE (The Haaland / Palmer Rule — Do-Not-Sell Shield!) ──
+        # 1) Mega-Template Shield: >=70% Top-1K fit starters (Haaland, De Cuyper, Groß, Wirtz, etc.)
+        #    NEVER lose protection because 3-5 experts moved off them!
+        # 2) Active Elite Core: requires >=10% elite ownership so obscure 1%-3% players
+        #    (Anthony, Branthwaite, Hume) NEVER receive a +7.50 Do-Not-Sell Shield!
+        mega_template_core = (
+            t1k_own >= 0.70
+            and t1k_trend >= -0.05
+            and not benched_by_top1k
+            and live_net >= -25_000
+        )
+        actively_bought_by_elites = elite_own >= 0.10 and (
             (elite_trend >= 0.018 and sell_priority < 0.10)
-            or (t1k_b >= max(5, int(0.012 * top1k_diff_cnt)) and t1k_s <= max(1, t1k_b // 5))
-            or (s_net_raw >= 5 and elite_trend >= 0.005)
+            or (t1k_b >= max(10, int(0.02 * top1k_diff_cnt)) and t1k_s <= max(2, t1k_b // 5))
+            or (s_net_raw >= 6 and elite_trend >= 0.008)
         )
         trusted_elite_core = (
             elite_active_own >= 0.32
-            and elite_trend >= -0.005
+            and elite_trend >= -0.015
             and live_net >= -20_000
             and not benched_by_top1k
         )
-        is_protected_core = is_fit and (actively_bought_by_elites or trusted_elite_core)
+        is_protected_core = is_fit and (
+            mega_template_core or actively_bought_by_elites or trusted_elite_core
+        )
 
         # Returning fit starter detector for Layer-1 xMins (e.g. Joao Pedro: +24 Top, +29 Stars, +63k live!)
         returning_starter_signal = is_fit and (
@@ -495,8 +553,11 @@ def build_elite_consensus(
             or sell_priority > 0.0
             or is_protected_core
             or elite_own >= 0.02
+            or t1k_own >= 0.02
         ):
             compact_store[str(pid)] = {
+                "t1k": round(t1k_own, 3),
+                "so": round(s_own, 3),
                 "eo": round(elite_own, 3),
                 "ao": round(elite_active_own, 3),
                 "et": round(elite_trend, 3),
@@ -544,6 +605,7 @@ def main() -> None:
     parser.add_argument("--sample", type=int, default=1000, help="Number of Top Overall managers (default 1000)")
     parser.add_argument("--prev-sample", type=int, default=500, help="Top N managers to diff vs GW-1 (default 500)")
     parser.add_argument("--gw", type=int, default=0, help="Override target GW (default: current active GW from DB)")
+    parser.add_argument("--force", action="store_true", help="Force re-fetch even if target GW snapshot already exists")
     args = parser.parse_args()
 
     with get_db_conn() as conn:
@@ -556,6 +618,23 @@ def main() -> None:
                     cur.execute("SELECT MAX(id) as id FROM gameweeks WHERE finished = true")
                     row = cur.fetchone()
                 target_gw = int(row["id"])
+
+        if not args.force:
+            with conn.cursor() as cur:
+                cur.execute("SELECT value FROM site_settings WHERE key = %s", (TOP1K_SETTING_KEY,))
+                existing = cur.fetchone()
+                if existing and isinstance(existing.get("value"), dict):
+                    ex_val = existing["value"]
+                    if (
+                        int(ex_val.get("gameweekId") or 0) == target_gw
+                        and int(ex_val.get("managersCount") or 0) >= 850
+                    ):
+                        logger.info(
+                            "Top 1K snapshot for GW%d already exists (%d managers) — skipping (use --force to refresh).",
+                            target_gw,
+                            int(ex_val.get("managersCount") or 0),
+                        )
+                        return
 
         logger.info(
             "Fetching Top %d Overall managers for GW%d (+ Top %d GW%d diff)...",

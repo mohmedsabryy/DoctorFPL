@@ -103,7 +103,7 @@ class OptimizeXiResponse(BaseModel):
 class SuggestTransfersRequest(BaseModel):
     squad: list[SquadSlotIn] = Field(..., min_length=15, max_length=15)
     bank: int = Field(..., ge=-200, le=500, description="Remaining bank in tenths (£0.1m)")
-    free_transfers: int = Field(..., ge=1, le=5)
+    free_transfers: int = Field(..., ge=0, le=5)
     available_chips: list[ChipCode] = Field(default_factory=list)
     gw: int | None = Field(default=None, ge=1, le=38)
     chip_mode: ChipMode = "none"
@@ -177,7 +177,7 @@ class SuggestTransfersResponse(BaseModel):
 class EvaluateChipsRequest(BaseModel):
     squad: list[SquadSlotIn] = Field(..., min_length=15, max_length=15)
     bank: int = Field(..., ge=-200, le=500)
-    free_transfers: int = Field(..., ge=1, le=5)
+    free_transfers: int = Field(..., ge=0, le=5)
     available_chips: list[ChipCode] = Field(default_factory=list)
     gw: int | None = Field(default=None, ge=1, le=38)
 

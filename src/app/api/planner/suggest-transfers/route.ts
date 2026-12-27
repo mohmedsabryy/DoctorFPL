@@ -104,13 +104,15 @@ export async function POST(request: Request) {
 
   const bankRaw = Number(body.bank);
   const bank =
-    Number.isInteger(bankRaw) && bankRaw >= -150 && bankRaw <= 500 ? bankRaw : 0;
+    Number.isInteger(bankRaw) && bankRaw >= -200 && bankRaw <= 500
+      ? bankRaw
+      : Math.max(-200, Math.min(500, Math.round(Number.isFinite(bankRaw) ? bankRaw : 0)));
 
   const ftRaw = Number(body.free_transfers);
   const freeTransfers =
-    Number.isInteger(ftRaw) && ftRaw >= 1 && ftRaw <= 5
+    Number.isInteger(ftRaw) && ftRaw >= 0 && ftRaw <= 5
       ? ftRaw
-      : Math.max(1, Math.min(5, Math.round(Number.isFinite(ftRaw) ? ftRaw : 1)));
+      : Math.max(0, Math.min(5, Math.round(Number.isFinite(ftRaw) ? ftRaw : 1)));
 
   const availableChips: OptimizerChipCode[] = [];
   if (Array.isArray(body.available_chips)) {

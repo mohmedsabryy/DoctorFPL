@@ -146,9 +146,10 @@ class RedisCoordinator:
 
     def publish_active_version(self, data_version: str, meta: dict[str, Any]) -> None:
         """Stores active version in Redis and broadcasts reload to ALL uvicorn workers."""
+        reload_token = str(meta.get("reloadToken") or data_version)
         self.set_json(XPTS_ACTIVE_VERSION_KEY, {"data_version": data_version, **meta})
         if self._local is not None:
             try:
-                self._local.publish(XPTS_RELOAD_CHANNEL, data_version)
+                self._local.publish(XPTS_RELOAD_CHANNEL, f"{data_version}|{reload_token}")
             except Exception as exc:
                 logger.warning("Failed to publish xpts reload event: %s", exc)

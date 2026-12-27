@@ -204,6 +204,10 @@ export function AdminXminsOverridesCard({
     ? `${health.horizon_gws[0]}–${health.horizon_gws[health.horizon_gws.length - 1]}`
     : `${openGwId}–${Math.min(38, openGwId + 5)}`;
 
+  const isHealthOnline = Boolean(
+    health && health.status === "ok" && health.players_loaded > 0 && health.data_version
+  );
+
   return (
     <section className="rounded-2xl border border-pitch-strong/30 bg-card p-5 shadow-xs">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -222,13 +226,13 @@ export function AdminXminsOverridesCard({
               <span
                 className={cn(
                   "size-2 rounded-full",
-                  health ? "bg-pitch-strong" : "bg-danger"
+                  isHealthOnline ? "bg-pitch-strong" : "bg-danger"
                 )}
               />
               <span>
-                {health
+                {isHealthOnline && health
                   ? format(xcopy.statusOnline, {
-                      version: health.data_version,
+                      version: health.data_version ?? "",
                       players: health.players_loaded,
                       gws: gwRange,
                     })

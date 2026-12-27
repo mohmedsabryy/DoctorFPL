@@ -605,3 +605,30 @@ def test_six_gw_horizon_and_elite_consensus_protection() -> None:
     assert all(t.out_player.player_id != 9 for t in res.transfers)
     # Solver rejects actively dumped target (108) AND blocks 0%-owned obscure player (151)!
     assert all(t.in_player.player_id not in (108, 151) for t in res.transfers)
+
+
+def test_exact_leg_delta_reconciliation_and_zero_ft_support() -> None:
+    """Verifies sum(leg.weighted_5gw_xp_delta) matches top-card gross gain to exact 0.1 xP,
+    and verifies free_transfers=0 works cleanly without clamping to 1 FT."""
+    mega_mid = _mk_player(130, "Salah_Mega", 3, 20, 115, [9.2, 9.0, 8.8, 8.7, 8.6], green=True, goal=0.65)
+    snap, slots = _build_synthetic_snapshot([mega_mid])
+
+    # 2-FT funding combo: leg deltas MUST reconcile to exact top-card gain!
+    res2 = suggest_transfers(
+        snapshot=snap, squad_slots=slots, bank=15, free_transfers=2, gw=18
+    )
+    assert res2.transfers_count == 2
+    sum_legs = round(sum(l.weighted_5gw_xp_delta for l in res2.transfers), 1)
+    expected_gross = round(res2.weighted_5gw_net_gain + res2.hit_cost, 1)
+    assert sum_legs == expected_gross, f"Leg sum {sum_legs} != top gross {expected_gross}"
+
+    # 0 FT on healthy squad -> MUST roll with 0 hits & 0 transfers!
+    snap_ok, slots_ok = _build_synthetic_snapshot()
+    res0 = suggest_transfers(
+        snapshot=snap_ok, squad_slots=slots_ok, bank=10, free_transfers=0, gw=18
+    )
+    assert res0.transfers_count == 0
+    assert res0.hits_taken == 0
+    assert res0.free_transfers_before == 0
+    assert res0.free_transfers_after == 1
+    assert res0.verdict_code == "roll_for_flexibility"

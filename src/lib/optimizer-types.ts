@@ -72,7 +72,7 @@ export type OptimizerRotationAlertOut = {
   web_name: string;
   web_name_ar: string | null;
   team_short: string;
-  role: "starter" | "incoming";
+  role: "kept_starter" | "incoming";
   rotation_risk: OptimizerRotationRisk;
   expected_minutes: number;
   congestion_flag: boolean;
@@ -183,11 +183,10 @@ export type DoctorSuggestBundleResponse = {
 };
 
 export type OptimizerHealthResponse = {
-  status: string;
-  data_version: string;
-  base_gw: number;
+  status: "ok" | "degraded" | string;
+  data_version: string | null;
+  base_gw: number | null;
   horizon_gws: number[];
   players_loaded: number;
-  loaded_age_sec: number;
-  redis_local: boolean;
+  local_redis_connected: boolean;
 };

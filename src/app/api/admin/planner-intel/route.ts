@@ -353,7 +353,23 @@ export async function POST(request: Request) {
       },
     });
 
-    await callReloadOptimizer();
+    // Recompute xP offline (~2s, zero external HTTP) so override_xmins / rotation_flag take effect immediately!
+    let nextDataVersion: string | undefined;
+    try {
+      const { pythonBin, serviceDir } = resolveOptimizerPythonBin();
+      const { stdout } = await execFileAsync(
+        pythonBin,
+        ["-m", "app.pipeline.run_pipeline", "--offline"],
+        { cwd: serviceDir, timeout: 45_000, maxBuffer: 2 * 1024 * 1024 }
+      );
+      const lastLine = stdout.trim().split(/\r?\n/).pop() || "{}";
+      const parsed = JSON.parse(lastLine) as { data_version?: string };
+      nextDataVersion = parsed.data_version;
+    } catch {
+      // Fallback to hot reload if offline recompute is skipped/busy
+    }
+
+    await callReloadOptimizer(nextDataVersion);
     flushIntelCaches();
     const [xminsOverrides, health] = await Promise.all([
       listXminsOverrides(),
@@ -371,7 +387,21 @@ export async function POST(request: Request) {
       );
     }
     await prisma.playerXminsOverride.deleteMany({ where: { playerId } });
-    await callReloadOptimizer();
+    let nextDataVersion: string | undefined;
+    try {
+      const { pythonBin, serviceDir } = resolveOptimizerPythonBin();
+      const { stdout } = await execFileAsync(
+        pythonBin,
+        ["-m", "app.pipeline.run_pipeline", "--offline"],
+        { cwd: serviceDir, timeout: 45_000, maxBuffer: 2 * 1024 * 1024 }
+      );
+      const lastLine = stdout.trim().split(/\r?\n/).pop() || "{}";
+      const parsed = JSON.parse(lastLine) as { data_version?: string };
+      nextDataVersion = parsed.data_version;
+    } catch {
+      // Fallback to hot reload
+    }
+    await callReloadOptimizer(nextDataVersion);
     flushIntelCaches();
     const [xminsOverrides, health] = await Promise.all([
       listXminsOverrides(),
