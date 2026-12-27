@@ -35,6 +35,9 @@ async function main(): Promise<void> {
   const { evaluateSoaCohortToTick } = await import(
     "../engine/src/fast-evaluator"
   );
+  const { extractNetTransferPairs } = await import(
+    "../engine/src/popular-transfers"
+  );
 
   console.log(
     "\nlive-tick:check — CDN tick parity, Safety double-count guard, 250k SoA speed benchmark\n"
@@ -788,6 +791,41 @@ async function main(): Promise<void> {
         rankExact && curveCenter?.postSubsRank === c.rank.postSubsRank,
         `postRank S=${s.rank.postSubsRank}/C=${c.rank.postSubsRank}, preRank S=${s.rank.preSubsRank}/C=${c.rank.preSubsRank}, safety S=${s.rank.safetyScore}/C=${c.rank.safetyScore}, preSafety S=${s.rank.preSubsSafetyScore}/C=${c.rank.preSubsSafetyScore}`
       );
+
+      // Verify chain-transfer collapsing & same-position pairing + popularPairs hydration
+      const posMap = new Map<number, number>([
+        [10, 3],
+        [20, 3],
+        [30, 3],
+        [40, 4],
+        [50, 4],
+      ]);
+      const collapsedPairs = extractNetTransferPairs(
+        [
+          { elementOut: 10, elementIn: 20, elementOutCost: 70, elementInCost: 70, event: 17, time: "2026-12-26T08:00:00Z" },
+          { elementOut: 20, elementIn: 30, elementOutCost: 70, elementInCost: 75, event: 17, time: "2026-12-26T09:00:00Z" },
+          { elementOut: 40, elementIn: 50, elementOutCost: 80, elementInCost: 80, event: 17, time: "2026-12-26T09:30:00Z" },
+        ],
+        posMap
+      );
+      check(
+        "extractNetTransferPairs collapses A->B->C chains and matches by position",
+        collapsedPairs.length === 2 &&
+          collapsedPairs[0]?.[0] === 10 &&
+          collapsedPairs[0]?.[1] === 30 &&
+          collapsedPairs[1]?.[0] === 40 &&
+          collapsedPairs[1]?.[1] === 50,
+        `pairs=${JSON.stringify(collapsedPairs)}`
+      );
+
+      if (gwId > 1 && tickRes.tick.popularPairs.length > 0) {
+        check(
+          "client computeDashboardFromTick hydrates popularTransfers from tick.popularPairs",
+          c.popularTransfers.length > 0 &&
+            c.popularTransfers.length === s.popularTransfers.length,
+          `count=${c.popularTransfers.length}, top=${c.popularTransfers[0]?.playerOut.webName}->${c.popularTransfers[0]?.playerIn.webName} (${c.popularTransfers[0]?.percent}%)`
+        );
+      }
 
       // Test local mini-league recomputation on first private league (<= 50 members)
       const smallLeague = s.leagues.find(

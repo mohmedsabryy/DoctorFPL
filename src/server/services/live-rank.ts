@@ -3604,53 +3604,160 @@ type CachedPopularPairs = {
   pairs: Array<{ outId: number; inId: number; pct: number }>;
 };
 
+type R2PopularTransfersPayload = {
+  gameweekId: number;
+  sampleSize: number;
+  computedAt: string;
+  pairs: Array<[number, number, number]>;
+};
+
 async function readCachedPopularPairs(
   gameweekId: number
 ): Promise<CachedPopularPairs | null> {
+  if (gameweekId <= 1) return null;
   const memKey = String(gameweekId);
   const mem = popularPairsMemoryCache.get(memKey);
-  if (mem) return mem;
+  if (mem && mem.pairs.length > 0) return mem;
 
   const hit = await cacheGet<CachedPopularPairs>(
     CACHE_KEYS.popularTransfers(gameweekId)
   );
-  if (hit && Array.isArray(hit.value.pairs)) {
+  if (hit && Array.isArray(hit.value.pairs) && hit.value.pairs.length > 0) {
     popularPairsMemoryCache.set(memKey, hit.value, 15 * 60_000);
     return hit.value;
   }
+
+  if (isR2Configured()) {
+    const r2Hit = await getR2Json<R2PopularTransfersPayload>(
+      R2_KEYS.popularTransfers(gameweekId)
+    );
+    if (
+      r2Hit &&
+      r2Hit.gameweekId === gameweekId &&
+      Array.isArray(r2Hit.pairs) &&
+      r2Hit.pairs.length > 0
+    ) {
+      const normalized: CachedPopularPairs = {
+        sampleSize: r2Hit.sampleSize,
+        pairs: r2Hit.pairs
+          .filter(
+            (p) =>
+              Array.isArray(p) &&
+              p.length === 3 &&
+              p[0] > 0 &&
+              p[1] > 0 &&
+              p[2] > 0
+          )
+          .map(([outId, inId, pct]) => ({ outId, inId, pct })),
+      };
+      if (normalized.pairs.length > 0) {
+        popularPairsMemoryCache.set(memKey, normalized, 15 * 60_000);
+        void cacheSet(
+          CACHE_KEYS.popularTransfers(gameweekId),
+          normalized,
+          CACHE_TTL_SECONDS.popularTransfers
+        );
+        return normalized;
+      }
+    }
+  }
+
   return null;
+}
+
+async function overlayPopularPairsOnTick(
+  gameweekId: number,
+  tick: LiveTickSnapshotV1
+): Promise<{ tick: LiveTickSnapshotV1; needsWarm: boolean }> {
+  if (gameweekId <= 1 || tick.popularPairs.length > 0) {
+    return { tick, needsWarm: false };
+  }
+  const cached = await readCachedPopularPairs(gameweekId);
+  if (cached && cached.pairs.length > 0) {
+    return {
+      tick: {
+        ...tick,
+        popularPairs: cached.pairs.map((p) => [p.outId, p.inId, p.pct]),
+      },
+      needsWarm: false,
+    };
+  }
+  return { tick, needsWarm: true };
 }
 
 async function buildAndCachePopularPairs(
   gameweekId: number,
-  cohort: GwCohortSnapshot,
+  cohort: GwCohortSnapshot | null,
   livePlayers: ReadonlyMap<number, LivePlayerRuntime>
 ): Promise<CachedPopularPairs | null> {
+  if (gameweekId <= 1) return null;
   const gotLock = await tryAcquireLock(
     CACHE_KEYS.popularTransfersLock(gameweekId),
     25
   );
   if (!gotLock) return null;
 
-  const topRanked = [...cohort.squads]
-    .filter((s) => s.chip !== "wildcard" && s.chip !== "freehit")
-    .sort((a, b) => a.preGwRank - b.preGwRank)
-    .slice(0, 120);
-  const sampled = sampleEvenly(topRanked, 36);
+  let sampledEntryIds: number[] = [];
+  let skipChipCheck = false;
+
+  if (cohort && cohort.squads.length > 0) {
+    const topRanked = [...cohort.squads]
+      .filter((s) => s.chip !== "wildcard" && s.chip !== "freehit")
+      .sort((a, b) => a.preGwRank - b.preGwRank)
+      .slice(0, 120);
+    sampledEntryIds = sampleEvenly(topRanked, 48).map((s) => s.entry);
+    skipChipCheck = true;
+  } else {
+    // Independent Top-10K fallback when standalone Hetzner engine owns the cohort
+    const samplePages = [1, 20, 50, 100, 150, 195];
+    const pageResults = await Promise.all(
+      samplePages.map((page) => fetchClassicLeagueStandings(314, page))
+    );
+    const seen = new Set<number>();
+    for (const res of pageResults) {
+      if (!res.ok || res.standings.results.length === 0) continue;
+      for (const row of sampleEvenly(res.standings.results, 8)) {
+        if (seen.has(row.entry)) continue;
+        seen.add(row.entry);
+        sampledEntryIds.push(row.entry);
+      }
+    }
+  }
+
+  if (sampledEntryIds.length < 10) return null;
 
   const pairCounts = new Map<string, number>();
   let sampledManagers = 0;
 
   const batchSize = 12;
-  for (let i = 0; i < sampled.length; i += batchSize) {
-    const chunk = sampled.slice(i, i + batchSize);
+  for (let i = 0; i < sampledEntryIds.length; i += batchSize) {
+    const chunk = sampledEntryIds.slice(i, i + batchSize);
     const results = await Promise.all(
-      chunk.map((sq) => loadManagerTransfers(sq.entry))
+      chunk.map(async (entryId) => ({
+        entryId,
+        list: await loadManagerTransfers(entryId),
+      }))
     );
-    for (const list of results) {
+    for (const { entryId, list } of results) {
       if (!list) continue;
-      sampledManagers += 1;
       const gwMoves = list.filter((t) => t.event === gameweekId);
+
+      // Guard against Wildcard/Free-Hit floods when sampled directly from League 314
+      if (!skipChipCheck && gwMoves.length >= 4) {
+        const picksRes = await fetchManagerPicks(entryId, gameweekId);
+        if (
+          picksRes.ok &&
+          (picksRes.picks.activeChip === "wildcard" ||
+            picksRes.picks.activeChip === "freehit")
+        ) {
+          continue;
+        }
+        if (!picksRes.ok && gwMoves.length >= 7) {
+          continue;
+        }
+      }
+
+      sampledManagers += 1;
       if (gwMoves.length === 0) continue;
 
       const netOut: number[] = [];
@@ -3665,6 +3772,7 @@ async function buildAndCachePopularPairs(
         else netIn.push(tr.elementIn);
       }
       const remOuts = [...netOut];
+      const seenPairs = new Set<string>();
       for (const inId of netIn) {
         const inPos = livePlayers.get(inId)?.player.positionId;
         let idx = remOuts.findIndex(
@@ -3672,8 +3780,10 @@ async function buildAndCachePopularPairs(
         );
         if (idx === -1) idx = 0;
         const outId = remOuts.splice(idx, 1)[0];
-        if (outId === undefined) continue;
+        if (outId === undefined || outId === inId) continue;
         const key = `${outId}:${inId}`;
+        if (seenPairs.has(key)) continue;
+        seenPairs.add(key);
         pairCounts.set(key, (pairCounts.get(key) ?? 0) + 1);
       }
     }
@@ -3682,7 +3792,7 @@ async function buildAndCachePopularPairs(
   if (sampledManagers < 10) return null;
 
   const pairs = [...pairCounts.entries()]
-    .sort((a, b) => b[1] - a[1])
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, 10)
     .map(([k, count]) => {
       const [o, n] = k.split(":").map(Number);
@@ -3692,7 +3802,9 @@ async function buildAndCachePopularPairs(
         pct: Math.round((count / sampledManagers) * 1000) / 10,
       };
     })
-    .filter((p) => p.outId > 0 && p.inId > 0);
+    .filter((p) => p.outId > 0 && p.inId > 0 && p.pct > 0);
+
+  if (pairs.length === 0) return null;
 
   const cachedPayload: CachedPopularPairs = { sampleSize: sampledManagers, pairs };
   popularPairsMemoryCache.set(String(gameweekId), cachedPayload, 15 * 60_000);
@@ -3701,12 +3813,26 @@ async function buildAndCachePopularPairs(
     cachedPayload,
     CACHE_TTL_SECONDS.popularTransfers
   );
+  if (isR2Configured()) {
+    const r2Payload: R2PopularTransfersPayload = {
+      gameweekId,
+      sampleSize: sampledManagers,
+      computedAt: new Date().toISOString(),
+      pairs: pairs.map((p) => [p.outId, p.inId, p.pct]),
+    };
+    void putR2Json(R2_KEYS.popularTransfers(gameweekId), r2Payload, {
+      cacheControl:
+        "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400",
+      gzip: true,
+    });
+  }
   return cachedPayload;
 }
 
 export async function triggerBackgroundPopularTransfersWarm(
   gameweekId: number
 ): Promise<void> {
+  if (gameweekId <= 1) return;
   const existing = await readCachedPopularPairs(gameweekId);
   if (existing) return;
   const [cohortState, { bundle }, players] = await Promise.all([
@@ -3714,14 +3840,17 @@ export async function triggerBackgroundPopularTransfersWarm(
     getSmartLiveBundle(gameweekId),
     loadAllLivePlayersMeta(),
   ]);
-  if (!cohortState.cohort || cohortState.cohort.squads.length === 0) return;
   const livePlayers = getCachedLivePlayerMap(
     gameweekId,
     bundle.data ?? null,
     bundle.meta.updatedAt,
     players
   );
-  await buildAndCachePopularPairs(gameweekId, cohortState.cohort, livePlayers);
+  await buildAndCachePopularPairs(
+    gameweekId,
+    cohortState.cohort ?? null,
+    livePlayers
+  );
 }
 
 function hydratePopularTransfers(
@@ -4041,13 +4170,14 @@ export async function loadLiveManagerDashboard(
   // compute SSR directly from it in ~3ms (Exact Top 10k + 18 Near-Rank bands, 0 Redis cohort reads!).
   const r2EngineTick = await getFreshHetznerR2Tick(gameweekId, forceFresh);
   if (r2EngineTick) {
-    const staticRes = await loadManagerStaticBundle(managerId, gameweekId, {
-      forceFresh,
-    });
+    const [staticRes, overlaid] = await Promise.all([
+      loadManagerStaticBundle(managerId, gameweekId, { forceFresh }),
+      overlayPopularPairsOnTick(gameweekId, r2EngineTick),
+    ]);
     if (staticRes.ok) {
       const data = computeDashboardFromTick({
         staticBundle: staticRes.bundle,
-        tick: r2EngineTick,
+        tick: overlaid.tick,
         gameweeks: staticRes.gameweeks,
         lean,
       });
@@ -4057,7 +4187,7 @@ export async function loadLiveManagerDashboard(
         needsLiveRefresh: false,
         needsFullCohortBuild: false,
         needsNightlyCohortRebuild: false,
-        needsPopularTransfersWarm: false,
+        needsPopularTransfersWarm: overlaid.needsWarm,
         pendingNearBucketWarm: null,
       };
     }
@@ -4167,13 +4297,9 @@ export async function loadLiveManagerDashboard(
     preGwRank ?? loadedPicks.data.entryHistory?.overallRank ?? null;
 
   const shouldBuildPopularNow =
-    !cachedPopularPairsWave1 &&
-    !deferColdSecondaryBuilds &&
-    Boolean(cohortState.cohort && cohortState.cohort.squads.length > 0);
+    gameweekId > 1 && !cachedPopularPairsWave1 && !deferColdSecondaryBuilds;
   const needsPopularTransfersWarm =
-    !cachedPopularPairsWave1 &&
-    deferColdSecondaryBuilds &&
-    Boolean(cohortState.cohort && cohortState.cohort.squads.length > 0);
+    gameweekId > 1 && !cachedPopularPairsWave1 && deferColdSecondaryBuilds;
 
   // Wave 2 (parallel): unbiased Near-Rank bucket (+ cold Popular Transfers if synchronous)
   const [nearBucketResult, builtPopularPairs] = await Promise.all([
@@ -4186,8 +4312,12 @@ export async function loadLiveManagerDashboard(
       isFinishedGw: Boolean(liveBundle?.allFinished) || isFinishedGwMeta,
       deferColdBuild: deferColdSecondaryBuilds,
     }),
-    shouldBuildPopularNow && cohortState.cohort
-      ? buildAndCachePopularPairs(gameweekId, cohortState.cohort, livePlayers)
+    shouldBuildPopularNow
+      ? buildAndCachePopularPairs(
+          gameweekId,
+          cohortState.cohort ?? null,
+          livePlayers
+        )
       : Promise.resolve(null),
   ]);
 
@@ -5810,12 +5940,13 @@ export async function buildLiveTickSnapshot(
     Boolean(options.forceFresh)
   );
   if (r2Tick) {
+    const overlaid = await overlayPopularPairsOnTick(gameweekId, r2Tick);
     return {
       ok: true,
-      tick: r2Tick,
+      tick: overlaid.tick,
       needsLiveRefresh: false,
       needsFullCohortBuild: false,
-      needsPopularTransfersWarm: false,
+      needsPopularTransfersWarm: overlaid.needsWarm,
     };
   }
 
@@ -5837,7 +5968,7 @@ export async function buildLiveTickSnapshot(
   const bundleStamp = bundle.meta.updatedAt ?? new Date().toISOString();
   const cohort = cohortState.cohort;
 
-  const memKey = `${gameweekId}:${bundleStamp}:${cohort?.builtAt ?? "none"}`;
+  const memKey = `${gameweekId}:${bundleStamp}:${cohort?.builtAt ?? "none"}:${cachedPopularPairs?.pairs.length ?? 0}`;
   if (!options.forceFresh) {
     const memHit = liveTickMemoryCache.get(memKey);
     if (memHit) {
@@ -5847,8 +5978,7 @@ export async function buildLiveTickSnapshot(
         needsLiveRefresh: needsBackgroundRefresh,
         needsFullCohortBuild:
           cohort === null || cohortState.needsFullUpgrade,
-        needsPopularTransfersWarm:
-          !cachedPopularPairs && Boolean(cohort && cohort.squads.length > 0),
+        needsPopularTransfersWarm: gameweekId > 1 && !cachedPopularPairs,
       };
     }
   }
@@ -6032,8 +6162,7 @@ export async function buildLiveTickSnapshot(
     tick,
     needsLiveRefresh: needsBackgroundRefresh,
     needsFullCohortBuild: cohort === null || cohortState.needsFullUpgrade,
-    needsPopularTransfersWarm:
-      !cachedPopularPairs && Boolean(cohort && cohort.squads.length > 0),
+    needsPopularTransfersWarm: gameweekId > 1 && !cachedPopularPairs,
   };
 }
 

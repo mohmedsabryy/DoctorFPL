@@ -24,6 +24,7 @@ import {
   loadPersistedCohort,
 } from "./ingestor";
 import { onLiveTickForAlerts } from "./live-alerts-worker";
+import { getOrComputePopularTransfers } from "./popular-transfers";
 
 /**
  * DoctorFPL Standalone Live Rank Engine Daemon (Hetzner CX22).
@@ -184,6 +185,7 @@ type EngineState = {
   gw: number | null;
   cohortSize: number;
   top10kExact: boolean;
+  popularPairsCount: number;
   lastTickAt: string | null;
   lastEvalMs: number;
   consecutiveFailures: number;
@@ -194,6 +196,7 @@ const state: EngineState = {
   gw: null,
   cohortSize: 0,
   top10kExact: false,
+  popularPairsCount: 0,
   lastTickAt: null,
   lastEvalMs: 0,
   consecutiveFailures: 0,
@@ -227,6 +230,9 @@ async function runDaemon(): Promise<void> {
   }
 
   let currentCohort: SoaCohort | null = null;
+  let currentPopularGw: number | null = null;
+  let currentPopularPairs: Array<[number, number, number]> = [];
+  let lastPopularAttemptAt = 0;
   let cachedPlayers: LivePlayerMeta[] = [];
   let cachedAvgGross: number | null = null;
   let cachedOfficialGwFinalized = false;
@@ -348,6 +354,45 @@ async function runDaemon(): Promise<void> {
         }
       }
 
+      // Load or compute Top-10K Popular GW Transfers ONCE per locked GW (cached on NVMe + R2)
+      const needsPopularLoad =
+        currentPopularGw !== gw ||
+        (gw > 1 &&
+          currentPopularPairs.length === 0 &&
+          nowMs - lastPopularAttemptAt >= 10 * 60_000);
+      if (needsPopularLoad) {
+        lastPopularAttemptAt = nowMs;
+        if (gw <= 1) {
+          currentPopularGw = gw;
+          currentPopularPairs = [];
+          state.popularPairsCount = 0;
+        } else {
+          try {
+            const playerPositionById = new Map<number, number>(
+              cachedPlayers.map((p) => [p.id, p.positionId])
+            );
+            const pop = await getOrComputePopularTransfers({
+              gameweekId: gw,
+              playerPositionById,
+              onProgress: (msg) => console.log(`[popular-transfers] ${msg}`),
+            });
+            currentPopularGw = gw;
+            currentPopularPairs = pop?.pairs ?? [];
+            state.popularPairsCount = currentPopularPairs.length;
+          } catch (popErr) {
+            console.warn(
+              "[popular-transfers] non-fatal warm error:",
+              popErr instanceof Error ? popErr.message : String(popErr)
+            );
+            if (currentPopularGw !== gw) {
+              currentPopularGw = gw;
+              currentPopularPairs = [];
+              state.popularPairsCount = 0;
+            }
+          }
+        }
+      }
+
       // Fetch live event + fixtures (SINGLE upstream poll for the entire planet!)
       const [liveRes, fixturesRes] = await Promise.all([
         fetchEventLive(gw),
@@ -401,6 +446,7 @@ async function runDaemon(): Promise<void> {
         updatedAt,
         overallAverageGross: cachedAvgGross,
         officialGwFinalized: cachedOfficialGwFinalized,
+        popularPairs: currentPopularGw === gw ? currentPopularPairs : [],
       });
 
       const cacheControl =
@@ -434,7 +480,7 @@ async function runDaemon(): Promise<void> {
       state.consecutiveFailures = 0;
 
       console.log(
-        `[engine] GW${gw} tick published | squads=${state.cohortSize} | eval=${state.lastEvalMs}ms | liveWindow=${state.isMatchWindow}`
+        `[engine] GW${gw} tick published | squads=${state.cohortSize} | pop=${state.popularPairsCount} | eval=${state.lastEvalMs}ms | liveWindow=${state.isMatchWindow}`
       );
 
       if (onceMode) break;
