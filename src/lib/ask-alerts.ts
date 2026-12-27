@@ -248,7 +248,7 @@ export async function notifyGeminiKeyFailoverAlert(params: {
           `تم التحويل تلقائياً للمفتاح السليم — المتبقي: <b>${params.remainingHealthyKeys} / ${params.totalKeys}</b> ✅️`,
           ``,
           // i18n-exempt: server-side Arabic Telegram alert sent strictly to site admin
-          `احذف هذا المفتاح أو استبدله من إعدادات Vercel لمنع تكرار الخطأ 👇`,
+          `احذف هذا المفتاح أو استبدله من ملف البيئة على السيرفر (/etc/doctorfpl/web.env) لمنع تكرار الخطأ 👇`,
         ].join("\n")
       : [
           // i18n-exempt: server-side Arabic Telegram alert sent strictly to site admin

@@ -107,10 +107,8 @@ function getGeminiModelChain(): string[] {
     process.env.ASK_DOCTOR_GEMINI_MODEL?.trim(),
     "gemini-3-flash-preview",
     "gemini-3.1-flash-lite",
-    "gemini-flash-latest",
     "gemini-flash-lite-latest",
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
+    "gemini-flash-latest",
   ].filter((m, idx, arr): m is string => Boolean(m) && arr.indexOf(m) === idx);
 
   const active = raw.filter((m) => !isModelOnCooldown(m));

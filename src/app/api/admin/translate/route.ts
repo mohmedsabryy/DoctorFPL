@@ -13,7 +13,7 @@ import { redactSecretsFromLog } from "@/lib/gemini-keys";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { actionLocale } from "@/lib/session";
 
-const MAX_TRANSLATE_BODY_BYTES = 65_536;
+const MAX_TRANSLATE_BODY_BYTES = 131_072;
 
 export async function POST(request: Request) {
   if (!isAllowedSameOriginRequest(request)) {
@@ -74,7 +74,7 @@ export async function POST(request: Request) {
     if (rawPlain) {
       const translated = await translatePlainArabicToEnglish({
         textAr: payload.plainTextAr ?? "",
-        requireGemini: true,
+        requireGemini: false,
       });
       return NextResponse.json({
         ok: true,
@@ -86,7 +86,7 @@ export async function POST(request: Request) {
     const translated = await translateEditorialArabicToEnglish({
       titleAr: rawTitle,
       bodyAr: rawBody,
-      requireGemini: true,
+      requireGemini: false,
     });
     return NextResponse.json({
       ok: true,

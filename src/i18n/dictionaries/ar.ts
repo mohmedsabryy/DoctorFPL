@@ -3456,7 +3456,7 @@ export const ar: Dictionary = {
       autoTranslateFailedError:
         "تعذرت الترجمة عبر Gemini حالياً، حاول مرة أخرى بعد لحظات.",
       autoTranslateMissingKeyError:
-        "مفتاح GEMINI_API_KEY غير مضاف في متغيرات البيئة (أضفه في .env وفي إعدادات Vercel لتفعيل ترجمة Gemini).",
+        "مفتاح GEMINI_API_KEY غير مضاف في متغيرات البيئة (أضفه في .env على السيرفر لتفعيل ترجمة Gemini).",
       autoTranslateInvalidKeyError:
         "مفتاح GEMINI_API_KEY الحالي غير صالح لدى Google Gemini — تأكد من نسخ مفتاح Google AI Studio الصحيح.",
       copyMediaOnlyAction: "نسخ الصور والتنسيق فقط",

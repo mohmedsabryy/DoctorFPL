@@ -3482,7 +3482,7 @@ export const en = {
       autoTranslateFailedError:
         "Couldn't translate via Gemini right now. Please try again shortly.",
       autoTranslateMissingKeyError:
-        "GEMINI_API_KEY is missing from environment variables (add it to .env and Vercel Environment Variables).",
+        "GEMINI_API_KEY is missing from environment variables (add it to the server .env file to enable Gemini translation).",
       autoTranslateInvalidKeyError:
         "The configured GEMINI_API_KEY was rejected by Google Gemini — please copy a valid Google AI Studio key.",
       copyMediaOnlyAction: "Copy Images & Layout Only",

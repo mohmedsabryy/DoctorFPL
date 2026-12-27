@@ -323,7 +323,7 @@ export function AdminPlannerIntelPanel({
         return;
       }
       setAiPreview({
-        modelUsed: data.modelUsed ?? "gemini-2.5-pro",
+        modelUsed: data.modelUsed ?? "gemini-3-flash-preview",
         pressersScanned: data.pressersScanned ?? 0,
         items,
       });

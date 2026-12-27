@@ -2781,7 +2781,7 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `admin.editor.autoTranslateDoneToast` | English version generated with all images and layout preserved! | تم تجهيز النسخة الإنجليزية بالكامل بنفس الصور والتنسيق! |
 | `admin.editor.autoTranslateEmptyError` | Write the Arabic headline or body first before translating. | اكتب العنوان أو المحتوى العربي أولاً لتوليد النسخة الإنجليزية. |
 | `admin.editor.autoTranslateFailedError` | Couldn't translate via Gemini right now. Please try again shortly. | تعذرت الترجمة عبر Gemini حالياً، حاول مرة أخرى بعد لحظات. |
-| `admin.editor.autoTranslateMissingKeyError` | GEMINI_API_KEY is missing from environment variables (add it to .env and Vercel Environment Variables). | مفتاح GEMINI_API_KEY غير مضاف في متغيرات البيئة (أضفه في .env وفي إعدادات Vercel لتفعيل ترجمة Gemini). |
+| `admin.editor.autoTranslateMissingKeyError` | GEMINI_API_KEY is missing from environment variables (add it to the server .env file to enable Gemini translation). | مفتاح GEMINI_API_KEY غير مضاف في متغيرات البيئة (أضفه في .env على السيرفر لتفعيل ترجمة Gemini). |
 | `admin.editor.autoTranslateInvalidKeyError` | The configured GEMINI_API_KEY was rejected by Google Gemini — please copy a valid Google AI Studio key. | مفتاح GEMINI_API_KEY الحالي غير صالح لدى Google Gemini — تأكد من نسخ مفتاح Google AI Studio الصحيح. |
 | `admin.editor.copyMediaOnlyAction` | Copy Images & Layout Only | نسخ الصور والتنسيق فقط |
 | `admin.editor.copyMediaDoneToast` | Copied images and pitches into the English tab! | تم نسخ الصور والملاعب إلى تبويب الإنجليزية! |

@@ -145,9 +145,9 @@ async function callGeminiPressBatch(
 ): Promise<{ rows: RawAiRow[] | null; modelUsed: string | null }> {
   const models = [
     process.env.GEMINI_MODEL?.trim(),
-    "gemini-2.5-pro",
     "gemini-3-flash-preview",
-    "gemini-2.5-flash",
+    "gemini-3.1-flash-lite",
+    "gemini-flash-lite-latest",
   ].filter((m, idx, arr): m is string => Boolean(m) && arr.indexOf(m) === idx);
 
   const payload = JSON.stringify({
@@ -172,6 +172,14 @@ async function callGeminiPressBatch(
 
     for (const keySlot of activeKeys) {
       try {
+        const generationConfig: Record<string, unknown> = {
+          temperature: 0.1,
+          responseMimeType: "application/json",
+        };
+        if (model.startsWith("gemini-3")) {
+          generationConfig.thinkingConfig = { thinkingLevel: "LOW" };
+        }
+
         const res = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
           {
@@ -182,10 +190,7 @@ async function callGeminiPressBatch(
                 parts: [{ text: PRESS_AI_SYSTEM_PROMPT }],
               },
               contents: [{ parts: [{ text: payload }] }],
-              generationConfig: {
-                temperature: 0.1,
-                responseMimeType: "application/json",
-              },
+              generationConfig,
             }),
             signal: AbortSignal.timeout(45000),
           }
@@ -236,10 +241,15 @@ async function callGeminiPressBatch(
 
         const json = (await res.json()) as {
           candidates?: Array<{
-            content?: { parts?: Array<{ text?: string }> };
+            content?: {
+              parts?: Array<{ text?: string; thought?: boolean }>;
+            };
           }>;
         };
-        const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+        const rawText = (json.candidates?.[0]?.content?.parts ?? [])
+          .filter((part) => typeof part.text === "string" && !part.thought)
+          .map((part) => part.text ?? "")
+          .join("");
         const parsed = parseExtractedJson(rawText);
         if (parsed) {
           return { rows: parsed, modelUsed: model };

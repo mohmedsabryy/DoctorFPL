@@ -436,22 +436,30 @@ function parseJsonTranslationArray(
   return null;
 }
 
-async function translateViaGemini(
-  segments: string[],
-  systemPrompt: string
-): Promise<{ outputs: string[] | null; invalidKey: boolean }> {
+const GEMINI_SEGMENT_BATCH_SIZE = 24;
+
+async function callGeminiTranslateChunk({
+  segments,
+  systemPrompt,
+  models,
+  customBaseUrl,
+}: {
+  segments: string[];
+  systemPrompt: string;
+  models: string[];
+  customBaseUrl: string | undefined;
+}): Promise<{ outputs: string[] | null; invalidKey: boolean }> {
   const keys = getOrderedGeminiKeys();
   if (keys.length === 0) {
     return { outputs: null, invalidKey: false };
   }
 
-  // Support optional OpenAI-compatible Gemini gateway when GEMINI_BASE_URL is explicitly set
-  const customBaseUrl = process.env.GEMINI_BASE_URL?.trim();
   if (customBaseUrl) {
     const endpointUrl = customBaseUrl.endsWith("/chat/completions")
       ? customBaseUrl
       : `${customBaseUrl.replace(/\/+$/, "")}/chat/completions`;
-    const customModel = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-pro";
+    const customModel =
+      process.env.GEMINI_MODEL?.trim() || "gemini-3-flash-preview";
     for (const keySlot of keys) {
       const out = await translateViaOpenAiCompatible({
         segments,
@@ -465,15 +473,6 @@ async function translateViaGemini(
     return { outputs: null, invalidKey: true };
   }
 
-  // Prioritize flagship Pro quality for editorial translation & press-conference copy,
-  // failing over cleanly to full Flash models (NEVER weak flash-lite variants!).
-  const models = [
-    process.env.GEMINI_MODEL?.trim(),
-    "gemini-2.5-pro",
-    "gemini-3-flash-preview",
-    "gemini-2.5-flash",
-  ].filter((m, idx, arr): m is string => Boolean(m) && arr.indexOf(m) === idx);
-
   const userPayload = JSON.stringify(segments);
   let sawInvalidKey = false;
   let sawNonAuthFailure = false;
@@ -484,6 +483,14 @@ async function translateViaGemini(
 
     for (const keySlot of activeKeys) {
       try {
+        const generationConfig: Record<string, unknown> = {
+          temperature: 0.15,
+          responseMimeType: "application/json",
+        };
+        if (model.startsWith("gemini-3")) {
+          generationConfig.thinkingConfig = { thinkingLevel: "LOW" };
+        }
+
         const res = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
           {
@@ -494,10 +501,7 @@ async function translateViaGemini(
                 parts: [{ text: systemPrompt }],
               },
               contents: [{ parts: [{ text: userPayload }] }],
-              generationConfig: {
-                temperature: 0.15,
-                responseMimeType: "application/json",
-              },
+              generationConfig,
             }),
             signal: AbortSignal.timeout(45000),
           }
@@ -522,11 +526,17 @@ async function translateViaGemini(
               remainingHealthyKeys: health.remainingHealthyKeys,
               totalKeys: health.totalKeys,
             });
+            console.warn("[fpl-translator] gemini_key_auth_failover", {
+              model,
+              keySlot: keySlot.slot,
+              status: res.status,
+              remainingHealthyKeys: health.remainingHealthyKeys,
+            });
             continue;
           }
 
           sawNonAuthFailure = true;
-          if (res.status === 429 && activeKeys.length > 1) {
+          if (res.status === 429) {
             const health = markGeminiKeyUnhealthy({
               key: keySlot,
               reason: "quota",
@@ -535,7 +545,7 @@ async function translateViaGemini(
                 errBody
               ),
             });
-            if (health.shouldAlertAdmin) {
+            if (health.shouldAlertAdmin && activeKeys.length > 1) {
               void notifyGeminiKeyFailoverAlert({
                 slot: keySlot.slot,
                 masked: keySlot.masked,
@@ -544,30 +554,104 @@ async function translateViaGemini(
                 totalKeys: health.totalKeys,
               });
             }
-            continue;
+            console.warn("[fpl-translator] gemini_model_quota_fallback", {
+              model,
+              keySlot: keySlot.slot,
+              status: res.status,
+            });
+            if (activeKeys.length > 1) {
+              continue;
+            }
+            break;
           }
+
+          console.warn("[fpl-translator] gemini_model_fallback", {
+            model,
+            keySlot: keySlot.slot,
+            status: res.status,
+          });
           break;
         }
 
         const json = (await res.json()) as {
           candidates?: Array<{
-            content?: { parts?: Array<{ text?: string }> };
+            content?: {
+              parts?: Array<{ text?: string; thought?: boolean }>;
+            };
           }>;
         };
-        const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+        const rawText = (json.candidates?.[0]?.content?.parts ?? [])
+          .filter((part) => typeof part.text === "string" && !part.thought)
+          .map((part) => part.text ?? "")
+          .join("");
         const parsed = parseJsonTranslationArray(rawText, segments.length);
         if (parsed) {
           return { outputs: parsed, invalidKey: false };
         }
         sawNonAuthFailure = true;
+        console.warn("[fpl-translator] gemini_parse_mismatch", {
+          model,
+          expectedSegments: segments.length,
+        });
         break;
-      } catch {
+      } catch (error) {
         sawNonAuthFailure = true;
+        console.warn("[fpl-translator] gemini_fetch_error", {
+          model,
+          message: error instanceof Error ? error.message : String(error),
+        });
         break;
       }
     }
   }
   return { outputs: null, invalidKey: sawInvalidKey && !sawNonAuthFailure };
+}
+
+async function translateViaGemini(
+  segments: string[],
+  systemPrompt: string
+): Promise<{ outputs: string[] | null; invalidKey: boolean }> {
+  const keys = getOrderedGeminiKeys();
+  if (keys.length === 0) {
+    return { outputs: null, invalidKey: false };
+  }
+
+  // Support optional OpenAI-compatible Gemini gateway when GEMINI_BASE_URL is explicitly set
+  const customBaseUrl = process.env.GEMINI_BASE_URL?.trim();
+
+  // Live-verified 2026 Gemini 3 model chain (gemini-2.5-pro & gemini-2.5-flash return 404).
+  const models = [
+    process.env.GEMINI_MODEL?.trim(),
+    "gemini-3-flash-preview",
+    "gemini-3.1-flash-lite",
+    "gemini-flash-lite-latest",
+  ].filter((m, idx, arr): m is string => Boolean(m) && arr.indexOf(m) === idx);
+
+  if (segments.length <= GEMINI_SEGMENT_BATCH_SIZE) {
+    return callGeminiTranslateChunk({
+      segments,
+      systemPrompt,
+      models,
+      customBaseUrl,
+    });
+  }
+
+  const combined: string[] = [];
+  for (let i = 0; i < segments.length; i += GEMINI_SEGMENT_BATCH_SIZE) {
+    const slice = segments.slice(i, i + GEMINI_SEGMENT_BATCH_SIZE);
+    const res = await callGeminiTranslateChunk({
+      segments: slice,
+      systemPrompt,
+      models,
+      customBaseUrl,
+    });
+    if (!res.outputs) {
+      return { outputs: null, invalidKey: res.invalidKey };
+    }
+    combined.push(...res.outputs);
+  }
+
+  return { outputs: combined, invalidKey: false };
 }
 
 async function translateViaOpenAiCompatible({
