@@ -439,6 +439,8 @@ numeral systems inside one table destroys column scanning.
 | `home.v5.heroStarBannerAria` | Featured 2026/27 Fantasy Premier League stars | نجوم فانتازي البريميرليج هذا الموسم |
 | `home.v5.idBarTitle` | Jump straight to your team | ادخل مباشرة بفريقك |
 | `home.v5.idBarSub` | Enter your FPL Team ID to open Team Planner or Live Rank in one tap. | أدخل رقم فريقك (FPL ID) لفتح مخطط الفريق أو الترتيب المباشر بضغطة واحدة. |
+| `home.v5.fplIdHelpTrigger` | What's FPL ID? | ما هو FPL ID؟ |
+| `home.v5.fplIdHelpAria` | What is FPL ID and how to find it? | ما هو رقم الفريق (FPL ID) وكيف تحصل عليه؟ |
 | `home.v5.idInputPlaceholder` | Enter your FPL Team ID | أدخل رقم فريقك (FPL ID) |
 | `home.v5.idInputAria` | Your FPL Team ID | رقم فريقك في الفانتازي |
 | `home.v5.idInputInvalid` | Enter digits only for your FPL Team ID | أدخل أرقاماً صحيحة فقط لرقم الفريق |
@@ -1837,13 +1839,19 @@ numeral systems inside one table destroys column scanning.
 | `settings.fplId.valueFormat` | £{value}m | £{value}m |
 | `settings.fplId.bankSublabel` | In bank: £{value}m | في البنك: ⁦£{value}m⁩ |
 | `settings.fplId.transfersSublabel` | {count} transfers | {count} تبديلات |
-| `settings.fplId.helpTitle` | How to find your FPL Team ID | كيف تحصل على كود فريقك (FPL ID)؟ |
-| `settings.fplId.helpIntro` | Your ID is the number in your team URL on the official FPL website or app — it never changes during the season. | الكود هو الرقم الموجود في رابط فريقك على موقع الفانتازي الرسمي، ويبقى ثابتًا طوال الموسم. |
-| `settings.fplId.helpStep1` | Log in at fantasy.premierleague.com. | افتح حسابك على fantasy.premierleague.com. |
-| `settings.fplId.helpStep2` | Tap on the Points or Pick Team tab. | ادخل على تبويب Points أو Pick Team. |
-| `settings.fplId.helpStep3` | Check your browser URL — it looks like /entry/NUMBER/event/… | انظر لشريط الرابط بالأعلى، ستجده ينتهي بـ ‎/entry/NUMBER/event/…‎. |
+| `settings.fplId.helpTitle` | What is your FPL ID & how to get it? | ما هو الـ FPL ID وكيف تحصل عليه؟ |
+| `settings.fplId.helpIntro` | Your fixed Fantasy Premier League team number — you only need it once. | رقم فريقك الثابت في فانتازي البريميرليج — تحتاجه مرة واحدة فقط. |
+| `settings.fplId.whatIsHeading` | What is an FPL ID? | ما هو رقم الفريق (FPL ID)؟ |
+| `settings.fplId.whatIsBody` | Your public team number on Fantasy Premier League. It stays the same all season, is 100% read-only (no password needed), and unlocks Live Rank & Team Planner in one tap. | هو الرقم التعريفي العام لفريقك في فانتازي البريميرليج. ثابت طوال الموسم، آمن تماماً (للقراءة فقط دون كلمة مرور)، ويفتح لك الترتيب المباشر ومخطط الفريق بضغطة واحدة. |
+| `settings.fplId.howToGetHeading` | How to get it in 3 quick steps | كيف تحصل عليه في 3 خطوات؟ |
+| `settings.fplId.helpStep1` | Sign in at fantasy.premierleague.com in your browser. | سجّل دخولك على موقع فانتازي البريميرليج الرسمي (fantasy.premierleague.com) من المتصفح. |
+| `settings.fplId.helpStep2` | Open the "Points" tab (not "Pick Team"). | ادخل على صفحة «النقاط» (Points) — وليس صفحة التشكيلة (Pick Team). |
+| `settings.fplId.helpStep3` | Copy the number after /entry/ in the address bar — or paste the full link and we'll extract it automatically. | انسخ الرقم الموجود بعد ‎/entry/‎ في شريط الرابط بالأعلى — أو الصق الرابط كاملاً هنا وسنلتقط الرقم تلقائياً. |
 | `settings.fplId.helpStep4` | Copy that NUMBER — that's your FPL Team ID. | هذا الرقم (NUMBER) هو كود فريقك. |
-| `settings.fplId.urlDiagramCaption` | Your Team ID is this number inside the Points URL | كود فريقك هو هذا الرقم داخل رابط صفحة النقاط |
+| `settings.fplId.urlDiagramCaption` | This highlighted number is your FPL ID | هذا الرقم هو الـ FPL ID الخاص بفريقك |
+| `settings.fplId.appUserTip` | Using the official FPL app? Open fantasy.premierleague.com in Chrome or Safari to view the Points URL. | تستخدم تطبيق الفانتازي الرسمي؟ افتح الموقع من المتصفح (Chrome أو Safari) لتظهر لك صفحة النقاط مع الرابط. |
+| `settings.fplId.openFplSite` | Open FPL website | فتح موقع الفانتازي |
+| `settings.fplId.gotItCta` | Got it | فهمت، تمام |
 | `settings.fplId.pasteTip` | You can paste the full link as-is without cropping the number. | يمكنك لصق الرابط كاملًا كما هو دون قص الرقم. |
 | `settings.fplId.diagramComingSoon` | Visual guide coming soon | صورة توضيحية قريبًا |
 | `settings.fplId.helpImageAlt` | Guide showing where the FPL Team ID sits in the official URL | توضيح مكان رقم كود الفريق في رابط الفانتازي الرسمي |
@@ -5941,4 +5949,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6385 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6393 keys, generated from `src/i18n/dictionaries/en.ts`._

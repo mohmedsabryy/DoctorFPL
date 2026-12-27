@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
+import { FplIdDialog } from "@/components/fpl-id-dialog";
 import { localePath, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { isValidManagerId } from "@/lib/fpl-api";
 import { LIVE_MANAGER_COOKIE } from "@/lib/live-tick-types";
+import { parseFplManagerInput } from "@/lib/profile";
 
 type SavedManagerMeta = {
   id: number;
@@ -76,14 +78,6 @@ function readCachedManagerMeta(
   return fallbackId !== null ? { id: fallbackId, teamName: null } : null;
 }
 
-function parseManagerIdInput(raw: string): number | null {
-  const digits = raw.trim().replace(/^#/, "");
-  if (!digits) return null;
-  if (!/^\d+$/.test(digits)) return NaN;
-  const n = Number(digits);
-  return isValidManagerId(n) ? n : NaN;
-}
-
 /**
  * Compact Elevated White FPL Team ID Card:
  * Lives cleanly inside the 7-column Start stream on Desktop (stacked above
@@ -97,7 +91,9 @@ export function HomeManagerIdBar({
   initialManagerId: number | null;
 }) {
   const router = useRouter();
-  const v5 = getDictionary(locale).home.v5;
+  const dict = getDictionary(locale);
+  const v5 = dict.home.v5;
+  const fplCopy = dict.settings.fplId;
 
   const [savedManager, setSavedManager] = useState<SavedManagerMeta | null>(
     initialManagerId !== null ? { id: initialManagerId, teamName: null } : null
@@ -159,28 +155,33 @@ export function HomeManagerIdBar({
       return;
     }
 
-    const parsed = parseManagerIdInput(inputValue);
-    if (parsed === null) {
-      setInputError(null);
-      router.push(localePath(locale, basePath));
-      return;
-    }
-    if (Number.isNaN(parsed)) {
-      setInputError(v5.idInputInvalid);
+    const parsed = parseFplManagerInput(inputValue);
+    if (!parsed.ok) {
+      if (parsed.reason === "empty") {
+        setInputError(null);
+        router.push(localePath(locale, basePath));
+        return;
+      }
+      if (parsed.reason === "my_team_url") {
+        setInputError(fplCopy.myTeamUrlError);
+        return;
+      }
+      setInputError(fplCopy.invalidFormat);
       return;
     }
 
+    const managerId = parsed.id;
     setInputError(null);
     persistRememberedManager(
-      parsed,
-      savedManager?.id === parsed ? savedManager.teamName : null
+      managerId,
+      savedManager?.id === managerId ? savedManager.teamName : null
     );
     setSavedManager({
-      id: parsed,
-      teamName: savedManager?.id === parsed ? savedManager.teamName : null,
+      id: managerId,
+      teamName: savedManager?.id === managerId ? savedManager.teamName : null,
     });
     setEditingId(false);
-    router.push(localePath(locale, `${basePath}?id=${parsed}`));
+    router.push(localePath(locale, `${basePath}?id=${managerId}`));
   };
 
   const handleFormSubmit = (e: React.FormEvent) => {
@@ -195,14 +196,23 @@ export function HomeManagerIdBar({
     >
       <div className="flex flex-col gap-3">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span
-              aria-hidden="true"
-              className="h-4 w-1 shrink-0 rounded-full bg-pitch-strong"
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="h-4 w-1 shrink-0 rounded-full bg-pitch-strong"
+              />
+              <h2 className="home-display-title truncate text-sm text-slate-900 sm:text-base">
+                {v5.idBarTitle}
+              </h2>
+            </div>
+
+            <FplIdDialog
+              locale={locale}
+              variant="micro"
+              triggerLabel={v5.fplIdHelpTrigger}
+              triggerAriaLabel={v5.fplIdHelpAria}
             />
-            <h2 className="home-display-title text-sm text-slate-900 sm:text-base">
-              {v5.idBarTitle}
-            </h2>
           </div>
           <p className="mt-1 text-xs leading-relaxed text-slate-500">
             {v5.idBarSub}
