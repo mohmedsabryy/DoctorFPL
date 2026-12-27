@@ -78,6 +78,7 @@ import {
   buildMarketPlayerPropsByKey,
   loadMarketIntelBundle,
 } from "@/server/services/market-odds";
+import { loadPrecomputedXptsOverlay } from "@/server/services/optimizer-client";
 import { loadPlannerIntelConfig } from "@/server/services/planner-intel";
 import { cachedRead, TAGS } from "./cache";
 import { freshnessMeta, type Fresh } from "./freshness";
@@ -194,7 +195,7 @@ function isFixtureStartedOrPlayed(
 }
 
 export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
-  const [players, fixtures, gameweekRows, meta] = await Promise.all([
+  const [players, fixtures, gameweekRows, meta, precomputedXpts] = await Promise.all([
     prisma.player.findMany({
       orderBy: { id: "asc" },
       select: {
@@ -267,6 +268,7 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
       },
     }),
     freshnessMeta("bootstrap"),
+    loadPrecomputedXptsOverlay(),
   ]);
 
   const gameweeks: PlannerGameweekDto[] = gameweekRows.map((gw) => ({
@@ -1161,6 +1163,24 @@ export async function queryPlannerDataset(): Promise<Fresh<PlannerDataset>> {
       opponents: defaultBreakdown.opponents,
     };
 
+    // Single Source of Truth overlay: apply active precomputed 6-GW Python `player_xpts`
+    // so Planner pitch & Market Dock match the Python HiGHS optimizer 100%!
+    const precomputedPlayer = precomputedXpts?.byPlayerId.get(player.id);
+    if (precomputedPlayer) {
+      for (const [gwStr, entry] of Object.entries(precomputedPlayer)) {
+        const gwNum = Number(gwStr);
+        if (!Number.isInteger(gwNum)) continue;
+        xptsByGw[gwNum] = Math.round(entry.xpts * 10) / 10;
+        rotationRiskByGw[gwNum] = entry.rotationRisk;
+        if (gwNum === defaultOpenGwId) {
+          defaultBreakdown = {
+            ...defaultBreakdown,
+            total: Math.round(entry.xpts * 10) / 10,
+          };
+        }
+      }
+    }
+
     const priceMillions = player.nowCost > 0 ? player.nowCost / 10 : 4;
     const valueSeasonRaw = rawNum(raw, "value_season");
     const valueSeason =
@@ -1533,7 +1553,7 @@ async function queryCompactPlannerDataset(): Promise<
 
 export const getCompactPlannerDataset = cachedRead(
   queryCompactPlannerDataset,
-  ["planner-dataset-v24"],
+  ["planner-dataset-v25"],
   {
     revalidate: 3600,
     tags: [TAGS.bootstrap, TAGS.fixtures, TAGS.content],

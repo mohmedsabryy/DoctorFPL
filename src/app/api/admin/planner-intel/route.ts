@@ -1,3 +1,7 @@
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { promisify } from "node:util";
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { getStaffActor } from "@/lib/admin-auth";
@@ -5,13 +9,19 @@ import {
   hasJsonContentType,
   isAllowedSameOriginRequest,
 } from "@/lib/ask-origin";
+import { invalidateLocalOptimizerVersionCache } from "@/lib/optimizer-cache";
 import {
   isMatchContextTag,
   isPlayerAvailabilityOverrideStatus,
   isProjectedSpecialGwKind,
 } from "@/lib/planner-intel-types";
+import { prisma } from "@/lib/prisma";
 import { invalidateAskDatasetL1Cache } from "@/server/services/ask-tools";
 import { TAGS } from "@/server/services/cache";
+import {
+  callOptimizerHealth,
+  callReloadOptimizer,
+} from "@/server/services/optimizer-client";
 import {
   clearExpiredAvailabilityOverrides,
   deleteMatchContextEntry,
@@ -23,13 +33,65 @@ import {
   upsertProjectedScheduleEntry,
 } from "@/server/services/planner-intel";
 
+const execFileAsync = promisify(execFile);
+
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
 
 const MAX_BODY_BYTES = 16_384;
+const VALID_ROT_FLAGS = new Set(["low", "medium", "high"]);
 
 function flushIntelCaches(): void {
   revalidateTag(TAGS.content);
+  revalidateTag(TAGS.bootstrap);
+  revalidateTag(TAGS.fixtures);
   invalidateAskDatasetL1Cache();
+  invalidateLocalOptimizerVersionCache();
+}
+
+async function listXminsOverrides() {
+  const rows = await prisma.playerXminsOverride.findMany({
+    orderBy: { updatedAt: "desc" },
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    playerId: r.playerId,
+    gameweekId: r.gameweekId,
+    overrideXmins: r.overrideXmins,
+    rotationFlag:
+      r.rotationFlag === "low" ||
+      r.rotationFlag === "medium" ||
+      r.rotationFlag === "high"
+        ? r.rotationFlag
+        : null,
+    doctorNote: r.doctorNote,
+    updatedBy: r.updatedBy,
+    updatedAt: r.updatedAt.toISOString(),
+  }));
+}
+
+function resolveOptimizerPythonBin(): { pythonBin: string; serviceDir: string } {
+  const localServiceDir = path.join(process.cwd(), "services", "fpl-optimizer");
+  const envBin = process.env.OPTIMIZER_PYTHON_BIN?.trim();
+  if (envBin) {
+    const inferredDir = path.resolve(path.dirname(envBin), "..", "..");
+    const serviceDir = existsSync(path.join(inferredDir, "app"))
+      ? inferredDir
+      : localServiceDir;
+    return { pythonBin: envBin, serviceDir };
+  }
+  const unixVenv = path.join(localServiceDir, ".venv", "bin", "python");
+  if (existsSync(unixVenv)) return { pythonBin: unixVenv, serviceDir: localServiceDir };
+  const sharedUnixVenv = "/opt/doctorfpl/services/fpl-optimizer/.venv/bin/python";
+  if (existsSync(sharedUnixVenv)) {
+    return {
+      pythonBin: sharedUnixVenv,
+      serviceDir: "/opt/doctorfpl/services/fpl-optimizer",
+    };
+  }
+  const winVenv = path.join(localServiceDir, ".venv", "Scripts", "python.exe");
+  if (existsSync(winVenv)) return { pythonBin: winVenv, serviceDir: localServiceDir };
+  return { pythonBin: "python3", serviceDir: localServiceDir };
 }
 
 export async function GET() {
@@ -233,6 +295,129 @@ export async function POST(request: Request) {
     const matchContexts = await deleteMatchContextEntry(teamId, gwId);
     flushIntelCaches();
     return NextResponse.json({ ok: true, matchContexts });
+  }
+
+  if (action === "upsert_xmins_override") {
+    const playerId = Math.trunc(Number(body.playerId));
+    if (!Number.isInteger(playerId) || playerId <= 0) {
+      return NextResponse.json(
+        { ok: false, error: "invalid_player_id" },
+        { status: 400 }
+      );
+    }
+    const rawGw = body.gameweekId;
+    const gameweekId =
+      rawGw === null || rawGw === undefined || rawGw === ""
+        ? null
+        : Math.trunc(Number(rawGw));
+    if (
+      gameweekId !== null &&
+      (!Number.isInteger(gameweekId) || gameweekId < 1 || gameweekId > 38)
+    ) {
+      return NextResponse.json(
+        { ok: false, error: "invalid_gameweek" },
+        { status: 400 }
+      );
+    }
+    const rawMins = body.overrideXmins;
+    const overrideXmins =
+      rawMins === null || rawMins === undefined || rawMins === ""
+        ? null
+        : Math.max(0, Math.min(90, Math.trunc(Number(rawMins))));
+    const rotationFlag =
+      typeof body.rotationFlag === "string" &&
+      VALID_ROT_FLAGS.has(body.rotationFlag)
+        ? body.rotationFlag
+        : null;
+    const doctorNote =
+      typeof body.doctorNote === "string" && body.doctorNote.trim().length > 0
+        ? body.doctorNote.trim().slice(0, 220)
+        : null;
+
+    await prisma.playerXminsOverride.upsert({
+      where: { playerId },
+      create: {
+        playerId,
+        gameweekId,
+        overrideXmins,
+        rotationFlag,
+        doctorNote,
+        updatedBy: actor.email || actor.id,
+      },
+      update: {
+        gameweekId,
+        overrideXmins,
+        rotationFlag,
+        doctorNote,
+        updatedBy: actor.email || actor.id,
+      },
+    });
+
+    await callReloadOptimizer();
+    flushIntelCaches();
+    const [xminsOverrides, health] = await Promise.all([
+      listXminsOverrides(),
+      callOptimizerHealth(),
+    ]);
+    return NextResponse.json({ ok: true, xminsOverrides, health });
+  }
+
+  if (action === "delete_xmins_override") {
+    const playerId = Math.trunc(Number(body.playerId));
+    if (!Number.isInteger(playerId) || playerId <= 0) {
+      return NextResponse.json(
+        { ok: false, error: "invalid_player_id" },
+        { status: 400 }
+      );
+    }
+    await prisma.playerXminsOverride.deleteMany({ where: { playerId } });
+    await callReloadOptimizer();
+    flushIntelCaches();
+    const [xminsOverrides, health] = await Promise.all([
+      listXminsOverrides(),
+      callOptimizerHealth(),
+    ]);
+    return NextResponse.json({ ok: true, xminsOverrides, health });
+  }
+
+  if (action === "recompute_xpts") {
+    const { pythonBin, serviceDir } = resolveOptimizerPythonBin();
+    try {
+      const { stdout } = await execFileAsync(
+        pythonBin,
+        ["-m", "app.pipeline.run_pipeline"],
+        {
+          cwd: serviceDir,
+          timeout: 90_000,
+          maxBuffer: 2 * 1024 * 1024,
+        }
+      );
+      const lastLine = stdout.trim().split(/\r?\n/).pop() || "{}";
+      let parsed: { data_version?: string; players_count?: number } = {};
+      try {
+        parsed = JSON.parse(lastLine) as {
+          data_version?: string;
+          players_count?: number;
+        };
+      } catch {
+        // Non-JSON log tail is fine; health check below confirms active version
+      }
+      await callReloadOptimizer(parsed.data_version);
+      flushIntelCaches();
+      const health = await callOptimizerHealth();
+      return NextResponse.json({
+        ok: true,
+        dataVersion: parsed.data_version ?? health?.data_version,
+        playersCount: parsed.players_count ?? health?.players_loaded,
+        health,
+      });
+    } catch (err) {
+      console.error("[admin/planner-intel] recompute_xpts failed:", err);
+      return NextResponse.json(
+        { ok: false, error: "recompute_failed" },
+        { status: 500 }
+      );
+    }
   }
 
   return NextResponse.json(

@@ -1,0 +1,18 @@
+[Unit]
+Description=DoctorFPL Top 1,000 World Managers Consensus Fetcher (500-Manager GW Diff)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=doctorfpl
+Group=doctorfpl
+WorkingDirectory=/opt/doctorfpl/services/fpl-optimizer
+EnvironmentFile=/etc/doctorfpl/web.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/doctorfpl/services/fpl-optimizer/.venv/bin/python -m app.pipeline.elite_consensus --sample 1000 --prev-sample 500
+ExecStartPost=/opt/doctorfpl/services/fpl-optimizer/.venv/bin/python -m app.pipeline.run_pipeline
+Nice=12
+MemoryMax=384M
+TimeoutStartSec=240
+NoNewPrivileges=true
+PrivateTmp=true

@@ -33,9 +33,13 @@ import {
   getPlayerHorizonXpts,
 } from "@/lib/planner-engine";
 import type {
-  DoctorSuggestReport,
+  DoctorSuggestBundleResponse,
+  OptimizerChipMode,
+} from "@/lib/optimizer-types";
+import type {
   DoctorUserConstraints,
   PlannerDataset,
+  PlannerLineupPlan,
   PlannerPlayer,
   PlannerPriceSignalMap,
   PlannerTransferMove,
@@ -152,9 +156,13 @@ export function PlannerMarketDock({
   locale,
   dataset,
   gwState,
-  doctorReport,
+  optimizerBundle,
+  isOptimizerLoading,
+  optimizerError,
+  onRetryOptimizer,
+  chipPreviewMode,
+  onChangeChipPreviewMode,
   doctorConstraints,
-  isMilpLoading,
   onToggleDoctorLock,
   onToggleDoctorExclude,
   onClearDoctorConstraints,
@@ -169,19 +177,19 @@ export function PlannerMarketDock({
   onExecuteSwap,
   onExecuteComboMoves,
   onExecuteAddEmpty,
-  onSwapStarterBench,
-  onMakeCaptain,
-  onMakeViceCaptain,
-  onActivateChip,
   onOpenPlayerDossier,
   inModal = false,
 }: {
   locale: Locale;
   dataset: PlannerDataset;
   gwState: ResolvedPlannerGwState;
-  doctorReport: DoctorSuggestReport | null;
+  optimizerBundle: DoctorSuggestBundleResponse | null;
+  isOptimizerLoading: boolean;
+  optimizerError: string | null;
+  onRetryOptimizer: () => void;
+  chipPreviewMode: OptimizerChipMode;
+  onChangeChipPreviewMode: (mode: OptimizerChipMode) => void;
   doctorConstraints?: DoctorUserConstraints;
-  isMilpLoading?: boolean;
   onToggleDoctorLock?: (playerId: number) => void;
   onToggleDoctorExclude?: (playerId: number) => void;
   onClearDoctorConstraints?: () => void;
@@ -196,13 +204,13 @@ export function PlannerMarketDock({
   onExecuteSwap: (outId: number, inId: number) => void;
   onExecuteComboMoves: (
     moves: ReadonlyArray<PlannerTransferMove>,
-    options?: { autoOptimizeLineup?: boolean }
+    options?: {
+      chipOverride?: "wildcard" | "freehit";
+      autoOptimizeLineup?: boolean;
+      customLineup?: PlannerLineupPlan;
+    }
   ) => void;
   onExecuteAddEmpty: (inId: number) => void;
-  onSwapStarterBench: (starterId: number, benchId: number) => boolean;
-  onMakeCaptain: (playerId: number) => void;
-  onMakeViceCaptain?: (playerId: number) => void;
-  onActivateChip?: (chip: FplChipCode) => void;
   onOpenPlayerDossier: (playerId: number) => void;
   inModal?: boolean;
 }) {
@@ -1271,15 +1279,19 @@ export function PlannerMarketDock({
         </>
       ) : null}
 
-      {/* VIEW 2: DOCTOR SUGGEST (`اقتراحات الدكتور`) */}
-      {activeTab === "smart" && doctorReport ? (
+      {/* VIEW 2: DOCTOR SUGGEST (`اقتراحات الدكتور` — 100% Python FastAPI HiGHS MILP) */}
+      {activeTab === "smart" ? (
         <DoctorSuggestPanel
           locale={locale}
           dataset={dataset}
           gwState={gwState}
-          report={doctorReport}
+          optimizerBundle={optimizerBundle}
+          isLoading={isOptimizerLoading}
+          errorCode={optimizerError}
+          onRetry={onRetryOptimizer}
+          chipPreviewMode={chipPreviewMode}
+          onChangeChipPreviewMode={onChangeChipPreviewMode}
           doctorConstraints={doctorConstraints}
-          isMilpLoading={isMilpLoading}
           onToggleDoctorLock={onToggleDoctorLock}
           onToggleDoctorExclude={onToggleDoctorExclude}
           onClearDoctorConstraints={onClearDoctorConstraints}
@@ -1287,10 +1299,6 @@ export function PlannerMarketDock({
           plannedChipsByGw={plannedChipsByGw}
           isFreeSetupGw={isFreeSetupGw}
           onExecuteComboMoves={onExecuteComboMoves}
-          onSwapStarterBench={onSwapStarterBench}
-          onMakeCaptain={onMakeCaptain}
-          onMakeViceCaptain={onMakeViceCaptain}
-          onActivateChip={onActivateChip}
           onOpenPlayerDossier={onOpenPlayerDossier}
         />
       ) : null}

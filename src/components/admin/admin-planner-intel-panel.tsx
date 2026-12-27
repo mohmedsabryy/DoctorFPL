@@ -12,8 +12,13 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import {
+  AdminXminsOverridesCard,
+  type AdminXminsOverrideDto,
+} from "@/components/admin/admin-xmins-overrides-card";
 import { TeamBadge } from "@/components/team-badge";
 import { format, getDictionary } from "@/i18n/dictionaries";
+import type { OptimizerHealthResponse } from "@/lib/optimizer-types";
 import type {
   MatchContextEntry,
   MatchContextTag,
@@ -73,6 +78,8 @@ export function AdminPlannerIntelPanel({
   initialOverrides,
   initialProjected,
   initialMatchContexts,
+  initialXminsOverrides = [],
+  initialOptimizerHealth = null,
 }: {
   openGwId: number;
   players: AdminIntelPlayerOption[];
@@ -80,6 +87,8 @@ export function AdminPlannerIntelPanel({
   initialOverrides: PlayerAvailabilityOverrideEntry[];
   initialProjected: ProjectedSpecialGwEntry[];
   initialMatchContexts: MatchContextEntry[];
+  initialXminsOverrides?: AdminXminsOverrideDto[];
+  initialOptimizerHealth?: OptimizerHealthResponse | null;
 }) {
   const copy = getDictionary("ar").admin.plannerIntel;
 
@@ -423,6 +432,14 @@ export function AdminPlannerIntelPanel({
           </div>
         ) : null}
       </header>
+
+      {/* Dedicated Python HiGHS Optimizer `player_xmins_overrides` & Recompute Control */}
+      <AdminXminsOverridesCard
+        openGwId={openGwId}
+        players={players}
+        initialOverrides={initialXminsOverrides}
+        initialHealth={initialOptimizerHealth}
+      />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* SECTION 1: Press Conference Availability Overrides */}

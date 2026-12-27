@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh DoctorFPL Top 1,000 World Consensus after GW deadlines (Sat & Tue/Wed)
+
+[Timer]
+OnCalendar=Sat,Sun,Wed *-*-* 19:30:00 UTC
+RandomizedDelaySec=180
+Persistent=true
+Unit=doctorfpl-top1k-cron.service
+
+[Install]
+WantedBy=timers.target

@@ -139,6 +139,19 @@ if [[ "$ENGINE_OLD_SHA" != "$NEW_SHA" ]]; then
     echo "[deploy] Engine-related files changed — restarting doctorfpl-engine.service..."
     systemctl restart doctorfpl-engine.service
   fi
+  if echo "$CHANGED_FILES" | grep -qE '^services/fpl-optimizer/'; then
+    OPT_DIR="$ENGINE_DIR/services/fpl-optimizer"
+    if [[ -d "$OPT_DIR/.venv" ]]; then
+      if echo "$CHANGED_FILES" | grep -qE '^services/fpl-optimizer/requirements\.txt'; then
+        echo "[deploy] Python optimizer requirements changed — updating .venv..."
+        sudo -u doctorfpl "$OPT_DIR/.venv/bin/pip" install --no-cache-dir -r "$OPT_DIR/requirements.txt"
+      fi
+      if systemctl is-enabled --quiet doctorfpl-optimizer.service 2>/dev/null; then
+        echo "[deploy] Python optimizer files changed — restarting doctorfpl-optimizer.service..."
+        systemctl restart doctorfpl-optimizer.service
+      fi
+    fi
+  fi
 fi
 
 echo "[deploy] Complete."

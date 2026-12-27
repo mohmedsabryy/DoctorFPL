@@ -1,0 +1,23 @@
+[Unit]
+Description=DoctorFPL Python FastAPI + HiGHS MILP Optimizer Service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=doctorfpl
+Group=doctorfpl
+WorkingDirectory=/opt/doctorfpl/services/fpl-optimizer
+EnvironmentFile=/etc/doctorfpl/web.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/doctorfpl/services/fpl-optimizer/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8001 --workers 2 --log-level warning --no-access-log
+Restart=always
+RestartSec=2
+TimeoutStopSec=15
+MemoryMax=512M
+CPUQuota=150%
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

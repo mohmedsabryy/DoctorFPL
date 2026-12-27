@@ -224,3 +224,23 @@ export async function allowAskFeedback(userId: string): Promise<boolean> {
   });
   return result.allowed;
 }
+
+/** Throttles `POST /api/planner/optimize-xi` per IP (45 req/min). */
+export async function allowOptimizerXi(
+  clientKey: string
+): Promise<RateLimitResult> {
+  return consumeRateLimit(`opt-xi:${clientKey}`, {
+    window: 60,
+    max: 45,
+  });
+}
+
+/** Throttles `POST /api/planner/suggest-transfers` per IP (24 req/min) to protect VPS CPU. */
+export async function allowOptimizerSuggest(
+  clientKey: string
+): Promise<RateLimitResult> {
+  return consumeRateLimit(`opt-suggest:${clientKey}`, {
+    window: 60,
+    max: 24,
+  });
+}

@@ -341,6 +341,7 @@ model Player {
   position           Position                @relation(fields: [positionId], references: [id])
   gameweekStats      PlayerGameweekStat[]
   xpts               PlayerXpts[]
+  xminsOverride      PlayerXminsOverride?
   articleLinks       ArticlePlayer[]
   leakLinks          LeakPlayer[]
   totwLinks          TeamOfTheWeekPlayer[]
@@ -1035,22 +1036,56 @@ model SavedSquad {
 }
 
 model PlayerXpts {
-  id           String   @id @default(cuid())
-  playerId     Int
-  gameweekId   Int
-  xpts         Decimal  @db.Decimal(6, 2)
-  formComp     Decimal? @db.Decimal(6, 3)
-  minutesComp  Decimal? @db.Decimal(6, 3)
-  fdrComp      Decimal? @db.Decimal(6, 3)
-  xgXaComp     Decimal? @db.Decimal(6, 3)
-  strengthComp Decimal? @db.Decimal(6, 3)
-  computedAt   DateTime @default(now())
+  id              String   @id @default(cuid())
+  dataVersion     String   @default("v1") @map("data_version")
+  playerId        Int
+  gameweekId      Int
+  fixturesCount   Int      @default(1) @map("fixtures_count")
+  xpts            Decimal  @db.Decimal(6, 2)
+  expectedMinutes Decimal  @default(0) @db.Decimal(5, 1) @map("expected_minutes")
+  avgMinsPerFx    Decimal  @default(0) @db.Decimal(4, 1) @map("avg_mins_per_fixture")
+  rotationRisk    String   @default("low") @map("rotation_risk")
+  csProb          Decimal  @default(0) @db.Decimal(5, 3) @map("cs_prob")
+  goalProb        Decimal  @default(0) @db.Decimal(5, 3) @map("goal_prob")
+  expectedGoals   Decimal  @default(0) @db.Decimal(5, 3) @map("expected_goals")
+  expectedAssists Decimal  @default(0) @db.Decimal(5, 3) @map("expected_assists")
+  defconPts       Decimal  @default(0) @db.Decimal(5, 2) @map("defcon_pts")
+  bonusPts        Decimal  @default(0) @db.Decimal(5, 2) @map("bonus_pts")
+  avgFdr          Decimal? @db.Decimal(3, 2) @map("avg_fdr")
+  isGreenFixture  Boolean  @default(false) @map("is_green_fixture")
+  isRedFixture    Boolean  @default(false) @map("is_red_fixture")
+  congestionFlag  Boolean  @default(false) @map("congestion_flag")
+  opponentsJson   Json?    @map("opponents_json")
+  formComp        Decimal? @db.Decimal(6, 3)
+  minutesComp     Decimal? @db.Decimal(6, 3)
+  fdrComp         Decimal? @db.Decimal(6, 3)
+  xgXaComp        Decimal? @db.Decimal(6, 3)
+  strengthComp    Decimal? @db.Decimal(6, 3)
+  computedAt      DateTime @default(now())
 
   player   Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
   gameweek Gameweek @relation(fields: [gameweekId], references: [id])
 
-  @@unique([playerId, gameweekId])
+  @@unique([dataVersion, playerId, gameweekId])
+  @@index([dataVersion, gameweekId])
+  @@index([playerId, gameweekId])
   @@map("player_xpts")
+}
+
+model PlayerXminsOverride {
+  id            String   @id @default(cuid())
+  playerId      Int      @unique @map("player_id")
+  gameweekId    Int?     @map("gameweek_id")
+  overrideXmins Int?     @map("override_xmins")
+  rotationFlag  String?  @map("rotation_flag")
+  doctorNote    String?  @db.Text @map("doctor_note")
+  updatedBy     String?  @map("updated_by")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([gameweekId])
+  @@map("player_xmins_overrides")
 }
 
 // ---------------------------------------------------------------- media

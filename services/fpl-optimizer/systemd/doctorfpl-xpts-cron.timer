@@ -1,0 +1,13 @@
+[Unit]
+Description=Run DoctorFPL 6-GW xP & xMins Pipeline 3x daily (06:15, 14:15, 22:15 UTC)
+
+[Timer]
+OnCalendar=*-*-* 06:15:00 UTC
+OnCalendar=*-*-* 14:15:00 UTC
+OnCalendar=*-*-* 22:15:00 UTC
+RandomizedDelaySec=120
+Persistent=true
+Unit=doctorfpl-xpts-cron.service
+
+[Install]
+WantedBy=timers.target

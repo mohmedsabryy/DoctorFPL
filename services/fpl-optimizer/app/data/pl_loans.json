@@ -1,0 +1,4 @@
+{
+  "_comment": "Optional intra-PL loan registry mapping player_id (or web_name + loan_team_short) to parent_fpl_code so loaned players automatically get 0 xMins against their parent club. Also supplemented automatically by FPL news parsing ('ineligible to face') and Admin player_xmins_overrides.",
+  "loans": []
+}

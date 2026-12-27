@@ -65,7 +65,7 @@
     "better-auth": "^1.7.5",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "highs": "^1.16.1",
+    "ioredis": "^6.2.0",
     "lucide-react": "^1.47.0",
     "motion": "^15.0.3",
     "next": "^15.0.0",

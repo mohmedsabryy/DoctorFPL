@@ -2858,13 +2858,13 @@ async function main() {
       optimizeLineupForSquad,
       simulatePlannerHorizon,
     } = await import("../src/lib/planner-engine");
-    const { computeDoctorSuggestWithMilp } = await import("../src/lib/milp-solver");
+    const { computeUnifiedDoctorSuggestForAsk } = await import("../src/server/services/optimizer-ask-bridge");
 
     const gwId = linkedCtx.openGwId;
     const gwState = linkedCtx.openGwState;
 
-    // 1. Transfers & Horizon Parity (default Team Planner MILP call === default Ask Doctor MILP call)
-    const plannerReport = await computeDoctorSuggestWithMilp({
+    // 1. Transfers & Horizon Parity (default Team Planner call === default Ask Doctor call)
+    const plannerReport = await computeUnifiedDoctorSuggestForAsk({
       gwState,
       dataset: linkedCtx.dataset,
     });
@@ -3164,7 +3164,7 @@ async function main() {
       const wcMap = simulatePlannerHorizon(wcDraftPayload, linkedCtx.dataset);
       const wcGwState = wcMap.get(gwId)!;
       const wcPlannedChips = extractPlannedChipsByGw(wcMap);
-      const plannerWcReport = await computeDoctorSuggestWithMilp({
+      const plannerWcReport = await computeUnifiedDoctorSuggestForAsk({
         gwState: wcGwState,
         dataset: linkedCtx.dataset,
         plannedChipsByGw: wcPlannedChips,
@@ -3604,8 +3604,8 @@ async function main() {
 
   // 10M. Planner <-> Ask Doctor 100% Engine Parity Gate (Transfers, Captaincy+VC, Scheduled Chip)
   if (linkedCtx.openGwState) {
-    const { computeDoctorSuggestWithMilp } = await import("../src/lib/milp-solver");
-    const directReport = await computeDoctorSuggestWithMilp({
+    const { computeUnifiedDoctorSuggestForAsk } = await import("../src/server/services/optimizer-ask-bridge");
+    const directReport = await computeUnifiedDoctorSuggestForAsk({
       gwState: linkedCtx.openGwState,
       dataset: linkedCtx.dataset,
       plannedChipsByGw: linkedCtx.plannedChipsByGw,

@@ -1,0 +1,17 @@
+[Unit]
+Description=DoctorFPL Precomputed 6-GW xP & Smart xMins Pipeline (Atomic Swap)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=doctorfpl
+Group=doctorfpl
+WorkingDirectory=/opt/doctorfpl/services/fpl-optimizer
+EnvironmentFile=/etc/doctorfpl/web.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/doctorfpl/services/fpl-optimizer/.venv/bin/python -m app.pipeline.run_pipeline
+Nice=10
+MemoryMax=384M
+TimeoutStartSec=180
+NoNewPrivileges=true
+PrivateTmp=true

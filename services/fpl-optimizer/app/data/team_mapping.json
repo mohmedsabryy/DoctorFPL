@@ -1,0 +1,229 @@
+{
+  "teams": [
+    {
+      "fpl_code": 3,
+      "short_name": "ARS",
+      "name": "Arsenal",
+      "api_football_id": 42,
+      "baseline_elo": 1975,
+      "odds_aliases": ["arsenal", "arsenal fc"],
+      "elo_aliases": ["arsenal"]
+    },
+    {
+      "fpl_code": 7,
+      "short_name": "AVL",
+      "name": "Aston Villa",
+      "api_football_id": 66,
+      "baseline_elo": 1840,
+      "odds_aliases": ["aston villa", "aston villa fc"],
+      "elo_aliases": ["aston villa", "astonvilla"]
+    },
+    {
+      "fpl_code": 91,
+      "short_name": "BOU",
+      "name": "Bournemouth",
+      "api_football_id": 35,
+      "baseline_elo": 1755,
+      "odds_aliases": ["bournemouth", "afc bournemouth"],
+      "elo_aliases": ["bournemouth", "afc bournemouth"]
+    },
+    {
+      "fpl_code": 94,
+      "short_name": "BRE",
+      "name": "Brentford",
+      "api_football_id": 55,
+      "baseline_elo": 1755,
+      "odds_aliases": ["brentford", "brentford fc"],
+      "elo_aliases": ["brentford"]
+    },
+    {
+      "fpl_code": 36,
+      "short_name": "BHA",
+      "name": "Brighton",
+      "api_football_id": 51,
+      "baseline_elo": 1825,
+      "odds_aliases": ["brighton", "brighton and hove albion", "brighton & hove albion", "brighton hove albion"],
+      "elo_aliases": ["brighton", "brighton and hove albion", "brighton & hove albion"]
+    },
+    {
+      "fpl_code": 8,
+      "short_name": "CHE",
+      "name": "Chelsea",
+      "api_football_id": 49,
+      "baseline_elo": 1860,
+      "odds_aliases": ["chelsea", "chelsea fc"],
+      "elo_aliases": ["chelsea"]
+    },
+    {
+      "fpl_code": 9,
+      "short_name": "COV",
+      "name": "Coventry City",
+      "api_football_id": 1346,
+      "baseline_elo": 1610,
+      "odds_aliases": ["coventry", "coventry city", "coventry city fc"],
+      "elo_aliases": ["coventry", "coventry city"]
+    },
+    {
+      "fpl_code": 31,
+      "short_name": "CRY",
+      "name": "Crystal Palace",
+      "api_football_id": 52,
+      "baseline_elo": 1705,
+      "odds_aliases": ["crystal palace", "crystal palace fc"],
+      "elo_aliases": ["crystal palace", "crystalpalace"]
+    },
+    {
+      "fpl_code": 11,
+      "short_name": "EVE",
+      "name": "Everton",
+      "api_football_id": 45,
+      "baseline_elo": 1725,
+      "odds_aliases": ["everton", "everton fc"],
+      "elo_aliases": ["everton"]
+    },
+    {
+      "fpl_code": 54,
+      "short_name": "FUL",
+      "name": "Fulham",
+      "api_football_id": 36,
+      "baseline_elo": 1735,
+      "odds_aliases": ["fulham", "fulham fc"],
+      "elo_aliases": ["fulham"]
+    },
+    {
+      "fpl_code": 88,
+      "short_name": "HUL",
+      "name": "Hull City",
+      "api_football_id": 64,
+      "baseline_elo": 1615,
+      "odds_aliases": ["hull", "hull city", "hull city afc"],
+      "elo_aliases": ["hull", "hull city"]
+    },
+    {
+      "fpl_code": 40,
+      "short_name": "IPS",
+      "name": "Ipswich Town",
+      "api_football_id": 57,
+      "baseline_elo": 1625,
+      "odds_aliases": ["ipswich", "ipswich town", "ipswich town fc"],
+      "elo_aliases": ["ipswich", "ipswich town"]
+    },
+    {
+      "fpl_code": 2,
+      "short_name": "LEE",
+      "name": "Leeds",
+      "api_football_id": 63,
+      "baseline_elo": 1715,
+      "odds_aliases": ["leeds", "leeds united", "leeds united fc"],
+      "elo_aliases": ["leeds", "leeds united"]
+    },
+    {
+      "fpl_code": 14,
+      "short_name": "LIV",
+      "name": "Liverpool",
+      "api_football_id": 40,
+      "baseline_elo": 1955,
+      "odds_aliases": ["liverpool", "liverpool fc"],
+      "elo_aliases": ["liverpool"]
+    },
+    {
+      "fpl_code": 43,
+      "short_name": "MCI",
+      "name": "Man City",
+      "api_football_id": 50,
+      "baseline_elo": 1965,
+      "odds_aliases": ["man city", "manchester city", "manchester city fc"],
+      "elo_aliases": ["man city", "manchester city", "mancity"]
+    },
+    {
+      "fpl_code": 1,
+      "short_name": "MUN",
+      "name": "Man Utd",
+      "api_football_id": 33,
+      "baseline_elo": 1785,
+      "odds_aliases": ["man utd", "man united", "manchester united", "manchester united fc"],
+      "elo_aliases": ["man utd", "man united", "manchester united", "manunited"]
+    },
+    {
+      "fpl_code": 4,
+      "short_name": "NEW",
+      "name": "Newcastle",
+      "api_football_id": 34,
+      "baseline_elo": 1830,
+      "odds_aliases": ["newcastle", "newcastle united", "newcastle united fc"],
+      "elo_aliases": ["newcastle", "newcastle united"]
+    },
+    {
+      "fpl_code": 17,
+      "short_name": "NFO",
+      "name": "Nott'm Forest",
+      "api_football_id": 65,
+      "baseline_elo": 1750,
+      "odds_aliases": ["nottingham forest", "nottm forest", "nott'm forest", "nottingham forest fc"],
+      "elo_aliases": ["forest", "nottingham forest", "nottm forest", "nott'm forest"]
+    },
+    {
+      "fpl_code": 6,
+      "short_name": "TOT",
+      "name": "Spurs",
+      "api_football_id": 47,
+      "baseline_elo": 1810,
+      "odds_aliases": ["spurs", "tottenham", "tottenham hotspur", "tottenham hotspur fc"],
+      "elo_aliases": ["spurs", "tottenham", "tottenham hotspur"]
+    },
+    {
+      "fpl_code": 56,
+      "short_name": "SUN",
+      "name": "Sunderland",
+      "api_football_id": 746,
+      "baseline_elo": 1645,
+      "odds_aliases": ["sunderland", "sunderland afc"],
+      "elo_aliases": ["sunderland"]
+    },
+    {
+      "fpl_code": 90,
+      "short_name": "BUR",
+      "name": "Burnley",
+      "api_football_id": 44,
+      "baseline_elo": 1650,
+      "odds_aliases": ["burnley", "burnley fc"],
+      "elo_aliases": ["burnley"]
+    },
+    {
+      "fpl_code": 39,
+      "short_name": "WOL",
+      "name": "Wolves",
+      "api_football_id": 39,
+      "baseline_elo": 1700,
+      "odds_aliases": ["wolves", "wolverhampton", "wolverhampton wanderers"],
+      "elo_aliases": ["wolves", "wolverhampton", "wolverhampton wanderers"]
+    },
+    {
+      "fpl_code": 21,
+      "short_name": "WHU",
+      "name": "West Ham",
+      "api_football_id": 48,
+      "baseline_elo": 1720,
+      "odds_aliases": ["west ham", "west ham united", "west ham united fc"],
+      "elo_aliases": ["west ham", "west ham united", "westham"]
+    },
+    {
+      "fpl_code": 13,
+      "short_name": "LEI",
+      "name": "Leicester",
+      "api_football_id": 46,
+      "baseline_elo": 1660,
+      "odds_aliases": ["leicester", "leicester city", "leicester city fc"],
+      "elo_aliases": ["leicester", "leicester city"]
+    },
+    {
+      "fpl_code": 20,
+      "short_name": "SOU",
+      "name": "Southampton",
+      "api_football_id": 41,
+      "baseline_elo": 1630,
+      "odds_aliases": ["southampton", "southampton fc"],
+      "elo_aliases": ["southampton"]
+    }
+  ]
+}

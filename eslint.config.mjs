@@ -19,6 +19,7 @@ const eslintConfig = [
       ".agents/**",
       ".opencode/**",
       ".cortexkit/**",
+      "services/**",
     ],
   },
   ...compat.extends("next/core-web-vitals", "next/typescript"),

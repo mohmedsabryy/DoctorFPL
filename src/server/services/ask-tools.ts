@@ -57,7 +57,7 @@ import {
 import { isValidManagerId } from "@/lib/fpl-api";
 import { loadManagerGwPicks } from "@/lib/fpl-manager";
 import { lookupWhatIfCurveRank } from "@/lib/live-scoring";
-import { computeDoctorSuggestWithMilp } from "@/lib/milp-solver";
+import { computeUnifiedDoctorSuggestForAsk } from "@/server/services/optimizer-ask-bridge";
 import {
   computeChipWindowRadar,
   computeLeagueCaptaincyBoard,
@@ -188,7 +188,7 @@ async function getOrComputeSquadDoctorReport(
   const cacheKey = `${gwState.gameweekId}:${horizonGws}:${maxHitsPerGw}`;
   const cached = ctx.doctorReportCache.get(cacheKey);
   if (cached) return cached;
-  const computed = await computeDoctorSuggestWithMilp({
+  const computed = await computeUnifiedDoctorSuggestForAsk({
     gwState,
     dataset: ctx.dataset,
     horizonGws,

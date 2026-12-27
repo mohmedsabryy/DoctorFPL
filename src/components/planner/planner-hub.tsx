@@ -60,19 +60,12 @@ import { Spinner } from "@/components/ui/spinner";
 import { dirFor, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import {
-  hydrateSerializedMilp,
-  mergeMilpIntoDoctorReport,
-  type SerializedMilpPayload,
-} from "@/lib/milp-client-bridge";
-import { analyzeSquadXray } from "@/lib/squad-xray";
-import {
   allocateNextEmptySlotToken,
   autoCompleteSquadWithinBudget,
   buildDefaultStarterDraft,
   buildEmptyScratchDraft,
   chipHalfForGw,
   computeChipWindowRadar,
-  computeDoctorSuggest,
   emptySlotPosFromToken,
   extractPlannedChipsByGw,
   getPlayerGwXpts,
@@ -84,10 +77,16 @@ import {
   swapStarterAndBenchInLineup,
 } from "@/lib/planner-engine";
 import type {
-  DoctorMilpSummary,
+  DoctorSuggestBundleResponse,
+  OptimizeXiApiResponse,
+  OptimizerChipCode,
+  OptimizerChipMode,
+} from "@/lib/optimizer-types";
+import type {
   DoctorUserConstraints,
   PlannerDraftPayload,
   PlannerGwDecision,
+  PlannerLineupPlan,
   PlannerManagerSeed,
   PlannerPriceSignalMap,
   PlannerTransferMove,
@@ -481,7 +480,7 @@ export function PlannerHub({
     }));
   }, []);
 
-  // Lazy & Deferred Doctor Suggest — 0ms instant baseline + async server HiGHS MILP 5-GW upgrade
+  // Authoritative Python FastAPI + HiGHS MILP Doctor Suggest (Single Brain, zero legacy dual-brain merge!)
   const plannedChipsByGw = useMemo(
     () => extractPlannedChipsByGw(horizonMap),
     [horizonMap]
@@ -489,129 +488,175 @@ export function PlannerHub({
   const isDoctorSuggestVisible =
     marketTab === "smart" && (!isMobileViewport || mobileMarketOpen);
   const deferredGwState = useDeferredValue(gwState);
-  const baseDoctorReport = useMemo(() => {
-    if (!isDoctorSuggestVisible) return null;
-    const base = computeDoctorSuggest({
-      gwState: deferredGwState,
-      dataset,
-      isFreeSetupGw,
-      plannedChipsByGw,
-      recentTransfers: payload.recentTransfers,
-      userConstraints: doctorConstraints,
-    });
-    if (!deferredGwState.isCompleteSquad) return base;
-    const squadXray = analyzeSquadXray({
-      gwState: deferredGwState,
-      dataset,
-      isFreeSetupGw,
-      plannedChipsByGw,
-      recentTransfers: payload.recentTransfers,
-      userConstraints: doctorConstraints,
-      includeReplacements: true,
-    });
-    return { ...base, squadXray };
-  }, [
-    isDoctorSuggestVisible,
-    deferredGwState,
-    dataset,
-    isFreeSetupGw,
-    plannedChipsByGw,
-    payload.recentTransfers,
-    doctorConstraints,
-  ]);
+  const [chipPreviewMode, setChipPreviewMode] =
+    useState<OptimizerChipMode>("none");
+  const [optimizerRetrySeq, setOptimizerRetrySeq] = useState(0);
 
-  // Stable key tying async HiGHS MILP response to the exact current squad/GW/chip/constraints state
-  const milpRequestKey = useMemo(() => {
+  // Reset chip simulation preview whenever the active GW changes
+  useEffect(() => {
+    setChipPreviewMode("none");
+  }, [deferredGwState.gameweekId]);
+
+  const effectiveOptimizerChipMode: OptimizerChipMode = useMemo(() => {
+    if (chipPreviewMode !== "none") return chipPreviewMode;
+    if (deferredGwState.activeChip === "wildcard") return "wildcard";
+    if (deferredGwState.activeChip === "freehit") return "free_hit";
+    if (deferredGwState.activeChip === "bboost") return "bench_boost";
+    if (deferredGwState.activeChip === "3xc") return "triple_captain";
+    return "none";
+  }, [chipPreviewMode, deferredGwState.activeChip]);
+
+  const availableOptimizerChips: OptimizerChipCode[] = useMemo(() => {
+    const out: OptimizerChipCode[] = [];
+    const c = deferredGwState.chips;
+    if (c.wildcard?.status === "available" || c.wildcard?.status === "active") {
+      out.push("wildcard");
+    }
+    if (c.freehit?.status === "available" || c.freehit?.status === "active") {
+      out.push("free_hit");
+    }
+    if (c.bboost?.status === "available" || c.bboost?.status === "active") {
+      out.push("bench_boost");
+    }
+    if (c["3xc"]?.status === "available" || c["3xc"]?.status === "active") {
+      out.push("triple_captain");
+    }
+    return out;
+  }, [deferredGwState.chips]);
+
+  // Stable request key tied to exact squad, selling prices, bank, FT, chips, GW & user constraints
+  const optimizerRequestKey = useMemo(() => {
     if (!isDoctorSuggestVisible || !deferredGwState.isCompleteSquad) return "";
     const squadSig = deferredGwState.squad
       .map((s) => `${s.player.id}:${s.sellingPrice}`)
       .sort()
       .join(",");
-    const chipSig = Object.entries(plannedChipsByGw)
-      .filter(([, v]) => Boolean(v))
-      .map(([k, v]) => `${k}=${v}`)
-      .join(",");
     return [
       deferredGwState.gameweekId,
       deferredGwState.bankTenths,
       deferredGwState.freeTransfersAvailable,
-      deferredGwState.activeChip ?? "",
-      isFreeSetupGw ? "1" : "0",
+      effectiveOptimizerChipMode,
+      availableOptimizerChips.join(","),
       squadSig,
-      chipSig,
-      doctorConstraints.style ?? "balanced",
       (doctorConstraints.lockedPlayerIds ?? []).join("-"),
       (doctorConstraints.excludedPlayerIds ?? []).join("-"),
-      doctorConstraints.maxHitsPerGw ?? 1,
+      optimizerRetrySeq,
     ].join("|");
   }, [
     isDoctorSuggestVisible,
     deferredGwState,
-    plannedChipsByGw,
-    isFreeSetupGw,
-    doctorConstraints,
+    effectiveOptimizerChipMode,
+    availableOptimizerChips,
+    doctorConstraints.lockedPlayerIds,
+    doctorConstraints.excludedPlayerIds,
+    optimizerRetrySeq,
   ]);
 
-  const [milpState, setMilpState] = useState<{
+  const [optimizerState, setOptimizerState] = useState<{
     key: string;
-    milp: DoctorMilpSummary | null;
-  }>({ key: "", milp: null });
-  const [isMilpLoading, setIsMilpLoading] = useState(false);
+    bundle: DoctorSuggestBundleResponse | null;
+    error: string | null;
+  }>({ key: "", bundle: null, error: null });
+  const [isOptimizerLoading, setIsOptimizerLoading] = useState(false);
 
-  const milpPayloadRef = useRef(payload);
-  milpPayloadRef.current = payload;
+  const optimizerInputRef = useRef({
+    squad: deferredGwState.squad.map((s) => ({
+      player_id: s.player.id,
+      selling_price: s.sellingPrice,
+    })),
+    bank: deferredGwState.bankTenths,
+    freeTransfers: Math.max(
+      1,
+      Math.min(5, deferredGwState.freeTransfersAvailable)
+    ),
+    availableChips: availableOptimizerChips,
+    gw: deferredGwState.gameweekId,
+    chipMode: effectiveOptimizerChipMode,
+    lockedPlayerIds: doctorConstraints.lockedPlayerIds ?? [],
+    excludedPlayerIds: doctorConstraints.excludedPlayerIds ?? [],
+  });
+  optimizerInputRef.current = {
+    squad: deferredGwState.squad.map((s) => ({
+      player_id: s.player.id,
+      selling_price: s.sellingPrice,
+    })),
+    bank: deferredGwState.bankTenths,
+    freeTransfers: Math.max(
+      1,
+      Math.min(5, deferredGwState.freeTransfersAvailable)
+    ),
+    availableChips: availableOptimizerChips,
+    gw: deferredGwState.gameweekId,
+    chipMode: effectiveOptimizerChipMode,
+    lockedPlayerIds: doctorConstraints.lockedPlayerIds ?? [],
+    excludedPlayerIds: doctorConstraints.excludedPlayerIds ?? [],
+  };
 
   useEffect(() => {
-    if (!milpRequestKey) {
-      setIsMilpLoading(false);
+    if (!optimizerRequestKey) {
+      setIsOptimizerLoading(false);
       return;
     }
-    if (milpState.key === milpRequestKey) {
-      setIsMilpLoading(false);
+    if (optimizerState.key === optimizerRequestKey && optimizerState.bundle) {
+      setIsOptimizerLoading(false);
       return;
     }
 
     const controller = new AbortController();
     let disposed = false;
-    setIsMilpLoading(true);
+    setIsOptimizerLoading(true);
     let timeoutId: number | null = null;
     const timer = window.setTimeout(async () => {
       timeoutId = window.setTimeout(() => controller.abort(), 4500);
+      const inp = optimizerInputRef.current;
       try {
-        const res = await fetch("/api/planner/optimize", {
+        const res = await fetch("/api/planner/suggest-transfers", {
           method: "POST",
           headers: { "content-type": "application/json" },
           signal: controller.signal,
           body: JSON.stringify({
-            draft: milpPayloadRef.current,
-            targetGw: deferredGwState.gameweekId,
-            isFreeSetupGw,
-            constraints: doctorConstraints,
+            squad: inp.squad,
+            bank: inp.bank,
+            free_transfers: inp.freeTransfers,
+            available_chips: inp.availableChips,
+            gw: inp.gw,
+            chip_mode: inp.chipMode,
+            locked_player_ids: inp.lockedPlayerIds,
+            excluded_player_ids: inp.excludedPlayerIds,
           }),
         });
         if (disposed) return;
-        if (!res.ok) {
-          setMilpState({ key: milpRequestKey, milp: null });
+        const json = (await res.json().catch(() => null)) as
+          | DoctorSuggestBundleResponse
+          | { ok: false; error?: string }
+          | null;
+        if (disposed) return;
+        if (!res.ok || !json || !json.ok) {
+          setOptimizerState({
+            key: optimizerRequestKey,
+            bundle: null,
+            error: (json && "error" in json && json.error) || "optimizer_unavailable",
+          });
           return;
         }
-        const json = (await res.json()) as {
-          ok?: boolean;
-          milp?: SerializedMilpPayload;
-        };
-        if (disposed) return;
-        const hydrated =
-          json.ok && json.milp ? hydrateSerializedMilp(json.milp, dataset) : null;
-        setMilpState({ key: milpRequestKey, milp: hydrated });
+        setOptimizerState({
+          key: optimizerRequestKey,
+          bundle: json,
+          error: null,
+        });
       } catch {
-        // Keep instant unified baseline report seamlessly if offline/timed out
         if (!disposed) {
-          setMilpState({ key: milpRequestKey, milp: null });
+          setOptimizerState({
+            key: optimizerRequestKey,
+            bundle: null,
+            error: "optimizer_unavailable",
+          });
         }
       } finally {
         if (timeoutId !== null) window.clearTimeout(timeoutId);
-        if (!disposed) setIsMilpLoading(false);
+        if (!disposed) setIsOptimizerLoading(false);
       }
-    }, 140);
+    }, 100);
 
     return () => {
       disposed = true;
@@ -619,41 +664,12 @@ export function PlannerHub({
       if (timeoutId !== null) window.clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [
-    milpRequestKey,
-    milpState.key,
-    deferredGwState.gameweekId,
-    isFreeSetupGw,
-    doctorConstraints,
-    dataset,
-  ]);
+  }, [optimizerRequestKey, optimizerState.key, optimizerState.bundle]);
 
-  const doctorReport = useMemo(() => {
-    if (!baseDoctorReport) return null;
-    if (!milpRequestKey || milpState.key !== milpRequestKey || !milpState.milp) {
-      return baseDoctorReport;
-    }
-    return mergeMilpIntoDoctorReport({
-      baseReport: baseDoctorReport,
-      milp: milpState.milp,
-      gwState: deferredGwState,
-      dataset,
-      isFreeSetupGw,
-      plannedChipsByGw,
-      recentTransfers: payload.recentTransfers,
-      userConstraints: doctorConstraints,
-    });
-  }, [
-    baseDoctorReport,
-    milpRequestKey,
-    milpState,
-    deferredGwState,
-    dataset,
-    isFreeSetupGw,
-    plannedChipsByGw,
-    payload.recentTransfers,
-    doctorConstraints,
-  ]);
+  const activeOptimizerBundle =
+    optimizerState.key === optimizerRequestKey ? optimizerState.bundle : optimizerState.bundle;
+  const activeOptimizerError =
+    optimizerState.key === optimizerRequestKey ? optimizerState.error : null;
 
   const localizedDrafts = useMemo(() => {
     const enDefault = getDictionary("en").planner.drafts.defaultDraftName;
@@ -1259,6 +1275,7 @@ export function PlannerHub({
     setIsOptimizingTeam(true);
     if (optimizeTimerRef.current !== null) {
       window.clearTimeout(optimizeTimerRef.current);
+      optimizeTimerRef.current = null;
     }
     const targetGwSnap = effectiveGw;
     const payloadSnap = payload;
@@ -1272,16 +1289,63 @@ export function PlannerHub({
     const currentViceId = gwState.viceCaptainId;
     const currentRawXpts = gwState.rawGwXpts;
     const activeChipSnap = gwState.activeChip;
+    const xiChipMode =
+      activeChipSnap === "bboost"
+        ? "bench_boost"
+        : activeChipSnap === "3xc"
+          ? "triple_captain"
+          : "none";
 
-    optimizeTimerRef.current = window.setTimeout(() => {
-      optimizeTimerRef.current = null;
-      const optimal = optimizeLineupForSquad(
-        squadSnap,
-        playerMap,
-        targetGwSnap,
-        dataset.teamFixtures,
-        dataset.clubHealthByTeamId
-      );
+    // Run Python FastAPI `/api/planner/optimize-xi` in parallel with the sleek 600ms tactical pitch scan
+    // with seamless local fallback so "Optimize My Team" never breaks even during a service restart!
+    const minScanDelay = new Promise<void>((resolve) => {
+      optimizeTimerRef.current = window.setTimeout(() => {
+        optimizeTimerRef.current = null;
+        resolve();
+      }, 620);
+    });
+
+    const apiPromise = fetch("/api/planner/optimize-xi", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        squad_player_ids: squadSnap.map((s) => s.id),
+        gw: targetGwSnap,
+        chip_mode: xiChipMode,
+      }),
+    })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const json = (await res.json()) as { ok?: boolean } & OptimizeXiApiResponse;
+        if (
+          !json.ok ||
+          !Array.isArray(json.starting_xi) ||
+          json.starting_xi.length !== 11 ||
+          !Array.isArray(json.bench_order) ||
+          json.bench_order.length !== 4
+        ) {
+          return null;
+        }
+        return json;
+      })
+      .catch(() => null);
+
+    void Promise.all([minScanDelay, apiPromise]).then(([, pythonXi]) => {
+      const optimal: PlannerLineupPlan = pythonXi
+        ? {
+            starterIds: pythonXi.starting_xi.map((p) => p.player_id),
+            benchIds: pythonXi.bench_order.map((p) => p.player_id),
+            captainId: pythonXi.captain_id,
+            viceCaptainId: pythonXi.vice_captain_id,
+          }
+        : optimizeLineupForSquad(
+            squadSnap,
+            playerMap,
+            targetGwSnap,
+            dataset.teamFixtures,
+            dataset.clubHealthByTeamId
+          );
+
       const curStartSet = new Set(currentStarterIds);
       const startersChanged = optimal.starterIds.some(
         (id) => !curStartSet.has(id)
@@ -1342,7 +1406,7 @@ export function PlannerHub({
             })
           : format(copy.optimize.appliedToast, { gw: targetGwSnap })
       );
-    }, 720);
+    });
   };
 
   const handleAutoCompleteSquad = () => {
@@ -1551,6 +1615,7 @@ export function PlannerHub({
     options?: {
       chipOverride?: "wildcard" | "freehit";
       autoOptimizeLineup?: boolean;
+      customLineup?: PlannerLineupPlan;
     }
   ) => {
     const validMoves = moves.filter(
@@ -1580,7 +1645,8 @@ export function PlannerHub({
 
     // Only auto-optimize Starting XI & Captaincy when the manager explicitly opted in
     const nextLineup = shouldOptimizeLineup
-      ? optimizeLineupForSquad(
+      ? (options?.customLineup ??
+        optimizeLineupForSquad(
           gwState.squad.map((s) => {
             const repId = replacementMap.get(s.player.id);
             if (!repId) {
@@ -1593,7 +1659,7 @@ export function PlannerHub({
           effectiveGw,
           dataset.teamFixtures,
           dataset.clubHealthByTeamId
-        )
+        ))
       : preservedLineup;
 
     if (payload.origin === "scratch" && effectiveGw === payload.baseGw) {
@@ -2380,9 +2446,13 @@ export function PlannerHub({
                 locale={locale}
                 dataset={dataset}
                 gwState={gwState}
-                doctorReport={doctorReport}
+                optimizerBundle={activeOptimizerBundle}
+                isOptimizerLoading={isOptimizerLoading}
+                optimizerError={activeOptimizerError}
+                onRetryOptimizer={() => setOptimizerRetrySeq((s) => s + 1)}
+                chipPreviewMode={chipPreviewMode}
+                onChangeChipPreviewMode={setChipPreviewMode}
                 doctorConstraints={doctorConstraints}
-                isMilpLoading={isMilpLoading}
                 onToggleDoctorLock={handleToggleDoctorLock}
                 onToggleDoctorExclude={handleToggleDoctorExclude}
                 onClearDoctorConstraints={handleClearDoctorConstraints}
@@ -2401,14 +2471,6 @@ export function PlannerHub({
                 onExecuteSwap={handleExecuteSwap}
                 onExecuteComboMoves={handleExecuteComboMoves}
                 onExecuteAddEmpty={handleExecuteAddEmpty}
-                onSwapStarterBench={handleSwapStarterBench}
-                onMakeCaptain={handleMakeCaptain}
-                onMakeViceCaptain={handleMakeViceCaptain}
-                onActivateChip={(code) => {
-                  if (gwState.activeChip !== code) {
-                    handleToggleChip(code);
-                  }
-                }}
                 onOpenPlayerDossier={setDossierPlayerId}
               />
             ) : null}
@@ -2457,9 +2519,13 @@ export function PlannerHub({
             locale={locale}
             dataset={dataset}
             gwState={gwState}
-            doctorReport={doctorReport}
+            optimizerBundle={activeOptimizerBundle}
+            isOptimizerLoading={isOptimizerLoading}
+            optimizerError={activeOptimizerError}
+            onRetryOptimizer={() => setOptimizerRetrySeq((s) => s + 1)}
+            chipPreviewMode={chipPreviewMode}
+            onChangeChipPreviewMode={setChipPreviewMode}
             doctorConstraints={doctorConstraints}
-            isMilpLoading={isMilpLoading}
             onToggleDoctorLock={handleToggleDoctorLock}
             onToggleDoctorExclude={handleToggleDoctorExclude}
             onClearDoctorConstraints={handleClearDoctorConstraints}
@@ -2478,23 +2544,6 @@ export function PlannerHub({
             onExecuteSwap={handleExecuteSwap}
             onExecuteComboMoves={handleExecuteComboMoves}
             onExecuteAddEmpty={handleExecuteAddEmpty}
-            onSwapStarterBench={(starterId, benchId) => {
-              const ok = handleSwapStarterBench(starterId, benchId);
-              if (ok) setMobileMarketOpen(false);
-              return ok;
-            }}
-            onMakeCaptain={(playerId) => {
-              handleMakeCaptain(playerId);
-              setMobileMarketOpen(false);
-            }}
-            onMakeViceCaptain={(playerId) => {
-              handleMakeViceCaptain(playerId);
-            }}
-            onActivateChip={(code) => {
-              if (gwState.activeChip !== code) {
-                handleToggleChip(code);
-              }
-            }}
             onOpenPlayerDossier={(id) => {
               setMobileMarketOpen(false);
               setDossierPlayerId(id);

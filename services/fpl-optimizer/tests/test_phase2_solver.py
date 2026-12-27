@@ -1,0 +1,607 @@
+"""Comprehensive Phase 2 sanity & mathematical invariant test suite.
+
+Covers:
+- `POST /optimize-xi` (legal XI, C/VC, bench order, <1s)
+- `POST /suggest-transfers` (Roll FT, 1/2/3/5 FT, real `selling_price`, zero negative bank,
+  max 3/club, strict `-4` hit discipline, Hold Bias, honest `funding_enabler` tags,
+  Blank GW feasibility, `wildcard`/`free_hit`/`bench_boost` chip modes, rotation alerts + doctor_note)
+- `POST /evaluate-chips` (SAVE default on normal GW; exact triggers for WC, FH, BB, TC)
+- FastAPI `X-Internal-Secret` auth & `/health`
+"""
+
+from __future__ import annotations
+
+import time
+
+from fastapi.testclient import TestClient
+
+from app.main import app, get_store
+from app.schemas import SquadSlotIn
+from app.solver.chip_strategy import evaluate_chips
+from app.solver.milp_transfers import suggest_transfers
+from app.solver.xi_optimizer import optimize_xi_response
+from app.store import OptimizerSnapshot, PlayerGwData, PlayerRecord
+
+
+def _mk_gw(
+    gw: int,
+    xp: float,
+    *,
+    xmins: float = 85.0,
+    fxc: int = 1,
+    rot: str = "low",
+    cs: float = 0.25,
+    goal: float = 0.25,
+    green: bool = False,
+    red: bool = False,
+    cong: bool = False,
+) -> PlayerGwData:
+    avg_m = xmins / fxc if fxc > 0 else 0.0
+    return PlayerGwData(
+        gameweek_id=gw,
+        fixtures_count=fxc,
+        xpts=xp,
+        expected_minutes=xmins,
+        avg_mins_per_fixture=avg_m,
+        rotation_risk=rot,
+        cs_prob=cs,
+        goal_prob=goal,
+        expected_goals=goal,
+        expected_assists=0.1,
+        defcon_pts=0.3,
+        bonus_pts=0.2,
+        avg_fdr=2.0 if green else (4.2 if red else 3.0),
+        is_green_fixture=green,
+        is_red_fixture=red,
+        congestion_flag=cong,
+    )
+
+
+def _mk_player(
+    pid: int,
+    name: str,
+    pos: int,
+    team_id: int,
+    cost: int,
+    xp_per_gw: list[float],
+    *,
+    gws: tuple[int, ...] = (18, 19, 20, 21, 22),
+    xmins: float = 85.0,
+    fxc: int = 1,
+    rot: str = "low",
+    cs: float = 0.25,
+    goal: float = 0.25,
+    green: bool = False,
+    red: bool = False,
+    status: str = "a",
+    doctor_note: str | None = None,
+    gw0_override: dict[str, object] | None = None,
+) -> PlayerRecord:
+    gw_map: dict[int, PlayerGwData] = {}
+    for idx, (g, xp) in enumerate(zip(gws, xp_per_gw)):
+        if idx == 0 and gw0_override:
+            gw_map[g] = _mk_gw(
+                g,
+                float(gw0_override.get("xp", xp)),
+                xmins=float(gw0_override.get("xmins", xmins)),
+                fxc=int(gw0_override.get("fxc", fxc)),
+                rot=str(gw0_override.get("rot", rot)),
+                cs=float(gw0_override.get("cs", cs)),
+                goal=float(gw0_override.get("goal", goal)),
+                green=bool(gw0_override.get("green", green)),
+                red=bool(gw0_override.get("red", red)),
+            )
+        else:
+            gw_map[g] = _mk_gw(
+                g, xp, xmins=xmins, fxc=fxc, rot=rot, cs=cs, goal=goal, green=green, red=red
+            )
+    return PlayerRecord(
+        id=pid,
+        web_name=name,
+        web_name_ar=name,
+        team_id=team_id,
+        team_short=f"T{team_id:02d}",
+        position_id=pos,
+        now_cost=cost,
+        status=status,
+        chance_of_playing=100 if status == "a" else 0,
+        selected_by_percent=15.0,
+        doctor_note=doctor_note,
+        gw_data=gw_map,
+    )
+
+
+def _build_synthetic_snapshot(
+    custom_players: list[PlayerRecord] | None = None,
+    *,
+    base_gw: int = 18,
+) -> tuple[OptimizerSnapshot, list[SquadSlotIn]]:
+    """Creates a realistic 60-player universe + a valid 15-player starter squad."""
+    gws = tuple(range(base_gw, base_gw + 5))
+    players: list[PlayerRecord] = []
+
+    # Owned 15-player squad (2 GKP, 5 DEF, 5 MID, 3 FWD, spread across clubs 1..15)
+    # Total cost = 985 (£98.5m), leaving £1.5m bank cleanly
+    owned_specs = [
+        # (id, name, pos, club, cost, sell_price, xp)
+        (1, "GK_Start", 1, 1, 50, 50, [4.2, 4.1, 4.0, 4.1, 4.0]),
+        (2, "GK_Bench", 1, 2, 40, 40, [2.0, 2.0, 2.0, 2.0, 2.0]),
+        (3, "DEF_Ace1", 2, 3, 60, 58, [4.8, 4.7, 4.6, 4.5, 4.6]),
+        (4, "DEF_Ace2", 2, 4, 55, 55, [4.5, 4.4, 4.5, 4.4, 4.3]),
+        (5, "DEF_Ace3", 2, 5, 52, 52, [4.3, 4.2, 4.2, 4.1, 4.2]),
+        (6, "DEF_Sub1", 2, 6, 45, 45, [3.4, 3.4, 3.3, 3.3, 3.4]),
+        (7, "DEF_Sub2", 2, 7, 42, 42, [2.6, 2.6, 2.6, 2.6, 2.6]),
+        (8, "MID_Star1", 3, 8, 95, 92, [6.0, 5.8, 5.9, 5.7, 5.8]),
+        (9, "MID_Star2", 3, 9, 80, 80, [5.4, 5.3, 5.3, 5.2, 5.3]),
+        (10, "MID_Mid1", 3, 10, 68, 68, [4.8, 4.7, 4.7, 4.6, 4.7]),
+        (11, "MID_Mid2", 3, 11, 65, 65, [4.5, 4.5, 4.4, 4.4, 4.5]),
+        (12, "MID_Sub", 3, 12, 48, 48, [3.1, 3.1, 3.1, 3.1, 3.1]),
+        (13, "FWD_Cap", 4, 13, 145, 140, [7.2, 7.0, 6.9, 7.0, 6.8]),
+        (14, "FWD_Two", 4, 14, 80, 78, [5.3, 5.2, 5.2, 5.1, 5.2]),
+        (15, "FWD_Three", 4, 15, 60, 60, [4.2, 4.2, 4.1, 4.2, 4.1]),
+    ]
+    squad_slots: list[SquadSlotIn] = []
+    for pid, name, pos, club, cost, sell, xps in owned_specs:
+        players.append(_mk_player(pid, name, pos, club, cost, xps, gws=gws, green=(pid in (3, 8, 13))))
+        squad_slots.append(SquadSlotIn(player_id=pid, selling_price=sell))
+
+    # Market players (IDs 101..145) — balanced options across all 4 positions
+    market_specs = [
+        (101, "M_GK1", 1, 16, 52, [4.4, 4.3, 4.2, 4.3, 4.2]),
+        (102, "M_GK2", 1, 17, 42, [3.1, 3.1, 3.0, 3.0, 3.1]),
+        (103, "M_GK_Fod", 1, 18, 39, [0.5, 0.5, 0.5, 0.5, 0.5]),
+        (104, "M_DEF1", 2, 16, 62, [4.9, 4.9, 4.8, 4.8, 4.7]),
+        (105, "M_DEF2", 2, 17, 50, [4.4, 4.4, 4.3, 4.4, 4.3]),
+        (106, "M_DEF_Enab", 2, 18, 40, [3.2, 3.2, 3.2, 3.2, 3.2]),
+        (107, "M_DEF_Enab2", 2, 19, 39, [2.8, 2.8, 2.8, 2.8, 2.8]),
+        (108, "M_MID1", 3, 16, 85, [5.7, 5.6, 5.5, 5.5, 5.6]),
+        (109, "M_MID2", 3, 17, 70, [5.1, 5.0, 5.0, 4.9, 5.0]),
+        (110, "M_MID_Enab", 3, 18, 45, [3.4, 3.4, 3.4, 3.4, 3.4]),
+        (111, "M_MID_Enab2", 3, 19, 44, [3.1, 3.1, 3.1, 3.1, 3.1]),
+        (112, "M_FWD1", 4, 16, 85, [5.7, 5.6, 5.5, 5.5, 5.5]),
+        (113, "M_FWD2", 4, 17, 68, [4.9, 4.9, 4.8, 4.8, 4.8]),
+        (114, "M_FWD_Enab", 4, 18, 45, [3.2, 3.2, 3.2, 3.2, 3.2]),
+    ]
+    for pid, name, pos, club, cost, xps in market_specs:
+        players.append(_mk_player(pid, name, pos, club, cost, xps, gws=gws, green=True))
+
+    by_id = {p.id: p for p in players}
+    if custom_players:
+        for cp in custom_players:
+            by_id[cp.id] = cp
+
+    by_pos: dict[int, list[PlayerRecord]] = {1: [], 2: [], 3: [], 4: []}
+    for p in by_id.values():
+        by_pos[p.position_id].append(p)
+
+    snap = OptimizerSnapshot(
+        data_version="test_v1",
+        base_gw=base_gw,
+        horizon_gws=gws,
+        players_by_id=by_id,
+        players_by_pos={k: tuple(v) for k, v in by_pos.items()},
+        team_short_by_id={i: f"T{i:02d}" for i in range(1, 21)},
+        loaded_at_ts=time.time(),
+    )
+    return snap, squad_slots
+
+
+def test_optimize_xi_legal_formation_captain_bench_order() -> None:
+    snap, slots = _build_synthetic_snapshot()
+    res = optimize_xi_response(
+        snapshot=snap,
+        squad_player_ids=[s.player_id for s in slots],
+        gw=18,
+    )
+    assert res.solve_ms < 50.0
+    assert len(res.starting_xi) == 11
+    assert len(res.bench_order) == 4
+    # Bench GK first, then outfield subs ordered descending by expected return
+    assert res.bench_order[0].position_id == 1
+    assert res.bench_order[1].gw_xp >= res.bench_order[2].gw_xp >= res.bench_order[3].gw_xp
+    assert res.captain_id == 13  # FWD_Cap (7.2 xP)
+    assert res.vice_captain_id == 8  # MID_Star1 (6.0 xP)
+    assert res.formation == "3-4-3"
+
+
+def test_suggest_transfers_roll_ft_on_healthy_squad() -> None:
+    snap, slots = _build_synthetic_snapshot()
+    # Truly healthy squad with only marginal (< +2.05 xP) sideways moves -> MUST Roll FT!
+    res = suggest_transfers(
+        snapshot=snap, squad_slots=slots, bank=4, free_transfers=1, gw=18
+    )
+    assert res.solve_ms < 1000.0
+    assert res.remaining_bank >= 0
+    assert res.transfers_count == 0
+    assert res.verdict_code == "roll_for_flexibility"
+    assert res.free_transfers_after == 2
+
+
+def test_suggest_transfers_5ft_burn_guard_never_wastes_transfer() -> None:
+    snap, slots = _build_synthetic_snapshot()
+    res = suggest_transfers(
+        snapshot=snap, squad_slots=slots, bank=25, free_transfers=5, gw=18
+    )
+    assert res.solve_ms < 1000.0
+    assert res.remaining_bank >= 0
+    assert res.transfers_count >= 1
+    assert res.verdict_code == "burn_guard_use_ft"
+    assert res.hits_taken == 0
+
+
+def test_suggest_transfers_real_selling_price_zero_negative_bank() -> None:
+    # Make an injured starter (MID_Mid2 id=11) with selling_price = 55 (even though now_cost = 65!)
+    # and bank = 10 -> max budget for replacement = 65 (cannot afford 70 M_MID2!).
+    injured = _mk_player(11, "MID_Inj", 3, 11, 65, [0.0, 0.0, 0.0, 0.0, 0.0], xmins=0.0, status="i")
+    cheap_ok = _mk_player(120, "MID_65", 3, 19, 65, [5.0, 5.0, 5.0, 5.0, 5.0], green=True)
+    snap, slots = _build_synthetic_snapshot([injured, cheap_ok])
+    slots = [SquadSlotIn(player_id=s.player_id, selling_price=55 if s.player_id == 11 else s.selling_price) for s in slots]
+
+    res = suggest_transfers(
+        snapshot=snap, squad_slots=slots, bank=10, free_transfers=1, gw=18
+    )
+    assert res.remaining_bank >= 0
+    assert res.transfers_count == 1
+    assert res.transfers[0].out_player.player_id == 11
+    assert res.transfers[0].in_player.player_id == 120
+    assert res.transfers[0].out_selling_price == 55
+    assert res.transfers[0].in_cost == 65
+    assert res.remaining_bank == 0  # 10 + 55 - 65 = 0 exact!
+    assert res.transfers[0].reason_code == "injury_replacement"
+
+
+def test_suggest_transfers_funding_enabler_honest_tag_on_2ft_and_3ft() -> None:
+    # Super-premium MID (130, £11.5m, 9.2 xP/GW) requires selling MID_Mid2 (65 -> 115 needs +50)
+    # and downgrading FWD_Two (selling=80) to cheap enabler M_FWD_Enab (£4.5m, frees +35) + bank=15!
+    mega_mid = _mk_player(130, "Salah_Mega", 3, 20, 115, [9.2, 9.0, 8.8, 8.7, 8.6], green=True, goal=0.65)
+    snap, slots = _build_synthetic_snapshot([mega_mid])
+
+    res2 = suggest_transfers(
+        snapshot=snap, squad_slots=slots, bank=15, free_transfers=2, gw=18
+    )
+    assert res2.remaining_bank >= 0
+    assert res2.transfers_count == 2
+    in_ids = {t.in_player.player_id for t in res2.transfers}
+    assert 130 in in_ids
+    # The downgrade leg MUST be explicitly tagged as `funding_enabler` naming Salah_Mega!
+    enablers = [t for t in res2.transfers if t.reason_code == "funding_enabler"]
+    assert len(enablers) == 1
+    assert enablers[0].reason_meta.get("funded_player_name") == "Salah_Mega"
+
+    # Also verify 3 FT scenario solves cleanly under 1s with zero negative bank
+    res3 = suggest_transfers(
+        snapshot=snap, squad_slots=slots, bank=15, free_transfers=3, gw=18
+    )
+    assert res3.solve_ms < 1000.0
+    assert res3.remaining_bank >= 0
+    assert res3.hits_taken == 0
+
+
+def test_suggest_transfers_strict_hit_discipline() -> None:
+    # Case A: Mild upgrade (+1.8 weighted gain over 1 FT) -> MUST NOT take a -4 hit!
+    snap_mild, slots_mild = _build_synthetic_snapshot([
+        _mk_player(10, "MID_Weak", 3, 10, 68, [2.5, 2.5, 2.5, 2.5, 2.5]),
+        _mk_player(11, "MID_Weak2", 3, 11, 65, [3.6, 3.6, 3.6, 3.6, 3.6]),
+    ])
+    res_mild = suggest_transfers(
+        snapshot=snap_mild, squad_slots=slots_mild, bank=20, free_transfers=1, gw=18
+    )
+    assert res_mild.hits_taken == 0
+
+    # Case B: Three injured/non-playing outfielders with only 1 FT so even after 1 FT
+    # an injured 0-xP starter is forced into the Starting XI -> -4 hit fires cleanly!
+    inj1 = _mk_player(10, "MID_Out1", 3, 10, 75, [0.0, 0.0, 0.0, 0.0, 0.0], xmins=0.0, status="i")
+    inj2 = _mk_player(11, "MID_Out2", 3, 11, 75, [0.0, 0.0, 0.0, 0.0, 0.0], xmins=0.0, status="i")
+    inj3 = _mk_player(12, "MID_Out3", 3, 12, 50, [0.0, 0.0, 0.0, 0.0, 0.0], xmins=0.0, status="i")
+    inj4 = _mk_player(7, "DEF_Out4", 2, 7, 45, [0.0, 0.0, 0.0, 0.0, 0.0], xmins=0.0, status="i")
+    inj5 = _mk_player(6, "DEF_Out5", 2, 6, 45, [0.0, 0.0, 0.0, 0.0, 0.0], xmins=0.0, status="i")
+    snap_hit, slots_hit = _build_synthetic_snapshot([inj1, inj2, inj3, inj4, inj5])
+    slots_hit = [
+        SquadSlotIn(player_id=s.player_id, selling_price=75 if s.player_id in (10, 11) else s.selling_price)
+        for s in slots_hit
+    ]
+    res_hit = suggest_transfers(
+        snapshot=snap_hit, squad_slots=slots_hit, bank=30, free_transfers=1, gw=18
+    )
+    assert res_hit.hits_taken >= 1
+    assert res_hit.hit_cost == 4 * res_hit.hits_taken
+    assert res_hit.remaining_bank >= 0
+    assert res_hit.verdict_code in ("emergency_hit", "worth_the_hit")
+
+
+def test_suggest_transfers_hold_bias_protects_green_starter() -> None:
+    # DEF_Ace1 (id=3) is fit, nailed, Green GW18 (4.8 xP). Market DEF (104) is only +0.4/GW better -> HOLD!
+    slightly_better_def = _mk_player(104, "M_DEF_Slight", 2, 16, 58, [5.1, 5.1, 5.0, 5.0, 5.0], green=True)
+    snap, slots = _build_synthetic_snapshot([slightly_better_def])
+    res = suggest_transfers(
+        snapshot=snap, squad_slots=slots, bank=20, free_transfers=1, gw=18
+    )
+    assert 3 in res.held_green_starters
+    assert all(t.out_player.player_id != 3 for t in res.transfers)
+
+
+def test_suggest_transfers_blank_gw_never_infeasible() -> None:
+    # 6 players in squad blank on GW18 (fixtures_count=0, xP=0)
+    blankers = [
+        _mk_player(pid, f"Blank_{pid}", pos, pid, 55, [0.0, 4.5, 4.5, 4.5, 4.5], gw0_override={"xp": 0.0, "xmins": 0.0, "fxc": 0, "red": True})
+        for pid, pos in [(3, 2), (4, 2), (5, 2), (8, 3), (9, 3), (14, 4)]
+    ]
+    snap, slots = _build_synthetic_snapshot(blankers)
+    res = suggest_transfers(
+        snapshot=snap, squad_slots=slots, bank=15, free_transfers=1, gw=18
+    )
+    assert res.remaining_bank >= 0
+    assert len(res.starting_xi_ids) == 11
+
+
+def test_suggest_transfers_chip_modes_and_rotation_alerts() -> None:
+    # High-rotation starter with Admin doctor_note MUST appear in `rotation_alerts`!
+    risky_star = _mk_player(
+        8, "MID_Risky", 3, 8, 95, [6.2, 6.0, 6.0, 5.9, 5.9],
+        rot="high", xmins=58.0, doctor_note="Midweek UCL fatigue - watch presser",
+    )
+    # 1-GW punt monster for Free Hit (11.0 xP in GW18, 0.0 in GW19..22!)
+    fh_punt = _mk_player(140, "FH_OneWeek_King", 3, 20, 90, [11.0, 0.0, 0.0, 0.0, 0.0], green=True)
+    snap, slots = _build_synthetic_snapshot([risky_star, fh_punt])
+
+    # Free Hit MUST pick the 1-GW king because weights=[1.0]
+    res_fh = suggest_transfers(
+        snapshot=snap, squad_slots=slots, bank=20, free_transfers=1, gw=18, chip_mode="free_hit"
+    )
+    assert res_fh.weights == [1.0]
+    assert res_fh.remaining_bank >= 0
+    assert 140 in res_fh.starting_xi_ids
+
+    # Wildcard uses full 5-GW weights and skips the 1-GW punt that blanks GW19..22
+    res_wc = suggest_transfers(
+        snapshot=snap, squad_slots=slots, bank=20, free_transfers=1, gw=18, chip_mode="wildcard"
+    )
+    assert len(res_wc.weights) == 5
+    assert res_wc.remaining_bank >= 0
+    assert res_wc.free_transfers_after == 1  # WC preserves banked FTs
+
+    # Rotation alert carries Admin `doctor_note`
+    res_norm = suggest_transfers(
+        snapshot=snap, squad_slots=slots, bank=15, free_transfers=1, gw=18
+    )
+    risky_alerts = [a for a in res_norm.rotation_alerts if a.player_id == 8]
+    assert len(risky_alerts) == 1
+    assert risky_alerts[0].doctor_note == "Midweek UCL fatigue - watch presser"
+
+
+def test_evaluate_chips_defaults_to_save_on_normal_gw() -> None:
+    snap, slots = _build_synthetic_snapshot()
+    res = evaluate_chips(
+        snapshot=snap,
+        squad_slots=slots,
+        bank=15,
+        free_transfers=1,
+        available_chips=["wildcard", "free_hit", "bench_boost", "triple_captain"],
+        gw=18,
+    )
+    assert res.solve_ms < 1000.0
+    assert res.recommended_chip == "save"
+    assert all(not ev.triggered for ev in res.evaluations)
+
+
+def test_evaluate_chips_triggers_all_four_in_simulated_scenarios() -> None:
+    # 1. Wildcard crisis (>= 4 broken/red starters)
+    crisis_players = [
+        _mk_player(3, "DEF_Inj", 2, 3, 60, [0.0, 0.0, 0.0, 0.0, 0.0], xmins=0.0, status="i"),
+        _mk_player(4, "DEF_Red", 2, 4, 55, [1.5, 1.5, 1.5, 1.5, 1.5], red=True),
+        _mk_player(9, "MID_Inj", 3, 9, 80, [0.0, 0.0, 0.0, 0.0, 0.0], xmins=0.0, status="i"),
+        _mk_player(10, "MID_Red", 3, 10, 68, [2.0, 2.0, 2.0, 2.0, 2.0], red=True),
+        _mk_player(14, "FWD_Inj", 4, 14, 80, [0.0, 0.0, 0.0, 0.0, 0.0], xmins=0.0, status="i"),
+    ]
+    snap_wc, slots_wc = _build_synthetic_snapshot(crisis_players)
+    res_wc = evaluate_chips(
+        snapshot=snap_wc, squad_slots=slots_wc, bank=15, free_transfers=1,
+        available_chips=["wildcard"], gw=18,
+    )
+    assert res_wc.recommended_chip == "wildcard"
+
+    # 2. Blank GW Free Hit (< 9 playing starters)
+    bgw_players = [
+        _mk_player(pid, f"BGW_{pid}", pos, pid, 55, [0.0, 4.5, 4.5, 4.5, 4.5], gw0_override={"xp": 0.0, "xmins": 0.0, "fxc": 0, "red": True})
+        for pid, pos in [(3, 2), (4, 2), (5, 2), (6, 2), (7, 2), (8, 3), (9, 3), (10, 3)]
+    ]
+    snap_fh, slots_fh = _build_synthetic_snapshot(bgw_players)
+    res_fh = evaluate_chips(
+        snapshot=snap_fh, squad_slots=slots_fh, bank=15, free_transfers=1,
+        available_chips=["wildcard", "free_hit"], gw=18,
+    )
+    assert res_fh.recommended_chip == "free_hit"
+
+    # 3. Bench Boost DGW (all 4 bench >= 60 xMins AND total bench >= 16.5 xP)
+    bb_bench = [
+        _mk_player(2, "GK_BB", 1, 2, 45, [4.3, 3.0, 3.0, 3.0, 3.0], gw0_override={"xp": 4.3, "xmins": 90.0, "fxc": 1}),
+        _mk_player(6, "DEF_BB1", 2, 6, 48, [4.5, 3.0, 3.0, 3.0, 3.0], gw0_override={"xp": 4.5, "xmins": 85.0, "fxc": 1}),
+        _mk_player(7, "DEF_BB2", 2, 7, 45, [4.2, 3.0, 3.0, 3.0, 3.0], gw0_override={"xp": 4.2, "xmins": 80.0, "fxc": 1}),
+        _mk_player(12, "MID_BB3", 3, 12, 50, [4.4, 3.0, 3.0, 3.0, 3.0], gw0_override={"xp": 4.4, "xmins": 78.0, "fxc": 1}),
+    ]
+    snap_bb, slots_bb = _build_synthetic_snapshot(bb_bench)
+    res_bb = evaluate_chips(
+        snapshot=snap_bb, squad_slots=slots_bb, bank=15, free_transfers=1,
+        available_chips=["bench_boost"], gw=18,
+    )
+    assert res_bb.recommended_chip == "bench_boost"
+
+    # Verify Bench Boost BLOCKS if 1 actual bench player has < 60 xMins even with >= 16.5 bench xP!
+    bb_bench_low_mins = [
+        _mk_player(2, "GK_BB", 1, 2, 45, [4.6, 3.0, 3.0, 3.0, 3.0], gw0_override={"xp": 4.6, "xmins": 90.0, "fxc": 1}),
+        _mk_player(6, "DEF_BB1", 2, 6, 48, [4.1, 3.0, 3.0, 3.0, 3.0], gw0_override={"xp": 4.1, "xmins": 85.0, "fxc": 1}),
+        _mk_player(7, "DEF_BB2", 2, 7, 45, [4.0, 3.0, 3.0, 3.0, 3.0], gw0_override={"xp": 4.0, "xmins": 80.0, "fxc": 1}),
+        _mk_player(12, "MID_LowMin", 3, 12, 50, [4.0, 3.0, 3.0, 3.0, 3.0], gw0_override={"xp": 4.0, "xmins": 45.0, "fxc": 1}),
+    ]
+    snap_bb_no, slots_bb_no = _build_synthetic_snapshot(bb_bench_low_mins)
+    res_bb_no = evaluate_chips(
+        snapshot=snap_bb_no, squad_slots=slots_bb_no, bank=15, free_transfers=1,
+        available_chips=["bench_boost"], gw=18,
+    )
+    assert res_bb_no.recommended_chip == "save"
+
+    # 4. Triple Captain DGW (>= 12.0 xP captain in DGW)
+    tc_monster = _mk_player(
+        13, "Haaland_DGW", 4, 13, 150, [13.4, 7.0, 7.0, 7.0, 7.0],
+        gw0_override={"xp": 13.4, "xmins": 168.0, "fxc": 2, "green": True},
+    )
+    snap_tc, slots_tc = _build_synthetic_snapshot([tc_monster])
+    res_tc = evaluate_chips(
+        snapshot=snap_tc, squad_slots=slots_tc, bank=15, free_transfers=1,
+        available_chips=["triple_captain"], gw=18,
+    )
+    assert res_tc.recommended_chip == "triple_captain"
+
+
+def test_fastapi_endpoints_and_internal_secret_auth() -> None:
+    snap, slots = _build_synthetic_snapshot()
+    store = get_store()
+    store.set_snapshot_for_test(snap)
+    secret = store.settings.optimizer_internal_secret
+
+    client = TestClient(app)
+    # /health works without secret
+    h_resp = client.get("/health")
+    assert h_resp.status_code == 200
+    assert h_resp.json()["status"] == "ok"
+    assert h_resp.json()["players_loaded"] == len(snap.players_by_id)
+
+    # Missing secret -> 401
+    unauth = client.post("/optimize-xi", json={"squad_player_ids": [s.player_id for s in slots]})
+    assert unauth.status_code == 401
+
+    headers = {"X-Internal-Secret": secret}
+    # Authorized /optimize-xi
+    xi_resp = client.post(
+        "/optimize-xi",
+        headers=headers,
+        json={"squad_player_ids": [s.player_id for s in slots], "gw": 18},
+    )
+    assert xi_resp.status_code == 200
+    assert xi_resp.json()["captain_id"] == 13
+
+    # Authorized /suggest-transfers
+    tr_resp = client.post(
+        "/suggest-transfers",
+        headers=headers,
+        json={
+            "squad": [s.model_dump() for s in slots],
+            "bank": 15,
+            "free_transfers": 1,
+            "available_chips": ["wildcard"],
+            "gw": 18,
+        },
+    )
+    assert tr_resp.status_code == 200
+    assert tr_resp.json()["remaining_bank"] >= 0
+
+    # Authorized /evaluate-chips
+    ch_resp = client.post(
+        "/evaluate-chips",
+        headers=headers,
+        json={
+            "squad": [s.model_dump() for s in slots],
+            "bank": 15,
+            "free_transfers": 1,
+            "available_chips": ["wildcard", "free_hit", "bench_boost", "triple_captain"],
+            "gw": 18,
+        },
+    )
+    assert ch_resp.status_code == 200
+    assert ch_resp.json()["recommended_chip"] == "save"
+
+
+def test_six_gw_horizon_and_elite_consensus_protection() -> None:
+    """Verifies 6-GW evaluation horizon + Elite Hold Shield + anti-dumping incoming preference."""
+    gws6 = (18, 19, 20, 21, 22, 23)
+    snap, slots = _build_synthetic_snapshot()
+    # Upgrade snapshot to full 6-GW horizon and add an elite-protected green starter vs dumped target
+    by_id: dict[int, PlayerRecord] = {}
+    for pid, p in snap.players_by_id.items():
+        gw_map = dict(p.gw_data)
+        gw_map[23] = PlayerGwData(
+            gameweek_id=23,
+            fixtures_count=1,
+            xpts=p.gw(22).xpts,
+            expected_minutes=p.gw(22).expected_minutes,
+            avg_mins_per_fixture=p.gw(22).avg_mins_per_fixture,
+            rotation_risk=p.gw(22).rotation_risk,
+            cs_prob=p.gw(22).cs_prob,
+            goal_prob=p.gw(22).goal_prob,
+            expected_goals=p.gw(22).expected_goals,
+            expected_assists=p.gw(22).expected_assists,
+            defcon_pts=p.gw(22).defcon_pts,
+            bonus_pts=p.gw(22).bonus_pts,
+            avg_fdr=p.gw(22).avg_fdr,
+            is_green_fixture=p.gw(22).is_green_fixture,
+            is_red_fixture=p.gw(22).is_red_fixture,
+            congestion_flag=False,
+        )
+        # Protect owned MID_Star2 (id=9) as Protected Core green-run star (The Palmer Rule!)
+        if pid == 9:
+            for g in gws6:
+                gw_map[g] = PlayerGwData(**{**gw_map[g].__dict__, "is_green_fixture": True})
+            by_id[pid] = PlayerRecord(
+                **{
+                    **p.__dict__,
+                    "gw_data": gw_map,
+                    "elite_own": 0.30,
+                    "elite_trend": 0.05,
+                    "is_protected_core": True,
+                    "elite_hold_protected": True,
+                }
+            )
+        elif pid == 108:
+            # Market MID1 (id=108) is being actively dumped by Top 1K
+            by_id[pid] = PlayerRecord(
+                **{**p.__dict__, "gw_data": gw_map, "elite_trend": -0.05, "elite_dumping": True, "elite_sell_priority": 0.9}
+            )
+        else:
+            by_id[pid] = PlayerRecord(**{**p.__dict__, "gw_data": gw_map})
+
+    # Add a rising elite MID (id=150) slightly below dumped id=108 in raw xP, same price (£8.0m)
+    rising_mid = _mk_player(150, "MID_RisingElite", 3, 20, 80, [5.5, 5.5, 5.5, 5.4, 5.4, 5.4], gws=gws6, green=True)
+    by_id[150] = PlayerRecord(
+        **{
+            **rising_mid.__dict__,
+            "elite_own": 0.40,
+            "elite_trend": 0.12,
+            "elite_buy_priority": 1.6,
+            "is_elite_buy_eligible": True,
+            "is_protected_core": True,
+            "elite_hold_protected": True,
+        }
+    )
+    # Add an obscure 0%-Top-1K player (id=151) with slightly higher raw xP -> MUST be blocked by Anti-Obscure Rule!
+    obscure_mid = _mk_player(151, "MID_Obscure0Pct", 3, 19, 60, [5.8, 5.8, 5.8, 5.7, 5.7, 5.7], gws=gws6, green=True)
+    by_id[151] = PlayerRecord(
+        **{
+            **obscure_mid.__dict__,
+            "elite_own": 0.0,
+            "elite_trend": 0.0,
+            "elite_buy_priority": 0.0,
+            "is_elite_buy_eligible": False,
+        }
+    )
+
+    by_pos: dict[int, list[PlayerRecord]] = {1: [], 2: [], 3: [], 4: []}
+    for p in by_id.values():
+        by_pos[p.position_id].append(p)
+
+    snap6 = OptimizerSnapshot(
+        data_version="test_6gw",
+        base_gw=18,
+        horizon_gws=gws6,
+        players_by_id=by_id,
+        players_by_pos={k: tuple(v) for k, v in by_pos.items()},
+        team_short_by_id=snap.team_short_by_id,
+        loaded_at_ts=time.time(),
+        has_elite_consensus=True,
+    )
+    res = suggest_transfers(snapshot=snap6, squad_slots=slots, bank=20, free_transfers=2, gw=18)
+    assert res.horizon_gws == [18, 19, 20, 21, 22, 23]
+    assert len(res.weights) == 6
+    # Protected Core green-run star id=9 MUST NOT be sold!
+    assert all(t.out_player.player_id != 9 for t in res.transfers)
+    # Solver rejects actively dumped target (108) AND blocks 0%-owned obscure player (151)!
+    assert all(t.in_player.player_id not in (108, 151) for t in res.transfers)

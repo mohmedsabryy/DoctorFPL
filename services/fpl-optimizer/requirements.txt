@@ -1,0 +1,11 @@
+# DoctorFPL Python Optimizer & xP/xMins Microservice
+# Ultra-lean dependency set (~50MB RAM/worker on 4GB Hetzner VPS; zero pandas/scipy bloat)
+fastapi==0.115.12
+uvicorn==0.34.2
+pydantic==2.11.4
+highspy==1.10.0
+psycopg[binary]==3.2.9
+redis==5.2.1
+httpx==0.28.1
+python-dotenv==1.1.0
+pytest==8.3.5
