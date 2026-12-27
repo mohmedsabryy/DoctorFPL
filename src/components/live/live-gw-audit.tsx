@@ -25,6 +25,29 @@ function formatPriceMillions(tenths: number): string {
   return `£${(tenths / 10).toFixed(1)}m`;
 }
 
+type TransferDuelVerdict = "won" | "lost" | "even";
+
+/**
+ * Realistic FPL transfer verdict: a blank-for-blank swap (e.g. selling a 1–2 pt
+ * player for a 2–3 pt player with no real FPL return) stays "Even" instead of
+ * being celebrated as "Won" (and symmetrically for minor 1–2 pt blank dips).
+ */
+function resolveTransferDuelVerdict(
+  outPoints: number,
+  inPoints: number,
+  pointsDiff: number
+): TransferDuelVerdict {
+  if (pointsDiff > 0) {
+    if (inPoints <= 3 && pointsDiff <= 3) return "even";
+    return "won";
+  }
+  if (pointsDiff < 0) {
+    if (outPoints <= 3 && inPoints >= 1 && pointsDiff >= -2) return "even";
+    return "lost";
+  }
+  return "even";
+}
+
 const TransferDuelRow = memo(function TransferDuelRow({
   playerOut,
   outPoints,
@@ -50,8 +73,9 @@ const TransferDuelRow = memo(function TransferDuelRow({
   isYourMove?: boolean;
   copy: Dictionary["live"];
 }) {
-  const isWon = pointsDiff > 0;
-  const isLost = pointsDiff < 0;
+  const verdict = resolveTransferDuelVerdict(outPoints, inPoints, pointsDiff);
+  const isWon = verdict === "won";
+  const isLost = verdict === "lost";
   const verdictLabel = isWon
     ? copy.transferVerdictWon
     : isLost
@@ -105,17 +129,16 @@ const TransferDuelRow = memo(function TransferDuelRow({
         </div>
 
         <span
-          dir="ltr"
           className={cn(
-            "shrink-0 rounded-lg px-2 py-0.5 font-heading text-xs font-black tabular-nums",
+            "shrink-0 rounded-lg px-2 py-0.5 font-heading text-xs font-black tabular-nums whitespace-nowrap",
             isWon
               ? "live-arrow-up-light"
               : isLost
                 ? "live-arrow-down-light"
-                : "bg-slate-100 text-slate-500"
+                : "bg-slate-100 text-slate-600"
           )}
         >
-          {pointsDiff > 0 ? `+${pointsDiff}` : pointsDiff}
+          {formatSignedPointsText(pointsDiff, copy)}
         </span>
       </div>
 
@@ -143,18 +166,23 @@ const TransferDuelRow = memo(function TransferDuelRow({
             >
               {playerOut.webName}
             </span>
-            <div className="mt-0.5 flex items-center gap-1 text-[length:var(--text-live-micro)] tabular-nums">
+            <div className="mt-0.5 flex items-baseline gap-1 text-[length:var(--text-live-micro)] whitespace-nowrap tabular-nums">
               <span className="font-extrabold text-danger">
                 {copy.auditTransferOutLabel}
               </span>
               <span aria-hidden="true" className="text-slate-300">
                 ·
               </span>
-              <span
-                dir="ltr"
-                className="font-heading text-xs font-extrabold text-slate-700"
-              >
-                {outPoints}
+              <span className="inline-flex items-baseline gap-0.5">
+                <span
+                  dir="ltr"
+                  className="font-heading text-xs font-extrabold text-slate-700"
+                >
+                  {outPoints}
+                </span>
+                <span className="font-semibold text-slate-500">
+                  {pointUnitForCount(outPoints, copy)}
+                </span>
               </span>
             </div>
             <span
@@ -196,18 +224,23 @@ const TransferDuelRow = memo(function TransferDuelRow({
             >
               {playerIn.webName}
             </span>
-            <div className="mt-0.5 flex items-center gap-1 text-[length:var(--text-live-micro)] tabular-nums">
+            <div className="mt-0.5 flex items-baseline gap-1 text-[length:var(--text-live-micro)] whitespace-nowrap tabular-nums">
               <span className="font-extrabold text-pitch-strong">
                 {copy.auditTransferInLabel}
               </span>
               <span aria-hidden="true" className="text-slate-300">
                 ·
               </span>
-              <span
-                dir="ltr"
-                className="font-heading text-xs font-black text-navy"
-              >
-                {inPoints}
+              <span className="inline-flex items-baseline gap-0.5">
+                <span
+                  dir="ltr"
+                  className="font-heading text-xs font-black text-navy"
+                >
+                  {inPoints}
+                </span>
+                <span className="font-semibold text-slate-500">
+                  {pointUnitForCount(inPoints, copy)}
+                </span>
               </span>
             </div>
             <span
