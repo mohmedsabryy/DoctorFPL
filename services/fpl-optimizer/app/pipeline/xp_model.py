@@ -176,8 +176,10 @@ def build_player_rate_profile(
     season_yellows = max(0.0, float(player.get("yellowCards") or 0.0))
     season_defcon_raw = float((raw or {}).get("defensive_contribution") or 0.0)
 
+    # FPL `expectedGoals` ALREADY includes penalty xG (0.79/pen); apply only a gentle
+    # early-season / low-sample prior that tapers smoothly once season_90 >= 10!
     pen_edge_90 = (
-        0.055 * (8.0 / (season_90 + 8.0)) * clamp(club_att, 0.85, 1.25)
+        0.042 * (4.0 / (season_90 + 4.0)) * clamp(club_att, 0.85, 1.22)
         if pen_order_int == 1
         else 0.0
     )
@@ -192,6 +194,10 @@ def build_player_rate_profile(
     # Aggregate empirical DEFCON hit rate + DISJOINT last-6-GW stats
     r6_cutoff = max(1, latest_finished_gw - 5)
     r6_mins = 0.0
+    r6_xg_raw = 0.0
+    r6_xa_raw = 0.0
+    r6_goals_raw = 0.0
+    r6_assists_raw = 0.0
     r6_xg = 0.0
     r6_xa = 0.0
     r6_goals = 0.0
@@ -228,29 +234,35 @@ def build_player_rate_profile(
 
         if gw >= r6_cutoff:
             r6_mins += m
-            r6_xg += st_xg
-            r6_xa += st_xa
-            r6_goals += st_g
-            r6_assists += st_a
+            r6_xg_raw += st_xg
+            r6_xa_raw += st_xa
+            r6_goals_raw += st_g
+            r6_assists_raw += st_a
+            # Winsorize single-match xG blowout outliers (e.g. 2-penalty 2.56 xG haul) in recent-6
+            # recency bucket so one freak penalty game cannot inflate the next 6 GWs!
+            r6_xg += min(st_xg, 1.35)
+            r6_xa += min(st_xa, 1.10)
+            r6_goals += min(st_g, 2.5)
+            r6_assists += min(st_a, 2.0)
             r6_bonus += st_bon
             if dc is not None:
                 r6_defcon += max(0.0, float(dc))
                 r6_defcon_mins += m
 
-    # Disjoint earlier-season bucket (`early = season - recent6`, clamped >= 0) -> ZERO double-counting!
+    # Disjoint earlier-season bucket (`early = season - recent6_raw`, clamped >= 0) -> ZERO double-counting!
     r6_90 = r6_mins / 90.0
     early_90 = max(0.0, season_90 - r6_90)
-    early_xg_raw = max(0.0, season_xg_raw - r6_xg)
-    early_xa_raw = max(0.0, season_xa_raw - r6_xa)
-    early_goals = max(0.0, season_goals - r6_goals)
-    early_assists = max(0.0, season_assists - r6_assists)
+    early_xg_raw = max(0.0, season_xg_raw - r6_xg_raw)
+    early_xa_raw = max(0.0, season_xa_raw - r6_xa_raw)
+    early_goals = max(0.0, season_goals - r6_goals_raw)
+    early_assists = max(0.0, season_assists - r6_assists_raw)
     early_bonus = max(0.0, season_bonus - r6_bonus)
 
-    # Blend Opta xG/xA with actual output: slightly higher actual weight on recent 6 GWs so cold
-    # finishing slumps (e.g. 0G/0A across 5+ recent starts) decay cleanly without chasing 1-match noise.
-    early_xg_eff = 0.86 * early_xg_raw + 0.14 * early_goals
-    early_xa_eff = 0.86 * early_xa_raw + 0.14 * early_assists
-    r6_xg_eff = 0.78 * r6_xg + 0.22 * r6_goals
+    # Blend Opta xG/xA with actual output (78/22) so genuine season-long clinical finishers
+    # (e.g. Haaland 16G/13.4xG, N.Jackson 10G/7.2xG) are rewarded over penalty-inflated xG!
+    early_xg_eff = 0.78 * early_xg_raw + 0.22 * early_goals
+    early_xa_eff = 0.82 * early_xa_raw + 0.18 * early_assists
+    r6_xg_eff = 0.76 * r6_xg + 0.24 * r6_goals
     r6_xa_eff = 0.78 * r6_xa + 0.22 * r6_assists
 
     # Single unified time-decayed Bayesian posterior (disjoint buckets!)
@@ -363,14 +375,35 @@ def compute_fixture_xp(
 
     # 2. Attack points (top-down goal conservation + club scoring power + sharp Odds API player props)
     baseline_gf = team_rating.baseline_gf if team_rating else 1.38
-    att_mult = clamp((fixture.lambda_for / max(0.75, baseline_gf)) ** 0.92, 0.54, 1.64)
-    # Top-down club scoring lift rewards high-xG attacks (e.g., CHE 30 GF vs IPS 35 GA, MCI, ARS)
-    club_scoring_lift = clamp((fixture.lambda_for / 1.44) ** 0.22, 0.90, 1.15) if pos_id >= 3 else 1.0
-    pen_mult = clamp(att_mult ** 0.45, 0.80, 1.22)
+    # Blend team baseline with league average (74%/26%) so elite clubs aren't over-penalized
+    # by their high baseline while mid-table clubs don't get inflated att_mult on hard games!
+    eff_baseline_gf = 0.74 * baseline_gf + 0.26 * 1.42
+    att_cap = 1.60 if fixture.has_market_odds else 1.44
+    att_mult = clamp((fixture.lambda_for / max(0.80, eff_baseline_gf)) ** 0.88, 0.54, att_cap)
+    # Top-down club scoring lift rewards high-xG attacks (e.g., LIV, AVL, MCI, ARS) vs bottom defenses
+    club_scoring_lift = clamp((fixture.lambda_for / 1.42) ** 0.26, 0.86, 1.16) if pos_id >= 3 else 1.0
+    # Territorial squeeze for non-elite attacks facing red/hard fixtures (e.g., LEE vs MCI H / TOT A)
+    red_squeeze = (
+        0.85
+        if (
+            pos_id >= 3
+            and team_rating is not None
+            and team_rating.attack < 1.10
+            and (fixture.is_red_att or fixture.att_fdr >= 3.35)
+        )
+        else 1.0
+    )
+    pen_mult = clamp(att_mult ** 0.45, 0.80, 1.20)
 
-    raw_xg = (rates.npxg_90 * att_mult * club_scoring_lift + rates.pen_xg_90 * pen_mult) * mins_share
+    raw_xg = (
+        rates.npxg_90 * att_mult * club_scoring_lift * red_squeeze
+        + rates.pen_xg_90 * pen_mult
+    ) * mins_share
     model_xg = min(raw_xg, fixture.lambda_for * 0.56 * mins_share)
-    model_xa = min(rates.xa_90 * att_mult * club_scoring_lift * mins_share, fixture.lambda_for * 0.48 * mins_share)
+    model_xa = min(
+        rates.xa_90 * att_mult * club_scoring_lift * red_squeeze * mins_share,
+        fixture.lambda_for * 0.48 * mins_share,
+    )
 
     match_xg = model_xg
     match_xa = model_xa

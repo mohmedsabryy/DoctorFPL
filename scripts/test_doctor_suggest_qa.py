@@ -59,6 +59,7 @@ from app.solver.milp_transfers import (  # noqa: E402
     suggest_transfers,
     validate_fpl_plan_hard,
 )
+from app.solver.xi_optimizer import solve_exact_xi  # noqa: E402
 from app.store import (  # noqa: E402
     DEFAULT_WEIGHTS,
     OptimizerSnapshot,
@@ -1175,6 +1176,57 @@ def run_qa_and_stress_test() -> int:
         "0 DEF/GKP Differential Captains, 0 catastrophic sells across 100 squads & close_alternatives populated",
         def_diff_captains == 0 and len(catastrophic_sells) == 0 and legs_with_close_alts > 0,
         f"def_diff_captains={def_diff_captains}, catastrophic_sells={len(catastrophic_sells)}, legs_with_close_alts={legs_with_close_alts}/{total_legs_100}",
+    )
+
+    # GW19 Calibration Checks: Haaland Safe Captain > Groß, Wirtz & N.Jackson >= Calvert-Lewin, 0 Elvedi leaks!
+    gw19 = gw0 + 1
+    h19_gws = tuple(g for g in snap.horizon_gws if g >= gw19)[: len(DEFAULT_WEIGHTS)]
+    h19_w = DEFAULT_WEIGHTS[: len(h19_gws)]
+    haaland_rec = _find_by_name(snap, "Haaland")
+    gross_rec = _find_by_name(snap, "Groß")
+    wirtz_rec = _find_by_name(snap, "Wirtz")
+    njackson_rec = _find_by_name(snap, "N.Jackson")
+    dcl_rec = _find_by_name(snap, "Calvert-Lewin")
+    elvedi_rec = _find_by_name(snap, "Elvedi")
+    ajer_rec = _find_by_name(snap, "Ajer")
+
+    haaland_g19_cap_ok = True
+    elvedi_gw19_leaks = 0
+    gw19_checked = 0
+    for idx_19, sq19 in enumerate(squads_100[:25]):
+        sl19 = _realistic_selling_slots(snap, sq19.player_ids, haircut_mod=idx_19)
+        recs19 = [snap.players_by_id[s.player_id] for s in sl19]
+        if haaland_rec.id in sq19.player_ids and gross_rec.id in sq19.player_ids:
+            xi19 = solve_exact_xi(recs19, gw19)
+            if xi19.captain.id != haaland_rec.id:
+                haaland_g19_cap_ok = False
+        res19 = suggest_transfers(
+            snapshot=snap,
+            squad_slots=sl19,
+            bank=sq19.bank,
+            free_transfers=2,
+            gw=gw19,
+            excluded_player_ids=[ajer_rec.id],
+        )
+        gw19_checked += 1
+        if any(leg.in_player.player_id == elvedi_rec.id for leg in res19.transfers):
+            elvedi_gw19_leaks += 1
+
+    wirtz_h19 = wirtz_rec.weighted_xp(h19_gws, h19_w)
+    njac_h19 = njackson_rec.weighted_xp(h19_gws, h19_w)
+    dcl_h19 = dcl_rec.weighted_xp(h19_gws, h19_w)
+    add_check(
+        "GW19 Calibration (Captaincy, Leeds & Low-EO Guard)",
+        "GW19 Safe Captain = Haaland (> Groß), Wirtz & N.Jackson >= Calvert-Lewin, & 0 Elvedi leaks (incl. excl Ajer)",
+        (
+            haaland_g19_cap_ok
+            and haaland_rec.gw(gw19).xpts > gross_rec.gw(gw19).xpts
+            and gross_rec.gw(gw19).xpts < 6.60
+            and wirtz_h19 > dcl_h19
+            and njac_h19 > dcl_h19
+            and elvedi_gw19_leaks == 0
+        ),
+        f"GW{gw19}: Haaland={haaland_rec.gw(gw19).xpts:.2f} > Groß={gross_rec.gw(gw19).xpts:.2f} (SafeCap=Haaland={haaland_g19_cap_ok}) | h19: Wirtz={wirtz_h19:.2f}, N.Jackson={njac_h19:.2f} > DCL={dcl_h19:.2f} | Elvedi leaks={elvedi_gw19_leaks}/{gw19_checked}",
     )
     add_check(
         "Operational Telemetry",

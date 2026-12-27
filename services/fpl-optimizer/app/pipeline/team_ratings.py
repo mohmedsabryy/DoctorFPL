@@ -412,10 +412,14 @@ def compute_team_ratings(
 
     xg_scale = clamp(synced_goals / synced_xg, 0.82, 1.15) if synced_xg > 10.0 else 1.0
 
-    # Prepare time-decayed weighted matches
-    decay = clamp(0.045 + max(0, max_gw - 6) * 0.0035, 0.045, 0.095)
+    # Prepare time-decayed weighted matches (gentle decay so full-season 16-17 match xGA/xGF
+    # dominates over noisy 4-match defensive streaks like LEE's recent GA luck!)
+    decay = clamp(0.032 + max(0, max_gw - 6) * 0.0018, 0.032, 0.052)
     samples: list[tuple[int, int, float, float, float]] = []
     played_by_team: dict[int, int] = {tid: 0 for tid in team_ids}
+    xgf_sum_by_team: dict[int, float] = {tid: 0.0 for tid in team_ids}
+    xga_sum_by_team: dict[int, float] = {tid: 0.0 for tid in team_ids}
+    xg_cnt_by_team: dict[int, int] = {tid: 0 for tid in team_ids}
     w_sum = 0.0
     w_home_g = 0.0
     w_away_g = 0.0
@@ -441,10 +445,19 @@ def compute_team_ratings(
         a_xg = fixture_team_xg.get((int(fx["id"]), aid))
 
         if h_xg is not None and a_xg is not None and (h_xg + a_xg) > 0.15:
-            # 58% Opta xG + 42% capped actual goals captures both underlying quality AND
-            # real 17-game defensive/attacking dominance (e.g. Brighton 11 GA / 36 GF, CRY 38 GA)!
-            eff_h = 0.58 * clamp(h_xg * xg_scale, 0.1, 4.4) + 0.42 * cap_h
-            eff_a = 0.58 * clamp(a_xg * xg_scale, 0.1, 4.4) + 0.42 * cap_a
+            # 68% Opta xG + 32% capped actual goals captures genuine underlying attack/defense
+            # quality without over-extrapolating lucky GA overperformance (e.g. LEE/BHA) or
+            # finishing cold streaks (e.g. LIV)!
+            sc_h_xg = clamp(h_xg * xg_scale, 0.1, 4.4)
+            sc_a_xg = clamp(a_xg * xg_scale, 0.1, 4.4)
+            eff_h = 0.68 * sc_h_xg + 0.32 * cap_h
+            eff_a = 0.68 * sc_a_xg + 0.32 * cap_a
+            xgf_sum_by_team[hid] += sc_h_xg
+            xga_sum_by_team[hid] += sc_a_xg
+            xg_cnt_by_team[hid] += 1
+            xgf_sum_by_team[aid] += sc_a_xg
+            xga_sum_by_team[aid] += sc_h_xg
+            xg_cnt_by_team[aid] += 1
         else:
             eff_h = cap_h
             eff_a = cap_a
@@ -478,8 +491,24 @@ def compute_team_ratings(
             if st_info and st_info["played"] >= 8.0:
                 gf_ratio = clamp(st_info["gf_pg"] / max(0.8, lg_neutral), 0.58, 1.55)
                 ga_ratio = clamp(st_info["ga_pg"] / max(0.8, lg_neutral), 0.52, 1.60)
-                elo_att_prior[tid] = clamp(0.55 * gf_ratio + 0.45 * base_att, 0.58, 1.55)
-                elo_def_prior[tid] = clamp(0.55 * ga_ratio + 0.45 * base_def, 0.52, 1.60)
+                if xg_cnt_by_team[tid] >= 6:
+                    xgf_ratio = clamp(
+                        (xgf_sum_by_team[tid] / xg_cnt_by_team[tid]) / max(0.8, lg_neutral),
+                        0.60,
+                        1.52,
+                    )
+                    xga_ratio = clamp(
+                        (xga_sum_by_team[tid] / xg_cnt_by_team[tid]) / max(0.8, lg_neutral),
+                        0.56,
+                        1.55,
+                    )
+                    perf_att = 0.65 * xgf_ratio + 0.35 * gf_ratio
+                    perf_def = 0.65 * xga_ratio + 0.35 * ga_ratio
+                else:
+                    perf_att = gf_ratio
+                    perf_def = ga_ratio
+                elo_att_prior[tid] = clamp(0.42 * perf_att + 0.58 * base_att, 0.60, 1.52)
+                elo_def_prior[tid] = clamp(0.42 * perf_def + 0.58 * base_def, 0.58, 1.55)
             else:
                 elo_att_prior[tid] = base_att
                 elo_def_prior[tid] = base_def
@@ -490,10 +519,9 @@ def compute_team_ratings(
     # Iterative Poisson multiplicative solver (28 iterations converges to < 1e-4)
     att = {tid: elo_att_prior[tid] for tid in team_ids}
     def_w = {tid: elo_def_prior[tid] for tid in team_ids}
-    # Light Empirical Bayes shrinkage mid-season (~2.0 matches anchored on live standings) so
-    # actual 17-game PL reality dominates over preseason priors!
+    # Empirical Bayes shrinkage anchored on live xG + standings (~3.2 matches mid-season)
     avg_played = sum(played_by_team.values()) / max(1, len(team_ids))
-    prior_matches = 5.5 if avg_played < 6.0 else (3.2 if avg_played < 11.0 else 2.0)
+    prior_matches = 5.5 if avg_played < 6.0 else (3.8 if avg_played < 11.0 else 3.2)
 
     if len(samples) >= 20:
         for _ in range(28):
@@ -631,8 +659,26 @@ def project_upcoming_fixtures(
             mkt_h_win = float(mkt["homeWinProb"])
             mkt_a_win = float(mkt["awayWinProb"])
         else:
-            lam_h = mod_h_gf
-            lam_a = mod_a_gf
+            # Non-odds future GWs (GW19+, where bookmaker odds/props are absent):
+            # Gently dampen extreme live_elo multipliers toward 1.0 so unanchored mismatches
+            # (e.g. BHA 1978 vs MUN -> 2.88 xG or LEE 50% CS vs EVE / 30% CS vs MCI) stay
+            # realistic while preserving real Top-4 vs Bottom-4 fixture swings (LIV/AVL/ARS)!
+            def _damp_att(v: float) -> float:
+                return (1.0 + (v - 1.0) * 0.84) if v >= 1.0 else (v ** 0.88)
+
+            def _damp_def(v: float) -> float:
+                return (1.0 + (v - 1.0) * 0.84) if v >= 1.0 else (1.0 - (1.0 - v) * 0.80)
+
+            lam_h = clamp(
+                lg_home * _damp_att(h_rat.attack) * _damp_def(a_rat.defense_weakness),
+                0.48,
+                2.65,
+            )
+            lam_a = clamp(
+                lg_away * _damp_att(a_rat.attack) * _damp_def(h_rat.defense_weakness),
+                0.45,
+                2.45,
+            )
 
         ko_raw = fx.get("kickoffTime")
         ko_dt = ko_raw if isinstance(ko_raw, datetime) else None

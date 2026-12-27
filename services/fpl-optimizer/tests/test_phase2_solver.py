@@ -1274,3 +1274,102 @@ def test_fpl_realism_gw0_hold_yellow_flag_captaincy_whitelist_xp_boost_and_telem
         assert isinstance(tdata["top_5_differential_captains"], list)
 
 
+def test_safe_captain_eo_shield_and_obscure_low_eo_defender_guard() -> None:
+    """Verifies Safe Captain EO Shield (Haaland > Gross on narrow edge, DGW/decisive >=+1.5 override)
+    and that obscure 0.2% EO defenders (Elvedi-like) never leak into normal-mode fallbacks."""
+    from app.solver.milp_transfers import _prune_candidates
+    from app.solver.xi_optimizer import build_captaincy_scope, solve_exact_xi
+    from app.store import DEFAULT_WEIGHTS
+
+    # 1. Haaland (188.6% EO, 6.2 xP) MUST stay Safe Captain over Gross (87.7% EO, 6.9 xP -> +0.7 edge)!
+    haaland_like = PlayerRecord(
+        **{
+            **_mk_player(13, "Haaland_Like", 4, 13, 155, [6.2, 6.5, 6.5, 6.5, 6.5], xmins=85.0, green=True).__dict__,
+            "top1k_eo": 1.886,
+            "top1k_own": 0.99,
+        }
+    )
+    gross_like = PlayerRecord(
+        **{
+            **_mk_player(8, "Gross_Like", 3, 8, 64, [6.9, 5.2, 5.2, 5.2, 5.2], xmins=85.0, green=True).__dict__,
+            "top1k_eo": 0.877,
+            "top1k_own": 0.88,
+        }
+    )
+    snap, slots = _build_synthetic_snapshot([haaland_like, gross_like])
+    squad = [snap.players_by_id[s.player_id] for s in slots]
+    xi = solve_exact_xi(squad, 18)
+    cap_scope = build_captaincy_scope(squad, 18)
+    assert xi.captain.id == 13, "Template captain (188.6% EO) must stay Safe Captain on narrow +0.7 edge"
+    assert xi.vice_captain.id == 8, "Gross-like should be Vice Captain"
+    assert cap_scope.safe_captain.player_id == 13
+
+    # 2. Decisive >= +1.6 xP edge OR DGW contender cleanly overrides SGW template captain!
+    decisive_mid = PlayerRecord(
+        **{
+            **_mk_player(8, "Decisive_MID", 3, 8, 95, [8.0, 5.2, 5.2, 5.2, 5.2], xmins=85.0, green=True).__dict__,
+            "top1k_eo": 0.60,
+        }
+    )
+    snap_dec, slots_dec = _build_synthetic_snapshot([haaland_like, decisive_mid])
+    xi_dec = solve_exact_xi([snap_dec.players_by_id[s.player_id] for s in slots_dec], 18)
+    assert xi_dec.captain.id == 8, "Decisive +1.8 xP margin must override SGW EO shield"
+
+    dgw_mid = PlayerRecord(
+        **{
+            **_mk_player(
+                8, "DGW_MID", 3, 8, 95, [7.4, 5.2, 5.2, 5.2, 5.2],
+                gw0_override={"xp": 7.4, "xmins": 148.0, "fxc": 2, "green": True},
+            ).__dict__,
+            "top1k_eo": 0.45,
+        }
+    )
+    snap_dgw, slots_dgw = _build_synthetic_snapshot([haaland_like, dgw_mid])
+    xi_dgw = solve_exact_xi([snap_dgw.players_by_id[s.player_id] for s in slots_dgw], 18)
+    assert xi_dgw.captain.id == 8, "DGW contender must cleanly override SGW template captain"
+
+    # 3. Obscure 0.2% EO non-elite defender (Elvedi-like) MUST NOT leak into normal-mode fallback pool!
+    elvedi_like = PlayerRecord(
+        **{
+            **_mk_player(195, "Elvedi_Like", 2, 18, 45, [4.6, 4.3, 4.0, 4.0, 4.0], xmins=85.0, green=False).__dict__,
+            "is_elite_buy_eligible": False,
+            "top1k_eo": 0.002,
+            "top1k_own": 0.02,
+            "elite_own": 0.027,
+            "selected_by_percent": 0.9,
+            "season_mins": 1300,
+            "mins_last_4_gws": 360,
+        }
+    )
+    trusted_def = PlayerRecord(
+        **{
+            **_mk_player(196, "Trusted_DEF", 2, 19, 47, [3.9, 3.8, 3.7, 3.7, 3.7], xmins=80.0, green=True).__dict__,
+            "is_elite_buy_eligible": True,
+            "top1k_eo": 0.16,
+            "top1k_own": 0.17,
+            "elite_own": 0.16,
+            "selected_by_percent": 7.5,
+            "season_mins": 1400,
+            "mins_last_4_gws": 360,
+        }
+    )
+    snap_def, slots_def = _build_synthetic_snapshot([elvedi_like, trusted_def])
+    # Mark consensus active so elite gates apply
+    snap_def_cons = OptimizerSnapshot(
+        **{**snap_def.__dict__, "has_elite_consensus": True}
+    )
+    cands = _prune_candidates(
+        snapshot=snap_def_cons,
+        owned_recs=[snap_def_cons.players_by_id[s.player_id] for s in slots_def],
+        horizon=(18, 19, 20, 21, 22),
+        weights=DEFAULT_WEIGHTS[:5],
+        gw0=18,
+        chip_mode="none",
+        excluded_set=set(),
+    )
+    cand_ids = {p.id for p in cands}
+    assert 196 in cand_ids
+    assert 195 not in cand_ids, "Obscure 0.2% EO Elvedi-like defender must not leak into normal-mode candidates!"
+
+
+

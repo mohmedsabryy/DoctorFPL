@@ -332,7 +332,18 @@ def compute_fixture_xmins(
     rec4_denom = min(4, denom8)
     rec4_rate = hist.last4_starts / max(1, rec4_denom)
     season_start_rate = hist.season_starts / max(1, hist.season_club_fixtures)
-    base_p_start = 0.55 * raw_start_rate8 + 0.45 * rec4_rate
+    if (
+        is_fit_now
+        and hist.season_starts >= 10
+        and season_start_rate >= 0.72
+        and hist.last8_starts >= 5
+        and hist.zero_min_tail_streak <= 1
+    ):
+        # Established regular starter (e.g. Calafiori 13/16 starts, 6/8 L8) who rotated 1 match:
+        # blend season baseline so 1 rest doesn't plunge projected minutes to 40m!
+        base_p_start = 0.45 * raw_start_rate8 + 0.35 * rec4_rate + 0.20 * season_start_rate
+    else:
+        base_p_start = 0.55 * raw_start_rate8 + 0.45 * rec4_rate
 
     # ── FOOTBALL INTELLIGENCE FIXES ──
     # A) Recent 4/4 Nailed Starter (e.g. Thiago: 90, 90, 80, 90 after recovering from old GW11-13 injury!)

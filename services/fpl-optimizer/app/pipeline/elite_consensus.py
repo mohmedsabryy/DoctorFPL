@@ -422,7 +422,10 @@ def build_elite_consensus(
         # Net transfers are a SOFT momentum/dump signal — NEVER a hard cliff banning quality starters
         # (like Wirtz, Palmer, Gross, Szoboszlai) just because `live_net < 0`!
         buy_sell_ratio = (tin / max(1, tout)) if tin > 0 else 0.0
-        has_elite_foothold = (t1k_eo >= 0.03) or (t1k_own >= 0.03 and not benched_by_top1k) or (s_own >= 0.04)
+        # Gate live breakouts on ACTIVE Top-1K starting EO (`t1k_eo >= 0.03`), NOT bench
+        # ownership (`t1k_own` / `s_own`), so £4.2m bench fodder like Hume (0.8% EO) cannot
+        # hijack `is_elite_buy_eligible` when casuals buy them for bench funding!
+        has_elite_foothold = (t1k_eo >= 0.03) or (not has_top1k and s_own >= 0.05)
         is_strong_live_comeback = (
             is_fit and live_net >= 35_000 and buy_sell_ratio >= 2.5 and is_established_price
         )

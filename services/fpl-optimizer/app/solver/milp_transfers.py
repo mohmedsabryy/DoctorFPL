@@ -100,6 +100,7 @@ PROTECTED_CORE_SHIELD = 7.50
 INCOMING_ELITE_DUMP_FRICTION = 2.60
 INCOMING_BENCHED_TOP1K_FRICTION = 2.10
 NON_ELITE_ENABLER_FRICTION = 2.35
+OBSCURE_LOW_EO_FRICTION = 3.40
 RISING_DIFFERENTIAL_TIE_FRICTION = 0.15
 
 
@@ -161,11 +162,14 @@ def _non_elite_buy_penalty(
     scale: float = 1.0,
 ) -> float:
     """Computes incoming Top-1K lag friction: 0.0 for elite/whitelisted, tiny tie-breaker
-    for Rising Differentials (e.g. Havertz), full friction for obscure non-elite players."""
+    for Rising Differentials (e.g. Havertz), stronger friction for obscure <1.5% EO players
+    (e.g. Elvedi 0.2% EO) so low-EO fallbacks never hijack normal transfer plans."""
     if not has_elite_consensus or rec.is_elite_buy_eligible or rec.admin_whitelisted:
         return 0.0
     if rec.is_rising_differential:
         return round(RISING_DIFFERENTIAL_TIE_FRICTION * scale, 3)
+    if rec.top1k_eo < 0.015 and rec.elite_own < 0.03:
+        return round(OBSCURE_LOW_EO_FRICTION * scale, 3)
     return round(NON_ELITE_ENABLER_FRICTION * scale, 3)
 
 
@@ -398,6 +402,16 @@ def _prune_candidates(
             return False
         return _is_not_dumped_or_benched(p)
 
+    def _has_real_fpl_trust(p: PlayerRecord, pos_id: int) -> bool:
+        """Prevents obscure low-EO / bench-only players (e.g. Elvedi 0.2% EO, Bogle 0.6% EO)
+        from leaking into normal-mode fallback pools when a manager owns/excludes elite players."""
+        if pos_id == 1:
+            return p.top1k_eo >= 0.01 or p.selected_by_percent >= 2.5
+        return (
+            p.top1k_eo >= 0.02
+            or (p.selected_by_percent >= 10.0 and p.live_net_transfers >= 3_000)
+        )
+
     for pos in (1, 2, 3, 4):
         # 1. HARD INCOMING AVAILABILITY & ADMIN BLACKLIST GUARD (active across EVERY mode!)
         pool = [
@@ -465,28 +479,53 @@ def _prune_candidates(
                 ]
                 playable = elite_primary + proven_depth
                 if len(playable) < (4 if pos == 1 else 6):
-                    # Safe fallback: ONLY proven nailed available non-dumped starters!
-                    extra = [
+                    # Safe fallback: prioritize trusted nailed starters first before any untrusted depth!
+                    extra_trusted = [
                         p
                         for p in playable_all
-                        if p not in playable and _is_proven_nailed_starter(p)
-                    ]
-                    playable = playable + extra
-            else:
-                playable = elite_primary
-                # Safe fallback (e.g. GKP if <4 elite-eligible): ONLY proven nailed available starters!
-                if len(playable) < 4:
-                    extra = [
-                        p
-                        for p in playable_all
-                        if p not in playable and _is_proven_nailed_starter(p)
+                        if p not in playable
+                        and _is_proven_nailed_starter(p)
+                        and _has_real_fpl_trust(p, pos)
                     ]
                     playable = playable + sorted(
-                        extra,
+                        extra_trusted,
                         key=lambda x: (-x.weighted_xp(horizon, weights), x.now_cost),
+                    )
+                    if len(playable) < (3 if pos == 1 else 5):
+                        extra = [
+                            p
+                            for p in playable_all
+                            if p not in playable and _is_proven_nailed_starter(p)
+                        ]
+                        playable = playable + sorted(
+                            extra,
+                            key=lambda x: (-x.weighted_xp(horizon, weights), x.now_cost),
+                        )[: max(0, (4 if pos == 1 else 6) - len(playable))]
+            else:
+                playable = elite_primary
+                # Safe normal-mode fallback: ONLY genuinely trusted nailed starters (blocks 0.2% EO
+                # Elvedi-type leaks when a user clicks "Another Alternative" or owns 3 elite DEFs!)
+                if len(playable) < 4:
+                    extra_trusted = [
+                        p
+                        for p in playable_all
+                        if p not in playable
+                        and _is_proven_nailed_starter(p)
+                        and _has_real_fpl_trust(p, pos)
+                    ]
+                    playable = playable + sorted(
+                        extra_trusted,
+                        key=lambda x: (
+                            0 if x.top1k_eo >= 0.02 else 1,
+                            0 if x.gw(gw0).is_green_fixture else 1,
+                            -x.weighted_xp(horizon, weights),
+                            x.now_cost,
+                        ),
                     )[: max(0, 6 - len(playable))]
             if not playable:
-                playable = [p for p in playable_all if p.gw(gw0).expected_minutes >= 55.0] or playable_all
+                playable = [p for p in playable_all if _is_proven_nailed_starter(p)] or [
+                    p for p in playable_all if p.gw(gw0).expected_minutes >= 55.0
+                ] or playable_all
         else:
             playable = playable_all
 
@@ -536,7 +575,11 @@ def _prune_candidates(
                 if p.now_cost <= cheap_cap
                 and _is_proven_nailed_starter(p)
                 and p.live_net_transfers >= -5_000
-                and (p.top1k_eo >= 0.01 or p.top1k_own >= 0.03 or (not has_mins_data))
+                and (
+                    p.top1k_eo >= 0.02
+                    or (p.top1k_own >= 0.05 and p.top1k_eo >= 0.015 and not p.benched_by_top1k)
+                    or (not has_mins_data)
+                )
             ]
             for p in sorted(
                 ultra_cheap,

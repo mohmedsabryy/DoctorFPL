@@ -112,11 +112,73 @@ def _starter_sort_key(rec: PlayerRecord, gw: int) -> tuple[float, float, float]:
     return (g.xpts, reliability, g.goal_prob)
 
 
-def _captain_sort_key(rec: PlayerRecord, gw: int) -> tuple[float, float, float]:
+def _has_dgw_captain_contender(players: tuple[PlayerRecord, ...] | list[PlayerRecord], gw: int) -> bool:
+    """True if squad contains a fit, nailed attacker with a Double Gameweek (`fixtures_count >= 2`)."""
+    return any(
+        p.position_id >= 3
+        and p.status == "a"
+        and (p.chance_of_playing is None or p.chance_of_playing >= 75)
+        and not p.admin_blacklisted
+        and not p.admin_ruled_out_gw0
+        and p.gw(gw).fixtures_count >= 2
+        and p.gw(gw).expected_minutes >= 110.0
+        for p in players
+    )
+
+
+def _safe_captain_eo_shield(
+    rec: PlayerRecord,
+    gw: int,
+    *,
+    has_dgw_contender: bool = False,
+) -> float:
+    """Real-world FPL Captaincy Safety / EO Shield for Safe Captain selection.
+
+    Prevents a narrow +0.5 xP edge (e.g. Gross vs Haaland in GW19) from dethroning an
+    ultra-high-EO template captain (`top1k_eo > 1.00`, e.g. Haaland at 188.6% EO) while
+    allowing another player to take Safe Captain when winning by a decisive margin
+    (`>= +1.5 xP`) OR holding a Double Gameweek against a Single Gameweek!
+    """
     g = rec.gw(gw)
-    # Primary: GW+1 xP; tie-break favors nailed low-risk attackers with high goal threat
-    safety = (0.04 if g.rotation_risk == "low" else -0.05 if g.rotation_risk == "high" else 0.0)
-    return (g.xpts + safety * 0.15, g.expected_minutes, g.goal_prob)
+    if (
+        rec.top1k_eo <= 0.0
+        or rec.status != "a"
+        or (rec.chance_of_playing is not None and rec.chance_of_playing < 75)
+        or rec.admin_blacklisted
+        or rec.admin_ruled_out_gw0
+        or g.fixtures_count < 1
+        or g.expected_minutes < 70.0
+        or g.xpts < 4.0
+    ):
+        return 0.0
+    # Defenders never receive template captaincy shield unless genuinely heavily captained (`eo >= 1.10`)
+    if rec.position_id < 3 and rec.top1k_eo < 1.10:
+        return 0.0
+
+    # Tier 1: Active template ownership safety (+0.0 .. +0.35)
+    own_shield = min(0.35, max(0.0, rec.top1k_eo - 0.35) * 0.55)
+    # Tier 2: Pure Top-1K captaincy EO shield (`eo - 1.00` = captaincy rate; +0.0 .. +1.45)
+    # Gives Haaland (188.6% EO) a ~+1.51 xP net safety margin over an 88%-owned non-captain (Gross)!
+    cap_excess = max(0.0, rec.top1k_eo - 1.00)
+    if has_dgw_contender and g.fixtures_count == 1:
+        # DGW vs SGW cleanly overrides SGW template captaincy inertia
+        cap_shield = min(0.25, cap_excess * 0.35)
+    else:
+        cap_shield = min(1.45, cap_excess * 1.75)
+    return round(own_shield + cap_shield, 3)
+
+
+def _captain_sort_key(
+    rec: PlayerRecord,
+    gw: int,
+    *,
+    has_dgw_contender: bool = False,
+) -> tuple[float, float, float]:
+    g = rec.gw(gw)
+    # Primary: GW+1 xP + real FPL Safe Captaincy EO Shield; tie-break favors nailed attackers with goal threat
+    safety = 0.04 if g.rotation_risk == "low" else (-0.05 if g.rotation_risk == "high" else 0.0)
+    eo_shield = _safe_captain_eo_shield(rec, gw, has_dgw_contender=has_dgw_contender)
+    return (g.xpts + eo_shield + safety * 0.15, g.expected_minutes, g.goal_prob)
 
 
 def _bench_outfield_sort_key(rec: PlayerRecord, gw: int) -> tuple[float, float]:
@@ -177,7 +239,12 @@ def solve_exact_xi(
     )
     bench = tuple(bench_gks + bench_outfield)
 
-    ranked_caps = sorted(starters, key=lambda p: _captain_sort_key(p, gw), reverse=True)
+    has_dgw_cap = _has_dgw_captain_contender(starters, gw)
+    ranked_caps = sorted(
+        starters,
+        key=lambda p: _captain_sort_key(p, gw, has_dgw_contender=has_dgw_cap),
+        reverse=True,
+    )
     captain = ranked_caps[0]
     vice_captain = ranked_caps[1]
 
@@ -264,7 +331,7 @@ def build_captaincy_scope(
         chip_mode=chip_mode if chip_mode in ("bench_boost", "triple_captain") else "none",
     )
 
-    # Safe Captain: prefer fit, nailed starter with highest GW0 xP (fallback to exact XI captain)
+    # Safe Captain: prefer fit, nailed starter with highest GW0 xP + FPL Captaincy EO Shield
     fit_safe = [
         p
         for p in xi.starters
@@ -273,7 +340,12 @@ def build_captaincy_scope(
         and p.gw(gw).fixtures_count >= 1
         and p.gw(gw).expected_minutes >= 70.0
     ]
-    safe_rec = max(fit_safe, key=lambda p: _captain_sort_key(p, gw)) if fit_safe else xi.captain
+    has_dgw_cap = _has_dgw_captain_contender(fit_safe or xi.starters, gw)
+    safe_rec = (
+        max(fit_safe, key=lambda p: _captain_sort_key(p, gw, has_dgw_contender=has_dgw_cap))
+        if fit_safe
+        else xi.captain
+    )
 
     # Differential Captain: STRICTLY MID or FWD ONLY (position_id in (3, 4))!
     diff_pool = [
