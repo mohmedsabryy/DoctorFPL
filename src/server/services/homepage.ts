@@ -53,22 +53,23 @@ import {
 } from "@/lib/homepage-config";
 import { resolveLiveOverallAverageDisplay } from "@/lib/live-scoring";
 import { isDifferentialBadge } from "@/lib/player-badges";
+import { MemoryLruCache } from "@/lib/memory-cache";
 import type { PlayerBoardItem } from "@/lib/player-types";
 import { prisma } from "@/lib/prisma";
 import { resolveTelegramChannelJoinUrl } from "@/lib/social-settings";
 import { getTelegramBotInfo } from "@/lib/telegram";
 import { cachedRead, TAGS } from "./cache";
-import { queryPublicEditorialFeed } from "./content";
+import {
+  getPublicEditorialFeed,
+  queryPublicEditorialFeed,
+} from "./content";
 import { loadDreamTeamBoard } from "./dream-team";
 import {
+  getExclusiveCategoryCounts,
   loadExclusiveLivePointsContext,
-  queryExclusiveCategoryCounts,
 } from "./exclusive-teams";
-import {
-  getExpectedDataDataset,
-  queryExpectedDataDataset,
-} from "./expected-data";
-import { queryFdrDataset } from "./fdr";
+import { getExpectedDataDataset } from "./expected-data";
+import { getFdrDataset } from "./fdr";
 import {
   getGameweekContext,
   listGameweeks,
@@ -86,13 +87,65 @@ import {
 import { getSmartLiveBundle } from "./live-matchday";
 import { buildLiveTickSnapshot } from "./live-rank";
 import { getPlayerBoard } from "./players";
-import { queryPublicPressConferences } from "./press-conferences";
+import { getPublicPressConferences } from "./press-conferences";
 import {
   loadPriceChangesBoard,
   triggerBackgroundPriceChangesRefresh,
 } from "./price-changes";
 import { getSectionsPreviewData } from "./sections-preview";
 import { getSocialSettings } from "./social-settings";
+
+// ---------------------------------------------------------------------------
+// Bounded Single-Flight L1 Cache for Public Homepage Payloads
+// ---------------------------------------------------------------------------
+// Prevents thundering-herd DB/CPU stampedes when hundreds of visitors land on
+// `/` simultaneously (e.g. WhatsApp/Telegram launch bursts): concurrent callers
+// share one in-flight promise and warm visitors read from RAM in <1ms.
+
+const HOMEPAGE_L1_KEYS = [
+  "initial",
+  "data-pulse",
+  "pre-deadline",
+  "closing",
+] as const;
+type HomepageL1Key = (typeof HOMEPAGE_L1_KEYS)[number];
+
+const homepagePayloadL1 = new MemoryLruCache<unknown>(
+  "homepage:payloads:v1",
+  8
+);
+const homepagePayloadInflight = new Map<HomepageL1Key, Promise<unknown>>();
+
+function clearHomepagePayloadL1(): void {
+  for (const key of HOMEPAGE_L1_KEYS) {
+    homepagePayloadL1.delete(key);
+  }
+}
+
+async function withHomepageL1Cache<T>(
+  key: HomepageL1Key,
+  ttlMs: number,
+  loader: () => Promise<T>
+): Promise<T> {
+  const cached = homepagePayloadL1.get(key) as T | undefined;
+  if (cached !== undefined) return cached;
+
+  const inflight = homepagePayloadInflight.get(key) as Promise<T> | undefined;
+  if (inflight) return inflight;
+
+  const task = (async () => {
+    try {
+      const value = await loader();
+      homepagePayloadL1.set(key, value, ttlMs);
+      return value;
+    } finally {
+      homepagePayloadInflight.delete(key);
+    }
+  })();
+
+  homepagePayloadInflight.set(key, task);
+  return task;
+}
 
 // ---------------------------------------------------------------------------
 // SiteSetting Persistence & Caching
@@ -134,6 +187,8 @@ export async function saveHomepageConfig(
     },
     select: { key: true },
   });
+
+  clearHomepagePayloadL1();
 
   try {
     revalidateTag(TAGS.homepage);
@@ -510,6 +565,45 @@ const CURATED_HOME_CATEGORY_SLUGS: Readonly<
   ],
 };
 
+async function queryHomepageExclusiveRawStars() {
+  return prisma.exclusiveStar.findMany({
+    where: { active: true },
+    select: {
+      slug: true,
+      category: true,
+      nameAr: true,
+      nameEn: true,
+      bioAr: true,
+      bioEn: true,
+      photoUrl: true,
+      avatarKey: true,
+      clubCode: true,
+      allTimeRank: true,
+      sortOrder: true,
+      privacyShield: true,
+      gws: {
+        orderBy: { gameweekId: "desc" },
+        take: 1,
+        select: {
+          gameweekId: true,
+          gwPoints: true,
+          overallRank: true,
+          activeChip: true,
+          isFinalized: true,
+          picks: true,
+        },
+      },
+    },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+  });
+}
+
+const getHomepageExclusiveRawStars = cachedRead(
+  queryHomepageExclusiveRawStars,
+  ["homepage-exclusive-raw-stars-v1"],
+  { revalidate: 120, tags: [TAGS.exclusiveTeams, TAGS.homepage] }
+);
+
 /**
  * Picks spotlight Exclusive Teams stars (curated high-pull Featured 4 +
  * curated Top 4 per category) with ZERO manager-ID exposure.
@@ -519,36 +613,7 @@ async function loadHomepageExclusiveSpotlight(
 ): Promise<ExclusiveSpotlightBundle> {
   try {
     const [raw, liveCtx] = await Promise.all([
-      prisma.exclusiveStar.findMany({
-        where: { active: true },
-        select: {
-          slug: true,
-          category: true,
-          nameAr: true,
-          nameEn: true,
-          bioAr: true,
-          bioEn: true,
-          photoUrl: true,
-          avatarKey: true,
-          clubCode: true,
-          allTimeRank: true,
-          sortOrder: true,
-          privacyShield: true,
-          gws: {
-            orderBy: { gameweekId: "desc" },
-            take: 1,
-            select: {
-              gameweekId: true,
-              gwPoints: true,
-              overallRank: true,
-              activeChip: true,
-              isFinalized: true,
-              picks: true,
-            },
-          },
-        },
-        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-      }),
+      getHomepageExclusiveRawStars(),
       loadExclusiveLivePointsContext().catch(() => ({
         currentGwId: null,
         isLiveGw: false,
@@ -869,25 +934,26 @@ async function loadPlStandings(): Promise<HomePlStandingRow[]> {
  * fold (~300ms vs full multi-engine hydration), keeping TTFB and LCP snappy.
  */
 export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
-  const [
-    gwListRes,
-    editorialRes,
-    pressRes,
-    fdrRes,
-    exclCountsRes,
-    sectionsPreviewRes,
-    socialRes,
-    botInfoRes,
-  ] = await Promise.allSettled([
-    listGameweeks(),
-    queryPublicEditorialFeed(),
-    queryPublicPressConferences(),
-    queryFdrDataset(),
-    queryExclusiveCategoryCounts(),
-    getSectionsPreviewData(),
-    getSocialSettings(),
-    getTelegramBotInfo(),
-  ]);
+  return withHomepageL1Cache("initial", 15_000, async () => {
+    const [
+      gwListRes,
+      editorialRes,
+      pressRes,
+      fdrRes,
+      exclCountsRes,
+      sectionsPreviewRes,
+      socialRes,
+      botInfoRes,
+    ] = await Promise.allSettled([
+      listGameweeks(),
+      getPublicEditorialFeed(),
+      getPublicPressConferences(),
+      getFdrDataset(),
+      getExclusiveCategoryCounts(),
+      getSectionsPreviewData(),
+      getSocialSettings(),
+      getTelegramBotInfo(),
+    ]);
 
   const allGameweeks =
     gwListRes.status === "fulfilled" ? (gwListRes.value.data ?? []) : [];
@@ -1209,6 +1275,7 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
       telegramBotUrl,
     },
   };
+  });
 }
 
 /**
@@ -1218,11 +1285,12 @@ export async function loadHomeInitialPayload(): Promise<HomeInitialPayload> {
  * cost and zero TTFB impact on the above-the-fold Hero & Editorial Desk.
  */
 export async function loadHomeDataPulsePayload(): Promise<HomeDataPulsePayload> {
-  const [expectedRes, priceRes, gwListRes] = await Promise.allSettled([
-    getExpectedDataDataset(),
-    loadPriceChangesBoard(),
-    listGameweeks(),
-  ]);
+  return withHomepageL1Cache("data-pulse", 30_000, async () => {
+    const [expectedRes, priceRes, gwListRes] = await Promise.allSettled([
+      getExpectedDataDataset(),
+      loadPriceChangesBoard(),
+      listGameweeks(),
+    ]);
 
   const expectedDataset =
     expectedRes.status === "fulfilled" ? expectedRes.value.data : null;
@@ -1386,6 +1454,7 @@ export async function loadHomeDataPulsePayload(): Promise<HomeDataPulsePayload> 
       fallers,
     },
   };
+  });
 }
 
 const PREDEADLINE_MARQUEE_CLUB_PRIORITY: Record<string, number> = {
@@ -1410,10 +1479,11 @@ const PREDEADLINE_MARQUEE_CLUB_PRIORITY: Record<string, number> = {
  * TTFB impact on above-the-fold sections.
  */
 export async function loadHomePreDeadlinePayload(): Promise<HomePreDeadlinePayload> {
-  const [lineupsRes, injuriesRes] = await Promise.allSettled([
-    getPublicLineupsByGw(),
-    loadInjuriesBoard(),
-  ]);
+  return withHomepageL1Cache("pre-deadline", 30_000, async () => {
+    const [lineupsRes, injuriesRes] = await Promise.allSettled([
+      getPublicLineupsByGw(),
+      loadInjuriesBoard(),
+    ]);
 
   let lineupsData =
     lineupsRes.status === "fulfilled" ? lineupsRes.value : null;
@@ -1562,6 +1632,7 @@ export async function loadHomePreDeadlinePayload(): Promise<HomePreDeadlinePaylo
       cardRiskPlayers,
     },
   };
+  });
 }
 
 /**
@@ -1570,13 +1641,14 @@ export async function loadHomePreDeadlinePayload(): Promise<HomePreDeadlinePaylo
  * `fplManagerId` and respects `privacyShield` on every star.
  */
 export async function loadHomeClosingPayload(): Promise<HomeClosingShowcasePayload> {
-  const [countsRes, spotlightRes, sectionsRes, gwCtxRes] =
-    await Promise.allSettled([
-      queryExclusiveCategoryCounts(),
-      loadHomepageExclusiveSpotlight(DEFAULT_HOMEPAGE_CONFIG),
-      getSectionsPreviewData(),
-      getGameweekContext(),
-    ]);
+  return withHomepageL1Cache("closing", 30_000, async () => {
+    const [countsRes, spotlightRes, sectionsRes, gwCtxRes] =
+      await Promise.allSettled([
+        getExclusiveCategoryCounts(),
+        loadHomepageExclusiveSpotlight(DEFAULT_HOMEPAGE_CONFIG),
+        getSectionsPreviewData(),
+        getGameweekContext(),
+      ]);
 
   const exclusiveCounts =
     countsRes.status === "fulfilled"
@@ -1622,6 +1694,7 @@ export async function loadHomeClosingPayload(): Promise<HomeClosingShowcasePaylo
     starsByCategory: bundle.byCategory,
     studioStars,
   };
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -1649,13 +1722,13 @@ export async function loadHomepagePayload(): Promise<HomepageDataPayload> {
     getHomepageConfig(),
     getGameweekContext(),
     getPlayerBoard(),
-    queryPublicEditorialFeed(),
-    queryExpectedDataDataset(),
+    getPublicEditorialFeed(),
+    getExpectedDataDataset(),
     loadPriceChangesBoard(),
     loadDreamTeamBoard({ mode: "gw" }),
-    queryFdrDataset(),
-    queryExclusiveCategoryCounts(),
-    queryPublicPressConferences(),
+    getFdrDataset(),
+    getExclusiveCategoryCounts(),
+    getPublicPressConferences(),
     loadInjuriesBoard(),
     getSocialSettings(),
     buildLiveTickSnapshot(null),

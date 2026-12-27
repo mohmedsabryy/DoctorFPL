@@ -599,6 +599,8 @@ const getCachedCategoryCounts = cachedRead(
   { revalidate: 600, tags: [TAGS.exclusiveTeams] }
 );
 
+export const getExclusiveCategoryCounts = getCachedCategoryCounts;
+
 async function queryCategoryRawStars(category: ExclusiveCategoryKey) {
   return prisma.exclusiveStar.findMany({
     where: {
