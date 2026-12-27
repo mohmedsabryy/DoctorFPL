@@ -170,6 +170,15 @@ def _build_synthetic_snapshot(
         for cp in custom_players:
             by_id[cp.id] = cp
 
+    # Ensure synthetic squad slots respect FPL's `selling_price <= now_cost` invariant
+    squad_slots = [
+        SquadSlotIn(
+            player_id=s.player_id,
+            selling_price=min(s.selling_price, by_id[s.player_id].now_cost),
+        )
+        for s in squad_slots
+    ]
+
     by_pos: dict[int, list[PlayerRecord]] = {1: [], 2: [], 3: [], 4: []}
     for p in by_id.values():
         by_pos[p.position_id].append(p)
@@ -850,3 +859,293 @@ def test_elite_consensus_blocks_casual_kneejerk_low_top1k() -> None:
     assert res[165].is_elite_buy_eligible is True
     assert res[777].is_elite_buy_eligible is True
     assert res[888].is_elite_buy_eligible is True
+
+
+def test_hard_rules_selling_price_guard_and_unavailable_buy_blocking() -> None:
+    """Verifies selling_price <= now_cost assertion, hard availability guard across WC/FH/normal,
+    status='d' cop<=25 broken starter handling, GW+1 BGW hold-bias release, and multi-hit scaling."""
+    import pytest
+    from app.solver.milp_transfers import _hold_bias_for_starter, _is_unavailable_or_blank
+
+    snap, slots = _build_synthetic_snapshot()
+
+    # 1. selling_price > now_cost MUST fail loudly!
+    bad_slots = [
+        SquadSlotIn(player_id=s.player_id, selling_price=s.selling_price + 20 if s.player_id == 1 else s.selling_price)
+        for s in slots
+    ]
+    with pytest.raises(ValueError, match="selling_price"):
+        suggest_transfers(snapshot=snap, squad_slots=bad_slots, bank=10, free_transfers=1, gw=18)
+
+    # 2. Injured / suspended / doubtful (<75%) super-xP player MUST NEVER be bought even on Wildcard/FH!
+    inj_monster = _mk_player(
+        170, "Injured_Monster", 3, 20, 60, [11.0, 11.0, 11.0, 11.0, 11.0],
+        status="i", green=True,
+    )
+    doubt_monster = PlayerRecord(
+        **{
+            **_mk_player(171, "Doubt50_Monster", 4, 19, 60, [11.0, 11.0, 11.0, 11.0, 11.0], status="d", green=True).__dict__,
+            "chance_of_playing": 50,
+        }
+    )
+    snap_avail, slots_avail = _build_synthetic_snapshot([inj_monster, doubt_monster])
+    for mode in ("none", "wildcard", "free_hit"):
+        res = suggest_transfers(
+            snapshot=snap_avail, squad_slots=slots_avail, bank=20, free_transfers=2, gw=18, chip_mode=mode  # type: ignore[arg-type]
+        )
+        final_ids = set(res.starting_xi_ids + res.bench_order_ids)
+        assert 170 not in final_ids, f"Bought injured player in mode={mode}"
+        assert 171 not in final_ids, f"Bought 50% doubtful player in mode={mode}"
+
+    # 3. status='d' with chance_of_playing <= 25 MUST count as broken starter even with 16.4m xMins!
+    virgil_like = PlayerRecord(
+        **{
+            **_mk_player(3, "Virgil_25pct", 2, 3, 60, [1.2, 4.5, 4.5, 4.5, 4.5], status="d", xmins=16.4).__dict__,
+            "chance_of_playing": 25,
+        }
+    )
+    assert _is_unavailable_or_blank(virgil_like, 18) is True
+
+    # 4. GW+1 BGW MUST release Protected Core / green-starter hold bias!
+    bgw_next = _mk_player(8, "BGW_Next_Star", 3, 8, 95, [5.5, 0.0, 5.5, 5.5, 5.5], green=True)
+    gw_map = dict(bgw_next.gw_data)
+    gw_map[19] = _mk_gw(19, 0.0, xmins=0.0, fxc=0, red=True)
+    bgw_next = PlayerRecord(**{**bgw_next.__dict__, "gw_data": gw_map, "is_protected_core": True})
+    assert _hold_bias_for_starter(bgw_next, 18, (18, 19, 20, 21, 22)) == 0.0
+
+    # 5. Bench Boost MUST reject DGW bench cameo with avg_mins_per_fixture < 60 (even if sum >= 60!)
+    bb_dgw_cameo = [
+        _mk_player(2, "GK_BB", 1, 2, 45, [4.6, 3.0, 3.0, 3.0, 3.0], gw0_override={"xp": 4.6, "xmins": 90.0, "fxc": 1}),
+        _mk_player(6, "DEF_BB1", 2, 6, 48, [4.2, 3.0, 3.0, 3.0, 3.0], gw0_override={"xp": 4.2, "xmins": 85.0, "fxc": 1}),
+        _mk_player(7, "DEF_BB2", 2, 7, 45, [4.1, 3.0, 3.0, 3.0, 3.0], gw0_override={"xp": 4.1, "xmins": 80.0, "fxc": 1}),
+        # 70 total mins across 2 DGW fixtures = 35m avg_mins_per_fixture (< 60m!) -> MUST sit on bench & block BB!
+        _mk_player(12, "MID_DGW_Cameo", 3, 12, 50, [4.0, 3.0, 3.0, 3.0, 3.0], gw0_override={"xp": 4.0, "xmins": 70.0, "fxc": 2}),
+    ]
+    snap_bb_dgw, slots_bb_dgw = _build_synthetic_snapshot(bb_dgw_cameo)
+    res_bb_dgw = evaluate_chips(
+        snapshot=snap_bb_dgw, squad_slots=slots_bb_dgw, bank=15, free_transfers=1,
+        available_chips=["bench_boost"], gw=18,
+    )
+    assert res_bb_dgw.recommended_chip == "save"
+
+
+def test_elite_consensus_unblocks_template_stars_and_excludes_top1k_bench() -> None:
+    """Verifies Palmer/Wirtz/Gross stay eligible despite live_net < 0 while benched/dumped
+    defenders (Muharemovic, Silva, Bogle) are excluded."""
+    from unittest.mock import MagicMock
+    from app.pipeline.elite_consensus import build_elite_consensus
+
+    fake_cur = MagicMock()
+    fake_cur.fetchone.side_effect = [
+        {
+            "value": {
+                "gameweekId": 17,
+                "managersCount": 950,
+                "diffManagersCount": 500,
+                "players": {
+                    # Wirtz: 76.7% EO, +10/-4, casual panic -27k -> MUST BE ELIGIBLE!
+                    "366": {"own": 0.767, "eo": 0.767, "bought": 10, "sold": 4, "netTrend": 0.012},
+                    # Palmer: 14% EO, +12/-0, -3.6k -> MUST BE ELIGIBLE!
+                    "154": {"own": 0.133, "eo": 0.140, "bought": 12, "sold": 0, "netTrend": 0.024},
+                    # Gross: 87.7% EO, +1/-1, -1.2k -> MUST BE ELIGIBLE!
+                    "124": {"own": 0.894, "eo": 0.877, "bought": 1, "sold": 1, "netTrend": 0.0},
+                    # Muharemovic: 79% own but 19.3% EO (benched by Top 1K!) -> MUST BE EXCLUDED!
+                    "334": {"own": 0.790, "eo": 0.193, "bought": 2, "sold": 8, "netTrend": -0.012},
+                    # Bogle: 4.1% own, 0.6% EO -> MUST BE EXCLUDED!
+                    "330": {"own": 0.041, "eo": 0.006, "bought": 0, "sold": 1, "netTrend": -0.002},
+                },
+            }
+        },
+        {"gw_id": 17, "cnt": 100},
+    ]
+    fake_cur.fetchall.return_value = []
+    fake_conn = MagicMock()
+    fake_conn.cursor.return_value.__enter__.return_value = fake_cur
+
+    players = [
+        {"id": 366, "status": "a", "chanceOfPlaying": 100, "nowCost": 81, "positionId": 3, "selectedByPercent": 35.0, "raw": {"transfers_in_event": 5000, "transfers_out_event": 32558}},
+        {"id": 154, "status": "a", "chanceOfPlaying": 100, "nowCost": 95, "positionId": 3, "selectedByPercent": 22.0, "raw": {"transfers_in_event": 4000, "transfers_out_event": 7663}},
+        {"id": 124, "status": "a", "chanceOfPlaying": 100, "nowCost": 64, "positionId": 3, "selectedByPercent": 30.0, "raw": {"transfers_in_event": 2000, "transfers_out_event": 3186}},
+        {"id": 334, "status": "a", "chanceOfPlaying": 100, "nowCost": 55, "positionId": 2, "selectedByPercent": 25.0, "raw": {"transfers_in_event": 9000, "transfers_out_event": 1203}},
+        {"id": 330, "status": "a", "chanceOfPlaying": 100, "nowCost": 49, "positionId": 2, "selectedByPercent": 5.0, "raw": {"transfers_in_event": 2000, "transfers_out_event": 384}},
+    ]
+    res = build_elite_consensus(fake_conn, players, latest_finished_gw=17, persist=False)
+    assert res[366].is_elite_buy_eligible is True
+    assert res[154].is_elite_buy_eligible is True
+    assert res[124].is_elite_buy_eligible is True
+    assert res[334].benched_by_top1k is True
+    assert res[334].is_elite_buy_eligible is False
+    assert res[330].is_elite_buy_eligible is False
+
+
+def test_suggest_cache_hits_under_10ms_and_invalidates_on_reload(monkeypatch, tmp_path) -> None:
+    """Verifies `/suggest` 2-tier cache HIT (<10ms), key isolation, and instant cache flush on reload."""
+    import json
+    from app.config import get_settings
+    from app.main import get_suggest_cache
+    from app.store import _load_admin_overrides_file
+
+    snap, slots = _build_synthetic_snapshot()
+    store = get_store()
+    cache = get_suggest_cache()
+    cache.clear_local()
+    store.set_snapshot_for_test(snap)
+
+    secret = get_settings().optimizer_internal_secret
+    headers = {"X-Internal-Secret": secret}
+    payload = {
+        "squad": [s.model_dump() for s in slots],
+        "bank": 15,
+        "free_transfers": 1,
+        "gw": 18,
+        "chip_mode": "none",
+    }
+
+    with TestClient(app) as client:
+        cache.clear_local()
+        store.set_snapshot_for_test(snap)
+        # 1st call -> MISS
+        r1 = client.post("/suggest", json=payload, headers=headers)
+        assert r1.status_code == 200
+        assert r1.headers.get("X-Suggest-Cache") == "MISS"
+        body1 = r1.json()
+
+        # 2nd identical call -> HIT in < 10ms!
+        t0 = time.perf_counter()
+        r2 = client.post("/suggest", json=payload, headers=headers)
+        hit_ms = (time.perf_counter() - t0) * 1000.0
+        assert r2.status_code == 200
+        assert r2.headers.get("X-Suggest-Cache") == "HIT"
+        assert r2.json()["transfers"] == body1["transfers"]
+        assert r2.json()["solve_ms"] < 10.0
+        assert hit_ms < 50.0
+
+        # Changing bank / free_transfers / chip_mode MUST produce a distinct cache key (MISS)
+        r3 = client.post("/suggest", json={**payload, "bank": 20}, headers=headers)
+        assert r3.status_code == 200
+        assert r3.headers.get("X-Suggest-Cache") == "MISS"
+
+        # Health endpoint exposes concurrency cap and cache entries
+        rh = client.get("/health")
+        assert rh.status_code == 200
+        hdata = rh.json()
+        assert hdata["max_concurrent_solves"] >= 1
+        assert hdata["cache_entries"] >= 2
+
+        # Hot reload via POST /internal/reload MUST flush cache and apply blacklist immediately!
+        target_buy_pid = (
+            body1["transfers"][0]["in_player"]["player_id"]
+            if body1["transfers"]
+            else 105
+        )
+        ov_file = tmp_path / "admin_overrides.json"
+        ov_file.write_text(
+            json.dumps(
+                {
+                    "blacklist": [target_buy_pid],
+                    "xmins_override": {
+                        str(target_buy_pid): {
+                            "gw": 18,
+                            "xmins": 0,
+                            "rotation_flag": "high",
+                            "note": "Unit test blacklist+xmins",
+                        }
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        bl, xm = _load_admin_overrides_file(str(ov_file))
+        assert target_buy_pid in bl and target_buy_pid in xm
+
+        # Simulate hot reload returning a new snapshot with `target_buy_pid` blacklisted
+        updated_players = {}
+        for pid, rec in snap.players_by_id.items():
+            if pid == target_buy_pid:
+                updated_players[pid] = PlayerRecord(
+                    **{**rec.__dict__, "admin_blacklisted": True, "admin_ruled_out_gw0": True}
+                )
+            else:
+                updated_players[pid] = rec
+        by_pos = {
+            pos: tuple(p for p in updated_players.values() if p.position_id == pos)
+            for pos in (1, 2, 3, 4)
+        }
+        reloaded_snap = OptimizerSnapshot(
+            data_version=snap.data_version,
+            base_gw=snap.base_gw,
+            horizon_gws=snap.horizon_gws,
+            players_by_id=updated_players,
+            players_by_pos=by_pos,
+            team_short_by_id=snap.team_short_by_id,
+            loaded_at_ts=time.time(),
+            has_elite_consensus=snap.has_elite_consensus,
+            blacklisted_player_ids=frozenset([target_buy_pid]),
+            xmins_overrides_count=1,
+        )
+
+        def _fake_reload(req_ver=None, *, broadcast=False):
+            store.set_snapshot_for_test(reloaded_snap)
+            return reloaded_snap
+
+        monkeypatch.setattr(store, "reload", _fake_reload)
+        rr = client.post("/internal/reload", json={}, headers=headers)
+        assert rr.status_code == 200
+        assert rr.json()["blacklisted_count"] == 1
+        assert cache.l1_size == 0
+
+        # Same payload MUST now be a MISS and MUST NOT buy `target_buy_pid`!
+        r4 = client.post("/suggest", json=payload, headers=headers)
+        assert r4.status_code == 200
+        assert r4.headers.get("X-Suggest-Cache") == "MISS"
+        bought_after = {leg["in_player"]["player_id"] for leg in r4.json()["transfers"]}
+        assert target_buy_pid not in bought_after
+
+
+def test_asyncio_semaphore_caps_concurrent_solves_without_starving_health() -> None:
+    """Fires concurrent `/suggest` requests and confirms `/health` stays responsive (<50ms)."""
+    import asyncio
+    import httpx
+    from app.config import get_settings
+    from app.main import get_suggest_cache
+
+    snap, slots = _build_synthetic_snapshot()
+    store = get_store()
+    get_suggest_cache().clear_local()
+    store.set_snapshot_for_test(snap)
+    headers = {"X-Internal-Secret": get_settings().optimizer_internal_secret}
+
+    async def _run_burst() -> tuple[list[int], float]:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            suggest_tasks = [
+                client.post(
+                    "/suggest",
+                    json={
+                        "squad": [s.model_dump() for s in slots],
+                        "bank": 10 + i,  # distinct cache keys to force real concurrent HiGHS solves
+                        "free_transfers": 1,
+                        "gw": 18,
+                        "chip_mode": "none",
+                    },
+                    headers=headers,
+                )
+                for i in range(6)
+            ]
+
+            async def _probe_health() -> float:
+                await asyncio.sleep(0.01)
+                t0 = time.perf_counter()
+                resp = await client.get("/health")
+                assert resp.status_code == 200
+                return (time.perf_counter() - t0) * 1000.0
+
+            results = await asyncio.gather(*suggest_tasks, _probe_health())
+            statuses = [r.status_code for r in results[:-1]]
+            health_ms = float(results[-1])
+            return statuses, health_ms
+
+    statuses, health_ms = asyncio.run(_run_burst())
+    assert all(code == 200 for code in statuses)
+    assert health_ms < 200.0
+

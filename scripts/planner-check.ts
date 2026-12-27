@@ -128,6 +128,33 @@ async function main(): Promise<void> {
     mockPurchase.find((m) => m.id === 20)?.purchasePrice === 55
   );
 
+  const mockWcPurchase = reconstructSquadPurchasePrices({
+    squadIds: [10, 20],
+    transfers: [
+      {
+        elementIn: 10,
+        elementInCost: 75,
+        elementOut: 99,
+        elementOutCost: 70,
+        event: 4,
+        time: "2026-09-12T10:00:00Z",
+      },
+    ],
+    historicalChips: [{ code: "wildcard", event: 10 }],
+    firstEvent: 1,
+    playerPriceMap: new Map([
+      [10, { nowCost: 83, costChangeStart: 8 }],
+      [20, { nowCost: 59, costChangeStart: 4 }],
+    ]),
+  });
+  check(
+    "Wildcard purchase pricing uses current nowCost (never falls back to GW1 price) and selling_price <= nowCost",
+    mockWcPurchase.find((m) => m.id === 10)?.purchasePrice === 83 &&
+      mockWcPurchase.find((m) => m.id === 20)?.purchasePrice === 59 &&
+      calculateSellingPrice(83, 83) <= 83 &&
+      calculateSellingPrice(59, 59) <= 59
+  );
+
   // â”€â”€ 2. Free Transfer Accumulation & WC/FH Preservation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const mkHistRow = (
     event: number,
@@ -3224,23 +3251,32 @@ async function main(): Promise<void> {
         // 5. Multi-GW Roll -> Free 2-Move Next GW Lookahead (`rollIntoNextGwTip`)
         // Construct a clean 1-FT squad with 0 urgent fires and 2 affordable non-owned DGW targets surging in GW+1
         const p3SquadIds = new Set(wcBaseState.squad.map((s) => s.player.id));
+        const p3OwnedClubIds = new Set(
+          wcBaseState.squad.map((s) => s.player.team.id)
+        );
         const dgwCandA = dataset.players.find(
           (p) =>
             !p3SquadIds.has(p.id) &&
+            !p3OwnedClubIds.has(p.team.id) &&
             p.position.id === 3 &&
             p.status === "a" &&
+            p.minutes >= 900 &&
             (p.chanceOfPlaying === null || p.chanceOfPlaying >= 100) &&
-            p.nowCost <= 75
+            p.tacticalProfile?.trajectory !== "dropped_risk" &&
+            p.nowCost <= 65
         );
         const dgwCandB = dataset.players.find(
           (p) =>
             !p3SquadIds.has(p.id) &&
+            !p3OwnedClubIds.has(p.team.id) &&
             p.id !== dgwCandA?.id &&
             p.position.id === 2 &&
             p.status === "a" &&
+            p.minutes >= 900 &&
             (p.chanceOfPlaying === null || p.chanceOfPlaying >= 100) &&
+            p.tacticalProfile?.trajectory !== "dropped_risk" &&
             p.team.id !== dgwCandA?.team.id &&
-            p.nowCost <= 55
+            p.nowCost <= 50
         );
         if (dgwCandA && dgwCandB) {
           const boostedTeamFixtures: typeof dataset.teamFixtures = {};
@@ -3263,6 +3299,11 @@ async function main(): Promise<void> {
             if (p.id === dgwCandA.id || p.id === dgwCandB.id) {
               return {
                 ...p,
+                rotationRisk: "low" as const,
+                rotationRiskByGw: {
+                  ...p.rotationRiskByGw,
+                  [p3NextGw]: "low" as const,
+                },
                 xptsByGw: {
                   ...p.xptsByGw,
                   [p3Gw]: 0,
@@ -3273,11 +3314,16 @@ async function main(): Promise<void> {
               };
             }
             if (p3SquadIds.has(p.id)) {
-              // Ensure healthy 0-fire squad so Roll Lookahead is eligible
+              // Ensure healthy 0-fire squad (nailed low-risk starters) so Roll Lookahead is eligible
               return {
                 ...p,
                 status: "a" as const,
                 chanceOfPlaying: 100,
+                rotationRisk: "low" as const,
+                xptsByGw: {
+                  ...p.xptsByGw,
+                  [p3Gw]: Math.max(p.xptsByGw[p3Gw] ?? 0, 5.2),
+                },
               };
             }
             return p;

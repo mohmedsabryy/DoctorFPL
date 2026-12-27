@@ -70,7 +70,8 @@ class PlayerConsensusSignal:
     buy_priority: float  # 0.0..2.2 (priority bonus for INCOMING purchases)
     sell_priority: float  # 0.0..1.8 (priority bonus for SELLING owned players)
     is_protected_core: bool  # True -> Do-Not-Sell Shield when fit & green schedule!
-    is_elite_buy_eligible: bool  # True -> Trusted by Top 1K / Experts (anti-obscure gate!)
+    is_elite_buy_eligible: bool  # True -> Active Top 1K / Expert starter trust (anti-obscure + anti-bench/dump gate!)
+    benched_by_top1k: bool  # True -> Owned by Top 1K mostly as bench fodder (EO / own < 0.50)
     returning_starter_signal: bool  # True -> Returning fit starter (e.g. Joao Pedro)
     elite_dumping: bool  # True -> Active elite exit
 
@@ -408,25 +409,20 @@ def build_elite_consensus(
             or (pos_id == 1 and now_cost >= 45)
         )
 
-        # Outfielders benched by Top 1K (e.g. Muharemovic 79% owned / 19% EO).
-        # NEVER flag Goalkeepers (backup GKs naturally sit on the bench!).
+        # Outfielders benched by Top 1K (e.g. Muharemovic 79% owned / 19% EO, Silva 66% / 25% EO).
+        # Never mark backup GKs as sell-priority benched_by_top1k (handled separately on incoming GK gate).
         benched_by_top1k = (
             pos_id != 1
             and has_top1k
-            and t1k_own >= 0.30
-            and (t1k_eo / max(0.01, t1k_own)) < 0.45
+            and t1k_own >= 0.20
+            and (t1k_eo / max(0.01, t1k_own)) < 0.50
         )
 
         # ── GW+1 LIVE NET TRANSFERS & BREAKOUT TREND RADAR ──
-        # Strictly uses `live_net = transfers_in_event - transfers_out_event` (never raw IN!).
-        # Any player experiencing net selling (`live_net < 0`) is NEVER given a green light to buy!
-        # Anti-Casual-Trap Guard: a low-ownership casual knee-jerk (e.g. 0.1% Top 1K, 0% Stars,
-        # +16k casuals) must NEVER bypass the Elite Buy Gate! Pre-deadline breakouts require EITHER:
-        #   a) real elite foothold (>=3% Top 1K or Exclusive Stars) + >=10k net & 2.0x buy/sell ratio, OR
-        #   b) undeniable massive market wave (>=35k net & 2.5x ratio on an established-price player).
+        # Net transfers are a SOFT momentum/dump signal — NEVER a hard cliff banning quality starters
+        # (like Wirtz, Palmer, Gross, Szoboszlai) just because `live_net < 0`!
         buy_sell_ratio = (tin / max(1, tout)) if tin > 0 else 0.0
-        has_positive_net_market = live_net >= 0
-        has_elite_foothold = (t1k_own >= 0.03) or (s_own >= 0.03)
+        has_elite_foothold = (t1k_eo >= 0.03) or (t1k_own >= 0.03 and not benched_by_top1k) or (s_own >= 0.04)
         is_strong_live_comeback = (
             is_fit and live_net >= 35_000 and buy_sell_ratio >= 2.5 and is_established_price
         )
@@ -435,48 +431,37 @@ def build_elite_consensus(
             or is_strong_live_comeback
         )
 
-        # ── OUTPUT A: ELITE BUY ELIGIBILITY (Anti-Obscure Rule + Strict Net Transfers >= 0 Gate) ──
-        # Blocks obscure <5% players, casual knee-jerks (<3% Top-1K/Stars & <35k net like Maddison),
-        # AND players currently being net-sold (`live_net < 0`, e.g. Szoboszlai, Isak, Barry, Gibbs-White)!
-        is_elite_buy_eligible = (
-            is_fit
-            and has_positive_net_market
-            and (
-                (t1k_own >= 0.05)
-                or (s_own >= 0.05)
-                or (elite_trend >= 0.015 and (t1k_own >= 0.02 or s_own >= 0.02))
-                or (s_net_raw >= 4)
-                or (t1k_b >= max(6, int(0.015 * top1k_diff_cnt)) and t1k_b > t1k_s)
-                or is_live_breakout
-            )
+        # ── OUTPUT D (computed early): PROTECTED CORE (The Haaland / Palmer / Wirtz Shield!) ──
+        # 1) Mega-Template Shield: >=70% Top-1K fit starters (Haaland, Wirtz, De Cuyper, Gross)
+        #    keep protection even during brief casual panic waves after a single rest cameo!
+        # 2) Active Elite Core: requires >=10% elite ownership so obscure 1%-3% players never lock.
+        mega_template_core = (
+            t1k_own >= 0.70
+            and t1k_trend >= -0.05
+            and not benched_by_top1k
+            and live_net >= -35_000
         )
-
-        # ── OUTPUT B: ELITE BUY PRIORITY (0.0 .. 2.2) — Top 1K + Stars + GW+1 Live Net Trend ──
-        buy_priority = 0.0
-        if is_fit and is_elite_buy_eligible and not benched_by_top1k:
-            is_mega_template = t1k_own >= 0.70 and t1k_trend >= -0.02
-            # 1) Strongest signal: Top 1K + Exclusive Stars net buying in latest GW (+0.0 .. +1.45)
-            if elite_trend > 0.005:
-                buy_priority += _clamp(elite_trend / 0.09, 0.0, 1.45)
-            # 2) Active Top-1K starting trust (including 70%+ mega-templates like Haaland!)
-            if (elite_trend >= -0.005 or is_mega_template) and elite_active_own >= 0.15:
-                buy_priority += _clamp((elite_active_own - 0.12) * 0.85, 0.0, 0.65)
-            # 3) Fresh Pre-Deadline GW+1 Live Net Transfer Momentum (+0.0 .. +0.80)
-            if live_net >= 5_000 and (elite_trend >= -0.005 or is_strong_live_comeback or is_mega_template):
-                live_boost = math.log1p((live_net - 4_000) / 10_000.0) / math.log1p(7.0)
-                ratio_mult = 1.15 if buy_sell_ratio >= 3.0 else (1.0 if buy_sell_ratio >= 1.8 else 0.70)
-                buy_priority += _clamp(live_boost * 0.72 * ratio_mult, 0.0, 0.80)
-            # Cool down if elites are net selling AND there is NO strong comeback / mega-template status
-            if elite_trend < -0.005 and not is_strong_live_comeback and not is_mega_template:
-                buy_priority = 0.0
-        buy_priority = round(_clamp(buy_priority, 0.0, 2.20), 3)
+        actively_bought_by_elites = elite_own >= 0.10 and not benched_by_top1k and (
+            (elite_trend >= 0.018 and t1k_s <= max(3, t1k_b // 3))
+            or (t1k_b >= max(10, int(0.02 * top1k_diff_cnt)) and t1k_s <= max(2, t1k_b // 5))
+            or (s_net_raw >= 6 and elite_trend >= 0.008)
+        )
+        trusted_elite_core = (
+            elite_active_own >= 0.32
+            and elite_trend >= -0.015
+            and live_net >= -25_000
+            and not benched_by_top1k
+        )
+        is_protected_core = is_fit and (
+            mega_template_core or actively_bought_by_elites or trusted_elite_core
+        )
 
         # ── OUTPUT C: ELITE SELL PRIORITY (0.0 .. 1.8) — tells MILP who to upgrade FIRST ──
         is_mega_template_held = (
             t1k_own >= 0.70
             and t1k_trend >= -0.02
             and not benched_by_top1k
-            and live_net >= 0
+            and live_net >= -35_000
         )
         sell_priority = 0.0
         if not is_strong_live_comeback and not is_mega_template_held:
@@ -485,47 +470,83 @@ def build_elite_consensus(
             # Only penalize benched_by_top1k if the market isn't actively buying them for GW+1!
             if benched_by_top1k and elite_trend <= 0.0 and live_net < 3_000:
                 sell_priority += 0.45
-            if live_net <= -10_000 and elite_trend <= 0.0:
-                live_sell = math.log1p((abs(live_net) - 8_000) / 15_000.0) / math.log1p(5.0)
+            if live_net <= -15_000 and elite_trend <= 0.0 and not is_protected_core:
+                live_sell = math.log1p((abs(live_net) - 10_000) / 15_000.0) / math.log1p(5.0)
                 sell_priority += _clamp(live_sell * 0.55, 0.0, 0.55)
             if s_net_raw <= -4 and elite_trend < 0.0:
                 sell_priority += 0.30
         sell_priority = round(_clamp(sell_priority, 0.0, 1.80), 3)
 
-        elite_dumping = sell_priority >= 0.55 or (live_net <= -15_000 and elite_trend <= 0.0)
-
-        # ── OUTPUT D: PROTECTED CORE (The Haaland / Palmer Rule — Do-Not-Sell Shield!) ──
-        # 1) Mega-Template Shield: >=70% Top-1K fit starters (Haaland, De Cuyper, Groß, Wirtz, etc.)
-        #    NEVER lose protection because 3-5 experts moved off them!
-        # 2) Active Elite Core: requires >=10% elite ownership so obscure 1%-3% players
-        #    (Anthony, Branthwaite, Hume) NEVER receive a +7.50 Do-Not-Sell Shield!
-        mega_template_core = (
-            t1k_own >= 0.70
-            and t1k_trend >= -0.05
-            and not benched_by_top1k
-            and live_net >= -25_000
+        is_severe_live_dump = (
+            live_net <= -35_000 and buy_sell_ratio < 0.45 and not is_protected_core
         )
-        actively_bought_by_elites = elite_own >= 0.10 and (
-            (elite_trend >= 0.018 and sell_priority < 0.10)
-            or (t1k_b >= max(10, int(0.02 * top1k_diff_cnt)) and t1k_s <= max(2, t1k_b // 5))
-            or (s_net_raw >= 6 and elite_trend >= 0.008)
-        )
-        trusted_elite_core = (
-            elite_active_own >= 0.32
-            and elite_trend >= -0.015
-            and live_net >= -20_000
-            and not benched_by_top1k
-        )
-        is_protected_core = is_fit and (
-            mega_template_core or actively_bought_by_elites or trusted_elite_core
+        elite_dumping = (
+            sell_priority >= 0.55
+            or is_severe_live_dump
+            or (live_net <= -20_000 and elite_trend < -0.005 and not is_protected_core)
         )
 
-        # Returning fit starter detector for Layer-1 xMins (e.g. Joao Pedro: +24 Top, +29 Stars, +63k live!)
-        returning_starter_signal = is_fit and (
+        # ── OUTPUT A: ELITE BUY ELIGIBILITY (Active Top-1K EO Gate + Anti-Bench / Anti-Dump) ──
+        # 1) NO hard `live_net >= 0` cliff! High-EO / Protected Core template stars (Palmer, Wirtz,
+        #    Gross, Szoboszlai) remain eligible even on modest negative net transfers.
+        # 2) Gate on ACTIVE starting EO (`t1k_eo`), NOT raw bench ownership (`t1k_own` / `star_own`)
+        #    so bench-only players (Bogle 0.6% EO, Egan 0.0% EO) do not masquerade as elite starters.
+        # 3) Explicitly EXCLUDE `benched_by_top1k` (Muharemovic, Silva), `elite_dumping` (Isak,
+        #    Tavernier, Evanilson), and players actively sold by Top 1K (`sell_priority >= 0.25` or
+        #    heavy one-way Top-1K exit like Hill +1/-11 or Trafford +0/-12).
+        is_one_way_top1k_exit = (
+            t1k_s >= 8 and t1k_s >= 3 * max(1, t1k_b) and not is_strong_live_comeback and not is_protected_core
+        )
+        has_active_elite_starting_trust = (
+            (t1k_eo >= 0.05)
+            or is_protected_core
+            or (elite_trend >= 0.015 and (t1k_eo >= 0.02 or (not has_top1k and s_own >= 0.05)))
+            or (s_net_raw >= 4 and (t1k_eo >= 0.02 or not has_top1k))
+            or (t1k_b >= max(6, int(0.015 * top1k_diff_cnt)) and t1k_b > t1k_s)
+            or is_live_breakout
+        )
+        is_excluded_sell_or_bench = (
+            benched_by_top1k
+            or elite_dumping
+            or sell_priority >= 0.25
+            or is_one_way_top1k_exit
+        )
+        has_zero_season_mins = "minutes" in p and int(p.get("minutes") or 0) == 0 and t1k_eo < 0.02
+        is_elite_buy_eligible = (
+            is_fit
+            and not has_zero_season_mins
+            and has_active_elite_starting_trust
+            and not is_excluded_sell_or_bench
+        )
+
+        # ── OUTPUT B: ELITE BUY PRIORITY (0.0 .. 2.2) — Soft Tie-Breaker (Top 1K + Stars + Live Net) ──
+        buy_priority = 0.0
+        if is_fit and is_elite_buy_eligible and not benched_by_top1k:
+            is_mega_template = t1k_own >= 0.70 and t1k_trend >= -0.02
+            # 1) Strongest signal: Top 1K + Exclusive Stars net buying in latest GW (+0.0 .. +1.45)
+            if elite_trend > 0.005:
+                buy_priority += _clamp(elite_trend / 0.09, 0.0, 1.45)
+            # 2) Active Top-1K starting trust (including mega-templates like Haaland, Wirtz, Gross!)
+            if (elite_trend >= -0.005 or is_mega_template or is_protected_core) and elite_active_own >= 0.15:
+                buy_priority += _clamp((elite_active_own - 0.12) * 0.85, 0.0, 0.65)
+            # 3) Soft GW+1 Live Net Transfer Momentum tie-breaker (+0.0 .. +0.75 when positive; gentle cool-down if negative)
+            if live_net >= 5_000 and (elite_trend >= -0.005 or is_strong_live_comeback or is_mega_template):
+                live_boost = math.log1p((live_net - 4_000) / 10_000.0) / math.log1p(7.0)
+                ratio_mult = 1.15 if buy_sell_ratio >= 3.0 else (1.0 if buy_sell_ratio >= 1.8 else 0.70)
+                buy_priority += _clamp(live_boost * 0.72 * ratio_mult, 0.0, 0.75)
+            elif live_net <= -15_000 and not is_protected_core:
+                buy_priority *= 0.65
+            # Cool down if elites are net selling AND there is NO strong comeback / protected-core status
+            if elite_trend < -0.005 and not is_strong_live_comeback and not is_mega_template and not is_protected_core:
+                buy_priority = 0.0
+        buy_priority = round(_clamp(buy_priority, 0.0, 2.20), 3)
+
+        # Returning fit starter detector for Layer-1 xMins (strict: requires verified active surge)
+        returning_starter_signal = is_fit and not benched_by_top1k and (
             (elite_trend >= 0.04)
             or (s_net_raw >= 6 and s_own >= 0.10)
             or (t1k_active_trust >= 0.15 and t1k_trend >= 0.0)
-            or (live_net >= 25_000 and is_established_price and sel_pct >= 8.0)
+            or (live_net >= 25_000 and buy_sell_ratio >= 2.5 and is_established_price and sel_pct >= 8.0)
         )
 
         sig = PlayerConsensusSignal(
@@ -546,6 +567,7 @@ def build_elite_consensus(
             sell_priority=sell_priority,
             is_protected_core=is_protected_core,
             is_elite_buy_eligible=is_elite_buy_eligible,
+            benched_by_top1k=benched_by_top1k,
             returning_starter_signal=returning_starter_signal,
             elite_dumping=elite_dumping,
         )
@@ -556,11 +578,14 @@ def build_elite_consensus(
             or buy_priority > 0.0
             or sell_priority > 0.0
             or is_protected_core
+            or benched_by_top1k
+            or elite_dumping
             or elite_own >= 0.02
             or t1k_own >= 0.02
         ):
             compact_store[str(pid)] = {
                 "t1k": round(t1k_own, 3),
+                "teo": round(t1k_eo, 3),
                 "so": round(s_own, 3),
                 "eo": round(elite_own, 3),
                 "ao": round(elite_active_own, 3),
@@ -569,6 +594,7 @@ def build_elite_consensus(
                 "sp": sell_priority,
                 "pc": is_protected_core,
                 "el": is_elite_buy_eligible,
+                "btk": benched_by_top1k,
                 "dm": elite_dumping,
                 "ln": live_net,
             }

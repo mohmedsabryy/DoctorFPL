@@ -220,3 +220,7 @@ class HealthResponse(BaseModel):
     horizon_gws: list[int]
     players_loaded: int
     local_redis_connected: bool
+    max_concurrent_solves: int = 2
+    blacklisted_count: int = 0
+    xmins_overrides_count: int = 0
+    cache_entries: int = 0

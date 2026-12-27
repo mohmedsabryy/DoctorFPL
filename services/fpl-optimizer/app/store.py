@@ -8,11 +8,13 @@ ALL `uvicorn` workers refresh simultaneously within <50ms when a new version act
 
 from __future__ import annotations
 
+import json
 import logging
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import Any
+from pathlib import Path
+from typing import Any, Callable
 
 import redis
 
@@ -28,6 +30,7 @@ logger = logging.getLogger(__name__)
 
 XPTS_ACTIVE_VERSION_SETTING = "xpts_active_version_v1"
 ELITE_CONSENSUS_SETTING = "elite_consensus_snapshot_v1"
+ADMIN_OVERRIDES_SETTING = "admin_overrides_v1"
 DEFAULT_WEIGHTS: tuple[float, ...] = (1.0, 0.88, 0.76, 0.65, 0.54, 0.44)
 DOCTOR_SUGGEST_WINDOW_GWS = 3
 
@@ -74,7 +77,10 @@ class PlayerRecord:
     selected_by_percent: float
     doctor_note: str | None
     gw_data: dict[int, PlayerGwData] = field(default_factory=dict)
+    season_mins: int = 0
+    mins_last_4_gws: int = 0
     top1k_own: float = 0.0
+    top1k_eo: float = 0.0
     star_own: float = 0.0
     elite_own: float = 0.0
     elite_active_own: float = 0.0
@@ -84,8 +90,11 @@ class PlayerRecord:
     live_net_transfers: int = 0
     is_protected_core: bool = False
     is_elite_buy_eligible: bool = True
+    benched_by_top1k: bool = False
     elite_hold_protected: bool = False
     elite_dumping: bool = False
+    admin_blacklisted: bool = False
+    admin_ruled_out_gw0: bool = False
 
     def gw(self, gw_id: int) -> PlayerGwData:
         hit = self.gw_data.get(gw_id)
@@ -128,11 +137,183 @@ class OptimizerSnapshot:
     team_short_by_id: dict[int, str]
     loaded_at_ts: float
     has_elite_consensus: bool = False
+    blacklisted_player_ids: frozenset[int] = field(default_factory=frozenset)
+    xmins_overrides_count: int = 0
 
 
-def load_snapshot_from_db(requested_version: str | None = None) -> OptimizerSnapshot:
-    """Fetches active precomputed `player_xpts` + `players` + `overrides` from Postgres once."""
+def _load_admin_overrides_file(path_str: str) -> tuple[set[int], dict[int, dict[str, Any]]]:
+    """Reads hot-reloadable `admin_overrides.json` (`blacklist` & `xmins_override`)."""
+    blacklist: set[int] = set()
+    xmins_ov: dict[int, dict[str, Any]] = {}
+    try:
+        path = Path(path_str)
+        if not path.is_file():
+            return blacklist, xmins_ov
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict):
+            return blacklist, xmins_ov
+        raw_bl = raw.get("blacklist") or []
+        if isinstance(raw_bl, list):
+            for item in raw_bl:
+                try:
+                    pid = int(item)
+                    if pid > 0:
+                        blacklist.add(pid)
+                except (TypeError, ValueError):
+                    continue
+        raw_xm = raw.get("xmins_override") or {}
+        if isinstance(raw_xm, dict):
+            for k, v in raw_xm.items():
+                try:
+                    pid = int(k)
+                except (TypeError, ValueError):
+                    continue
+                if isinstance(v, (int, float)):
+                    xmins_ov[pid] = {
+                        "gameweek_id": None,
+                        "override_xmins": max(0.0, min(90.0, float(v))),
+                        "rotation_flag": "high" if float(v) <= 0.0 else None,
+                        "doctor_note": None,
+                    }
+                elif isinstance(v, dict):
+                    raw_m = v.get("xmins", v.get("override_xmins"))
+                    raw_gw = v.get("gw", v.get("gameweek_id"))
+                    xmins_ov[pid] = {
+                        "gameweek_id": int(raw_gw) if raw_gw is not None else None,
+                        "override_xmins": (
+                            max(0.0, min(90.0, float(raw_m)))
+                            if raw_m is not None
+                            else None
+                        ),
+                        "rotation_flag": v.get("rotation_flag"),
+                        "doctor_note": v.get("note", v.get("doctor_note")),
+                    }
+    except Exception as exc:
+        logger.warning("Failed reading admin_overrides file (%s): %s", path_str, exc)
+    return blacklist, xmins_ov
+
+
+def _apply_live_xmins_override(
+    gd: PlayerGwData,
+    *,
+    override_xmins: float | None,
+    rotation_flag: str | None,
+) -> PlayerGwData:
+    """Applies an admin `xmins_override` instantaneously onto a precomputed `PlayerGwData` row."""
+    new_risk = (
+        str(rotation_flag)
+        if rotation_flag in ("low", "medium", "high")
+        else gd.rotation_risk
+    )
+    if override_xmins is None:
+        if new_risk == gd.rotation_risk:
+            return gd
+        return PlayerGwData(
+            gameweek_id=gd.gameweek_id,
+            fixtures_count=gd.fixtures_count,
+            xpts=gd.xpts,
+            expected_minutes=gd.expected_minutes,
+            avg_mins_per_fixture=gd.avg_mins_per_fixture,
+            rotation_risk=new_risk,
+            cs_prob=gd.cs_prob,
+            goal_prob=gd.goal_prob,
+            expected_goals=gd.expected_goals,
+            expected_assists=gd.expected_assists,
+            defcon_pts=gd.defcon_pts,
+            bonus_pts=gd.bonus_pts,
+            avg_fdr=gd.avg_fdr,
+            is_green_fixture=gd.is_green_fixture,
+            is_red_fixture=gd.is_red_fixture,
+            congestion_flag=gd.congestion_flag,
+        )
+
+    ov_m = max(0.0, min(90.0, float(override_xmins)))
+    if ov_m <= 0.0 or gd.fixtures_count <= 0:
+        return PlayerGwData(
+            gameweek_id=gd.gameweek_id,
+            fixtures_count=gd.fixtures_count,
+            xpts=0.0,
+            expected_minutes=0.0,
+            avg_mins_per_fixture=0.0,
+            rotation_risk=str(rotation_flag) if rotation_flag in ("low", "medium", "high") else "high",
+            cs_prob=0.0,
+            goal_prob=0.0,
+            expected_goals=0.0,
+            expected_assists=0.0,
+            defcon_pts=0.0,
+            bonus_pts=0.0,
+            avg_fdr=gd.avg_fdr,
+            is_green_fixture=gd.is_green_fixture,
+            is_red_fixture=gd.is_red_fixture,
+            congestion_flag=gd.congestion_flag,
+        )
+
+    target_tot_mins = round(ov_m * gd.fixtures_count, 1)
+    # Idempotent if pipeline already precomputed with this exact override
+    if abs(gd.avg_mins_per_fixture - ov_m) <= 3.5 and gd.xpts > 0.0:
+        if new_risk == gd.rotation_risk:
+            return gd
+        return PlayerGwData(
+            gameweek_id=gd.gameweek_id,
+            fixtures_count=gd.fixtures_count,
+            xpts=gd.xpts,
+            expected_minutes=gd.expected_minutes,
+            avg_mins_per_fixture=gd.avg_mins_per_fixture,
+            rotation_risk=new_risk,
+            cs_prob=gd.cs_prob,
+            goal_prob=gd.goal_prob,
+            expected_goals=gd.expected_goals,
+            expected_assists=gd.expected_assists,
+            defcon_pts=gd.defcon_pts,
+            bonus_pts=gd.bonus_pts,
+            avg_fdr=gd.avg_fdr,
+            is_green_fixture=gd.is_green_fixture,
+            is_red_fixture=gd.is_red_fixture,
+            congestion_flag=gd.congestion_flag,
+        )
+
+    if gd.avg_mins_per_fixture >= 10.0 and gd.xpts > 0.0:
+        ratio = max(0.10, min(1.60, ov_m / gd.avg_mins_per_fixture))
+        new_xpts = round(gd.xpts * ratio, 2)
+        new_cs = round(min(0.65, gd.cs_prob * (1.0 if ov_m >= 60.0 else ratio * 0.65)), 3)
+        new_gp = round(min(0.85, gd.goal_prob * ratio), 3)
+    else:
+        # Player previously had ~0 xMins/xP and Admin marked them fit/starting
+        new_xpts = round(max(1.5, (ov_m / 90.0) * 3.8 * gd.fixtures_count), 2)
+        new_cs = round(0.22 if ov_m >= 60.0 else 0.0, 3)
+        new_gp = round(0.15 * (ov_m / 90.0), 3)
+
+    if rotation_flag not in ("low", "medium", "high"):
+        new_risk = "low" if ov_m >= 72.0 else ("medium" if ov_m >= 50.0 else "high")
+    return PlayerGwData(
+        gameweek_id=gd.gameweek_id,
+        fixtures_count=gd.fixtures_count,
+        xpts=new_xpts,
+        expected_minutes=target_tot_mins,
+        avg_mins_per_fixture=round(ov_m, 1),
+        rotation_risk=new_risk,
+        cs_prob=new_cs,
+        goal_prob=new_gp,
+        expected_goals=round(gd.expected_goals * (ov_m / max(15.0, gd.avg_mins_per_fixture)), 3),
+        expected_assists=round(gd.expected_assists * (ov_m / max(15.0, gd.avg_mins_per_fixture)), 3),
+        defcon_pts=gd.defcon_pts,
+        bonus_pts=gd.bonus_pts,
+        avg_fdr=gd.avg_fdr,
+        is_green_fixture=gd.is_green_fixture,
+        is_red_fixture=gd.is_red_fixture,
+        congestion_flag=gd.congestion_flag,
+    )
+
+
+def load_snapshot_from_db(
+    requested_version: str | None = None,
+    *,
+    settings: Settings | None = None,
+) -> OptimizerSnapshot:
+    """Fetches active precomputed `player_xpts` + `players` + hot-reloadable admin overrides."""
     t0 = time.perf_counter()
+    cfg = settings or get_settings()
+    file_blacklist, file_xmins_ov = _load_admin_overrides_file(cfg.admin_overrides_path)
     with get_db_conn(direct=False) as conn:
         with conn.cursor() as cur:
             data_version = requested_version
@@ -168,24 +349,98 @@ def load_snapshot_from_db(requested_version: str | None = None) -> OptimizerSnap
             cur.execute(
                 """
                 SELECT id, "webName", "webNameAr", "teamId", "positionId",
-                       "nowCost", status, "chanceOfPlaying", "selectedByPercent"
+                       "nowCost", status, "chanceOfPlaying", "selectedByPercent", minutes
                 FROM players
                 """
             )
             player_rows = list(cur.fetchall())
 
+            # Recent 4-GW minutes per player for anti-cameo guards
             cur.execute(
                 """
-                SELECT player_id, gameweek_id, doctor_note
+                SELECT s."playerId", SUM(s.minutes) AS mins_l4
+                FROM player_gameweek_stats s
+                WHERE s."gameweekId" >= GREATEST(
+                    1,
+                    COALESCE(
+                        %s,
+                        (SELECT COALESCE(MAX("gameweekId"), 17) + 1 FROM player_gameweek_stats)
+                    ) - 4
+                )
+                GROUP BY s."playerId"
+                """,
+                (base_gw,),
+            )
+            mins_l4_by_pid = {int(r["playerId"]): int(r["mins_l4"] or 0) for r in cur.fetchall()}
+
+            cur.execute(
+                """
+                SELECT player_id, gameweek_id, override_xmins, rotation_flag, doctor_note
                 FROM player_xmins_overrides
                 """
             )
+            db_xmins_ov: dict[int, dict[str, Any]] = {}
             notes_by_pid: dict[int, str] = {}
             for ov in cur.fetchall():
+                ov_pid = int(ov["player_id"])
                 note = ov.get("doctor_note")
                 ov_gw = ov.get("gameweek_id")
                 if note and (ov_gw is None or base_gw is None or int(ov_gw) >= base_gw):
-                    notes_by_pid[int(ov["player_id"])] = str(note)
+                    notes_by_pid[ov_pid] = str(note)
+                db_xmins_ov[ov_pid] = {
+                    "gameweek_id": int(ov_gw) if ov_gw is not None else None,
+                    "override_xmins": (
+                        float(ov["override_xmins"])
+                        if ov.get("override_xmins") is not None
+                        else None
+                    ),
+                    "rotation_flag": ov.get("rotation_flag"),
+                    "doctor_note": str(note) if note else None,
+                }
+
+            # Optional DB-backed `admin_overrides_v1` JSON setting (merged with admin_overrides.json)
+            db_blacklist: set[int] = set()
+            cur.execute(
+                "SELECT value FROM site_settings WHERE key = %s",
+                (ADMIN_OVERRIDES_SETTING,),
+            )
+            admin_ov_row = cur.fetchone()
+            if admin_ov_row and isinstance(admin_ov_row.get("value"), dict):
+                val = admin_ov_row["value"]
+                for item in val.get("blacklist") or []:
+                    try:
+                        pid_bl = int(item)
+                        if pid_bl > 0:
+                            db_blacklist.add(pid_bl)
+                    except (TypeError, ValueError):
+                        continue
+                raw_db_xm = val.get("xmins_override") or {}
+                if isinstance(raw_db_xm, dict):
+                    for k, v in raw_db_xm.items():
+                        try:
+                            pid_xm = int(k)
+                        except (TypeError, ValueError):
+                            continue
+                        if isinstance(v, (int, float)):
+                            db_xmins_ov[pid_xm] = {
+                                "gameweek_id": None,
+                                "override_xmins": max(0.0, min(90.0, float(v))),
+                                "rotation_flag": "high" if float(v) <= 0.0 else None,
+                                "doctor_note": None,
+                            }
+                        elif isinstance(v, dict):
+                            raw_m = v.get("xmins", v.get("override_xmins"))
+                            raw_gw = v.get("gw", v.get("gameweek_id"))
+                            db_xmins_ov[pid_xm] = {
+                                "gameweek_id": int(raw_gw) if raw_gw is not None else None,
+                                "override_xmins": (
+                                    max(0.0, min(90.0, float(raw_m)))
+                                    if raw_m is not None
+                                    else None
+                                ),
+                                "rotation_flag": v.get("rotation_flag"),
+                                "doctor_note": v.get("note", v.get("doctor_note")),
+                            }
 
             cur.execute(
                 "SELECT value FROM site_settings WHERE key = %s",
@@ -249,6 +504,30 @@ def load_snapshot_from_db(requested_version: str | None = None) -> OptimizerSnap
     sorted_gws = tuple(sorted(horizon_gws_list or all_gws))
     resolved_base_gw = base_gw if base_gw is not None else sorted_gws[0]
 
+    # Merge admin overrides: file (`admin_overrides.json`) overrides DB defaults so local hot-edits win cleanly
+    blacklisted_ids: frozenset[int] = frozenset(db_blacklist | file_blacklist)
+    merged_xmins_ov: dict[int, dict[str, Any]] = {**db_xmins_ov, **file_xmins_ov}
+    ruled_out_gw0_pids: set[int] = set()
+    for ov_pid, ov_spec in merged_xmins_ov.items():
+        if ov_spec.get("doctor_note"):
+            notes_by_pid[ov_pid] = str(ov_spec["doctor_note"])
+        ov_gw = ov_spec.get("gameweek_id")
+        ov_mins = ov_spec.get("override_xmins")
+        ov_flag = ov_spec.get("rotation_flag")
+        player_gws = gw_by_pid.get(ov_pid)
+        if not player_gws:
+            continue
+        target_gws = [int(ov_gw)] if ov_gw is not None else list(player_gws.keys())
+        for g_target in target_gws:
+            if g_target in player_gws:
+                player_gws[g_target] = _apply_live_xmins_override(
+                    player_gws[g_target],
+                    override_xmins=ov_mins,
+                    rotation_flag=ov_flag,
+                )
+                if g_target == resolved_base_gw and ov_mins is not None and float(ov_mins) <= 0.0:
+                    ruled_out_gw0_pids.add(ov_pid)
+
     players_by_id: dict[int, PlayerRecord] = {}
     by_pos_lists: dict[int, list[PlayerRecord]] = {1: [], 2: [], 3: [], 4: []}
     for p in player_rows:
@@ -272,7 +551,10 @@ def load_snapshot_from_db(requested_version: str | None = None) -> OptimizerSnap
             selected_by_percent=float(p["selectedByPercent"] or 0.0),
             doctor_note=notes_by_pid.get(pid),
             gw_data=gw_by_pid.get(pid, {}),
+            season_mins=int(p.get("minutes") or 0),
+            mins_last_4_gws=mins_l4_by_pid.get(pid, 0),
             top1k_own=float(cons.get("t1k") if cons.get("t1k") is not None else (cons.get("eo") or 0.0)),
+            top1k_eo=float(cons.get("teo") if cons.get("teo") is not None else (cons.get("ao") or cons.get("t1k") or 0.0)),
             star_own=float(cons.get("so") or 0.0),
             elite_own=float(cons.get("eo") or 0.0),
             elite_active_own=float(cons.get("ao") or cons.get("eo") or 0.0),
@@ -281,9 +563,12 @@ def load_snapshot_from_db(requested_version: str | None = None) -> OptimizerSnap
             elite_sell_priority=float(cons.get("sp") or 0.0),
             live_net_transfers=int(cons.get("ln") or 0),
             is_protected_core=is_pc,
-            is_elite_buy_eligible=is_elig,
+            is_elite_buy_eligible=is_elig and (pid not in blacklisted_ids),
+            benched_by_top1k=bool(cons.get("btk", False)),
             elite_hold_protected=is_pc,
             elite_dumping=bool(cons.get("dm", False)),
+            admin_blacklisted=(pid in blacklisted_ids),
+            admin_ruled_out_gw0=(pid in ruled_out_gw0_pids),
         )
         players_by_id[pid] = rec
         if pos in by_pos_lists:
@@ -292,10 +577,12 @@ def load_snapshot_from_db(requested_version: str | None = None) -> OptimizerSnap
     players_by_pos = {pos: tuple(lst) for pos, lst in by_pos_lists.items()}
     elapsed = round((time.perf_counter() - t0) * 1000.0, 1)
     logger.info(
-        "Loaded In-Memory Snapshot version=%s base_gw=%s players=%s in %sms",
+        "Loaded In-Memory Snapshot version=%s base_gw=%s players=%s blacklisted=%s xmins_ov=%s in %sms",
         data_version,
         resolved_base_gw,
         len(players_by_id),
+        len(blacklisted_ids),
+        len(merged_xmins_ov),
         elapsed,
     )
     return OptimizerSnapshot(
@@ -307,6 +594,8 @@ def load_snapshot_from_db(requested_version: str | None = None) -> OptimizerSnap
         team_short_by_id=team_short_by_id,
         loaded_at_ts=time.time(),
         has_elite_consensus=has_elite_consensus,
+        blacklisted_player_ids=blacklisted_ids,
+        xmins_overrides_count=len(merged_xmins_ov),
     )
 
 
@@ -323,28 +612,46 @@ class SnapshotStore:
         self._test_mode: bool = False
         self._stop_event = threading.Event()
         self._sub_thread: threading.Thread | None = None
+        self._reload_callbacks: list[Callable[[OptimizerSnapshot], None]] = []
+
+    @property
+    def reload_token(self) -> str | None:
+        return self._loaded_reload_token
+
+    def register_on_reload(self, fn: Callable[[OptimizerSnapshot], None]) -> None:
+        self._reload_callbacks.append(fn)
+
+    def _notify_reload_callbacks(self, snap: OptimizerSnapshot) -> None:
+        for cb in self._reload_callbacks:
+            try:
+                cb(snap)
+            except Exception as exc:
+                logger.debug("Reload callback ignored error: %s", exc)
 
     def load_initial(self, snapshot: OptimizerSnapshot | None = None) -> OptimizerSnapshot:
-        snap = snapshot if snapshot is not None else load_snapshot_from_db()
+        snap = snapshot if snapshot is not None else load_snapshot_from_db(settings=self.settings)
         with self._lock:
             self._snapshot = snap
             self._loaded_reload_token = snap.data_version
             self._test_mode = False
+        self._notify_reload_callbacks(snap)
         self._start_pubsub_listener()
         return snap
 
     def set_snapshot_for_test(self, snapshot: OptimizerSnapshot) -> None:
         with self._lock:
             self._snapshot = snapshot
-            self._loaded_reload_token = snapshot.data_version
+            self._loaded_reload_token = f"{snapshot.data_version}:{int(time.time() * 1000)}"
             self._test_mode = True
+        self._notify_reload_callbacks(snapshot)
 
     def reload(self, requested_version: str | None = None, *, broadcast: bool = False) -> OptimizerSnapshot:
-        snap = load_snapshot_from_db(requested_version)
+        snap = load_snapshot_from_db(requested_version, settings=self.settings)
         reload_token = f"{snap.data_version}:{int(time.time() * 1000)}"
         with self._lock:
             self._snapshot = snap
             self._loaded_reload_token = reload_token
+        self._notify_reload_callbacks(snap)
         if broadcast:
             self.redis_coord.publish_active_version(
                 snap.data_version,

@@ -1,4 +1,12 @@
 {
-  "_comment": "Optional intra-PL loan registry mapping player_id (or web_name + loan_team_short) to parent_fpl_code so loaned players automatically get 0 xMins against their parent club. Also supplemented automatically by FPL news parsing ('ineligible to face') and Admin player_xmins_overrides.",
-  "loans": []
+  "_comment": "Intra-PL loan registry mapping player_id to parent_fpl_code so loaned players automatically get 0 xMins against their parent club across the full horizon. Supplemented automatically by FPL news parsing ('ineligible to face') and Admin player_xmins_overrides.",
+  "loans": [
+    {
+      "player_id": 238,
+      "web_name": "Grealish",
+      "loan_team_short": "EVE",
+      "parent_fpl_code": 43,
+      "parent_short_name": "MCI"
+    }
+  ]
 }

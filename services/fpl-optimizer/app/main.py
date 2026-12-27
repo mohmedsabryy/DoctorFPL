@@ -1,29 +1,36 @@
 """DoctorFPL Python FastAPI + HiGHS MILP Microservice (`127.0.0.1:8001`).
 
 Endpoints:
-- `GET  /health`            — liveness & active In-Memory snapshot metadata
-- `POST /internal/reload`   — secret-protected hot reload + Redis Pub/Sub broadcast
+- `GET  /health`            — liveness, active snapshot metadata, concurrency & cache stats
+- `POST /internal/reload`   — secret-protected hot reload (`player_xpts` + `admin_overrides`) + cache flush
 - `POST /optimize-xi`       — exact legal Starting XI + Captain/VC + Bench Order
-- `POST /suggest-transfers` — Single-Period HiGHS MILP (0..N FT, -4 hit, chip_mode)
+- `POST /suggest-transfers` — Single-Period HiGHS MILP (0..N FT, -4 hit, chip_mode) + 2-tier cache
+- `POST /suggest`           — concise alias for `/suggest-transfers`
 - `POST /evaluate-chips`    — strict threshold Chip Strategy engine (defaults to SAVE)
 
-Design guarantees for 4GB RAM Hetzner VPS:
-- Sync `def` endpoints run inside FastAPI's worker threadpool (never freeze event loop).
-- Per-worker `threading.Semaphore(4)` caps concurrent HiGHS solves cleanly under spike traffic.
+Design guarantees for high-traffic deadline spikes on 4GB RAM Hetzner VPS:
+- 2-tier `/suggest` cache (L1 In-Memory LRU + L2 Local Redis) keyed by
+  `(snapshot_version, reload_token, gw, squad_signature, bank, free_transfers, chip_mode, locked, excluded)`
+  returns repeat clicks in `< 1-3ms` BEFORE acquiring any solver slot.
+- Loop-bound `asyncio.Semaphore(max_concurrent_solves)` calibrated to server vCPUs prevents
+  HiGHS CPU thrashing while `asyncio.to_thread(...)` keeps FastAPI's event loop 100% responsive
+  for `/health`, `/internal/reload`, and cached hits during deadline spikes.
 - Zero Neon Postgres queries during user requests (all reads come from <2MB In-Memory Snapshot).
 - Internal calls secured via constant-time `X-Internal-Secret` verification.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import secrets
-import threading
+import time
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
-from fastapi import Depends, FastAPI, Header, HTTPException, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Response, status
 
+from .cache import SuggestResponseCache, build_suggest_cache_key
 from .config import Settings, get_settings
 from .schemas import (
     EvaluateChipsRequest,
@@ -42,13 +49,53 @@ from .store import SnapshotStore, is_gw_within_suggest_window
 
 logger = logging.getLogger(__name__)
 
-# Cap concurrent MILP solves per uvicorn worker so 2 workers = max 8 parallel HiGHS threads
-_SOLVER_SEMAPHORE = threading.Semaphore(4)
-_STORE = SnapshotStore()
+_SETTINGS = get_settings()
+_STORE = SnapshotStore(_SETTINGS)
+_SUGGEST_CACHE = SuggestResponseCache(
+    _STORE.redis_coord,
+    ttl_sec=_SETTINGS.suggest_cache_ttl_sec,
+    max_l1_entries=_SETTINGS.suggest_cache_max_entries,
+)
+# Automatically flush L1 suggest cache whenever snapshot or admin_overrides hot-reloads!
+_STORE.register_on_reload(lambda _snap: _SUGGEST_CACHE.clear_local())
+
+# Event-loop-safe asyncio semaphore capping concurrent HiGHS solves to server vCPUs
+_SEMAPHORE_BY_LOOP: dict[int, asyncio.Semaphore] = {}
+_SEMAPHORE_ACQUIRE_TIMEOUT_SEC = 2.5
 
 
 def get_store() -> SnapshotStore:
     return _STORE
+
+
+def get_suggest_cache() -> SuggestResponseCache:
+    return _SUGGEST_CACHE
+
+
+def _get_solver_semaphore() -> asyncio.Semaphore:
+    loop = asyncio.get_running_loop()
+    loop_id = id(loop)
+    sem = _SEMAPHORE_BY_LOOP.get(loop_id)
+    if sem is None:
+        limit = get_settings().max_concurrent_solves
+        sem = asyncio.Semaphore(limit)
+        # Keep map tiny across test event-loop recreations
+        if len(_SEMAPHORE_BY_LOOP) > 8:
+            _SEMAPHORE_BY_LOOP.clear()
+        _SEMAPHORE_BY_LOOP[loop_id] = sem
+    return sem
+
+
+async def _acquire_solver_slot() -> asyncio.Semaphore:
+    sem = _get_solver_semaphore()
+    try:
+        await asyncio.wait_for(sem.acquire(), timeout=_SEMAPHORE_ACQUIRE_TIMEOUT_SEC)
+    except asyncio.TimeoutError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="optimizer_busy_retry",
+        ) from exc
+    return sem
 
 
 def verify_internal_secret(
@@ -65,8 +112,10 @@ def verify_internal_secret(
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    # Pre-bind the asyncio semaphore for this uvicorn worker's event loop
+    _get_solver_semaphore()
     try:
-        _STORE.load_initial()
+        await asyncio.to_thread(_STORE.load_initial)
     except Exception as exc:
         logger.warning("Initial snapshot load deferred (%s)", exc)
     yield
@@ -75,7 +124,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title="DoctorFPL Optimizer Microservice",
-    version="2.0.0",
+    version="2.1.0",
     docs_url=None,
     redoc_url=None,
     lifespan=lifespan,
@@ -83,7 +132,11 @@ app = FastAPI(
 
 
 @app.get("/health", response_model=HealthResponse)
-def health_check(store: SnapshotStore = Depends(get_store)) -> HealthResponse:
+async def health_check(
+    store: SnapshotStore = Depends(get_store),
+    cache: SuggestResponseCache = Depends(get_suggest_cache),
+    settings: Settings = Depends(get_settings),
+) -> HealthResponse:
     snap = store._snapshot
     if snap is None:
         return HealthResponse(
@@ -93,6 +146,10 @@ def health_check(store: SnapshotStore = Depends(get_store)) -> HealthResponse:
             horizon_gws=[],
             players_loaded=0,
             local_redis_connected=store.redis_coord.has_local_redis,
+            max_concurrent_solves=settings.max_concurrent_solves,
+            blacklisted_count=0,
+            xmins_overrides_count=0,
+            cache_entries=cache.l1_size,
         )
     return HealthResponse(
         status="ok",
@@ -101,24 +158,33 @@ def health_check(store: SnapshotStore = Depends(get_store)) -> HealthResponse:
         horizon_gws=list(snap.horizon_gws),
         players_loaded=len(snap.players_by_id),
         local_redis_connected=store.redis_coord.has_local_redis,
+        max_concurrent_solves=settings.max_concurrent_solves,
+        blacklisted_count=len(snap.blacklisted_player_ids),
+        xmins_overrides_count=snap.xmins_overrides_count,
+        cache_entries=cache.l1_size,
     )
 
 
 @app.post("/internal/reload", dependencies=[Depends(verify_internal_secret)])
-def internal_reload(
+async def internal_reload(
     body: ReloadRequest | None = None,
     store: SnapshotStore = Depends(get_store),
+    cache: SuggestResponseCache = Depends(get_suggest_cache),
 ) -> dict[str, object]:
     req_ver = body.data_version if body else None
     try:
-        snap = store.reload(req_ver, broadcast=True)
+        snap = await asyncio.to_thread(store.reload, req_ver, broadcast=True)
+        cache.clear_local()
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"reload_failed: {exc}") from exc
     return {
         "ok": True,
         "data_version": snap.data_version,
+        "reload_token": store.reload_token,
         "base_gw": snap.base_gw,
         "players_loaded": len(snap.players_by_id),
+        "blacklisted_count": len(snap.blacklisted_player_ids),
+        "xmins_overrides_count": snap.xmins_overrides_count,
     }
 
 
@@ -127,12 +193,12 @@ def internal_reload(
     response_model=OptimizeXiResponse,
     dependencies=[Depends(verify_internal_secret)],
 )
-def api_optimize_xi(
+async def api_optimize_xi(
     req: OptimizeXiRequest,
     store: SnapshotStore = Depends(get_store),
 ) -> OptimizeXiResponse:
     try:
-        snap = store.get()
+        snap = await asyncio.to_thread(store.get)
         target_gw = req.gw if req.gw is not None else snap.base_gw
         if target_gw not in snap.horizon_gws:
             raise HTTPException(
@@ -153,27 +219,55 @@ def api_optimize_xi(
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
-@app.post(
-    "/suggest-transfers",
-    response_model=SuggestTransfersResponse,
-    dependencies=[Depends(verify_internal_secret)],
-)
-def api_suggest_transfers(
+async def _handle_suggest_transfers(
     req: SuggestTransfersRequest,
-    store: SnapshotStore = Depends(get_store),
+    response: Response,
+    store: SnapshotStore,
+    cache: SuggestResponseCache,
 ) -> SuggestTransfersResponse:
-    acquired = _SOLVER_SEMAPHORE.acquire(timeout=2.0)
-    if not acquired:
-        raise HTTPException(status_code=503, detail="optimizer_busy_retry")
+    t0 = time.perf_counter()
     try:
-        snap = store.get()
-        target_gw = req.gw if req.gw is not None else snap.base_gw
-        if not is_gw_within_suggest_window(snap, target_gw):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="gw_outside_suggest_window",
-            )
-        return suggest_transfers(
+        snap = await asyncio.to_thread(store.get)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    target_gw = req.gw if req.gw is not None else snap.base_gw
+    if not is_gw_within_suggest_window(snap, target_gw):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="gw_outside_suggest_window",
+        )
+
+    cache_key = build_suggest_cache_key(
+        snapshot_version=snap.data_version,
+        reload_token=store.reload_token,
+        gw=target_gw,
+        squad_slots=req.squad,
+        bank=req.bank,
+        free_transfers=req.free_transfers,
+        chip_mode=req.chip_mode,
+        locked_player_ids=req.locked_player_ids,
+        excluded_player_ids=req.excluded_player_ids,
+    )
+
+    # Fast-path cache lookup BEFORE acquiring the asyncio HiGHS semaphore (<1ms L1 hit!)
+    cached = cache.get(cache_key)
+    if cached is not None:
+        response.headers["X-Suggest-Cache"] = "HIT"
+        hit_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        return cached.model_copy(update={"solve_ms": hit_ms})
+
+    sem = await _acquire_solver_slot()
+    try:
+        # Re-check cache after waiting on semaphore (coalesces simultaneous deadline clicks!)
+        cached_after = cache.get(cache_key)
+        if cached_after is not None:
+            response.headers["X-Suggest-Cache"] = "HIT"
+            hit_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+            return cached_after.model_copy(update={"solve_ms": hit_ms})
+
+        result = await asyncio.to_thread(
+            suggest_transfers,
             snapshot=snap,
             squad_slots=req.squad,
             bank=req.bank,
@@ -183,6 +277,9 @@ def api_suggest_transfers(
             locked_player_ids=req.locked_player_ids,
             excluded_player_ids=req.excluded_player_ids,
         )
+        cache.set(cache_key, result)
+        response.headers["X-Suggest-Cache"] = "MISS"
+        return result
     except HTTPException:
         raise
     except ValueError as exc:
@@ -190,7 +287,35 @@ def api_suggest_transfers(
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     finally:
-        _SOLVER_SEMAPHORE.release()
+        sem.release()
+
+
+@app.post(
+    "/suggest-transfers",
+    response_model=SuggestTransfersResponse,
+    dependencies=[Depends(verify_internal_secret)],
+)
+async def api_suggest_transfers(
+    req: SuggestTransfersRequest,
+    response: Response,
+    store: SnapshotStore = Depends(get_store),
+    cache: SuggestResponseCache = Depends(get_suggest_cache),
+) -> SuggestTransfersResponse:
+    return await _handle_suggest_transfers(req, response, store, cache)
+
+
+@app.post(
+    "/suggest",
+    response_model=SuggestTransfersResponse,
+    dependencies=[Depends(verify_internal_secret)],
+)
+async def api_suggest_alias(
+    req: SuggestTransfersRequest,
+    response: Response,
+    store: SnapshotStore = Depends(get_store),
+    cache: SuggestResponseCache = Depends(get_suggest_cache),
+) -> SuggestTransfersResponse:
+    return await _handle_suggest_transfers(req, response, store, cache)
 
 
 @app.post(
@@ -198,22 +323,21 @@ def api_suggest_transfers(
     response_model=EvaluateChipsResponse,
     dependencies=[Depends(verify_internal_secret)],
 )
-def api_evaluate_chips(
+async def api_evaluate_chips(
     req: EvaluateChipsRequest,
     store: SnapshotStore = Depends(get_store),
 ) -> EvaluateChipsResponse:
-    acquired = _SOLVER_SEMAPHORE.acquire(timeout=2.0)
-    if not acquired:
-        raise HTTPException(status_code=503, detail="optimizer_busy_retry")
+    sem = await _acquire_solver_slot()
     try:
-        snap = store.get()
+        snap = await asyncio.to_thread(store.get)
         target_gw = req.gw if req.gw is not None else snap.base_gw
         if not is_gw_within_suggest_window(snap, target_gw):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="gw_outside_suggest_window",
             )
-        return evaluate_chips(
+        return await asyncio.to_thread(
+            evaluate_chips,
             snapshot=snap,
             squad_slots=req.squad,
             bank=req.bank,
@@ -228,4 +352,4 @@ def api_evaluate_chips(
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     finally:
-        _SOLVER_SEMAPHORE.release()
+        sem.release()

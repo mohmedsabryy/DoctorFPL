@@ -228,13 +228,13 @@ def evaluate_chips(
     bb_avail = "bench_boost" in avail_set
     bench_players = list(base_xi.bench)
     bench_min_xmins = (
-        min(p.gw(target_gw).expected_minutes for p in bench_players)
+        min(p.gw(target_gw).avg_mins_per_fixture for p in bench_players)
         if len(bench_players) == 4
         else 0.0
     )
     bench_dgw_count = sum(1 for p in bench_players if p.gw(target_gw).fixtures_count >= 2)
     bb_all_60 = len(bench_players) == 4 and all(
-        p.gw(target_gw).expected_minutes >= BB_MIN_BENCH_XMINS
+        p.gw(target_gw).avg_mins_per_fixture >= BB_MIN_BENCH_XMINS
         and p.gw(target_gw).fixtures_count >= 1
         for p in bench_players
     )

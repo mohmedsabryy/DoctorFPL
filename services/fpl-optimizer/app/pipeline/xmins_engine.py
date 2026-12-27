@@ -226,15 +226,13 @@ def compute_fixture_xmins(
     gw_offset = max(0, gw_id - base_gw)
     is_congested = bool(congestion and congestion.congestion_flag) or fixture_index_in_gw >= 1
 
-    # ── 1. HARD ZERO RULES (Unavailable / Departed / Loan vs Parent / Suspension / Injury) ──
+    # ── 1. HARD ZERO RULES (Unavailable / Not Available / Loan vs Parent / Suspension / Injury) ──
     if status == "u":
         return FixtureXminsResult(0.0, 0.0, 0.0, 0.0, 0.0, "high", is_congested, "unavailable")
 
-    # Loan ineligibility against parent club (explicit registry OR news string)
+    # Loan ineligibility against parent club (explicit registry across ALL GWs OR news string)
     if loan_parent_team_id is not None and fixture.opponent_id == loan_parent_team_id:
         return FixtureXminsResult(0.0, 0.0, 0.0, 0.0, 0.0, "high", is_congested, "loan_vs_parent")
-    if gw_offset == 0 and _INELIGIBLE_RE.search(news):
-        return FixtureXminsResult(0.0, 0.0, 0.0, 0.0, 0.0, "high", is_congested, "ineligible_news")
 
     # Check Admin Override early so Admin can explicitly mark a flagged player fit or ruled out!
     active_override: dict[str, Any] | None = None
@@ -242,11 +240,20 @@ def compute_fixture_xmins(
         ov_gw = override.get("gameweek_id")
         if (ov_gw is None and gw_offset == 0) or (ov_gw is not None and int(ov_gw) == gw_id):
             active_override = override
+    has_positive_override = bool(active_override and (active_override.get("override_xmins") or 0) > 0)
+
+    # Not available / loan-ineligible (`status == 'n'` or ineligible news)
+    if (status == "n" or (gw_offset == 0 and _INELIGIBLE_RE.search(news))) and not has_positive_override:
+        ret_kind, ret_dt = _parse_fpl_return_date(news, ref_utc)
+        if gw_offset == 0 or ret_kind == "indefinite" or ret_dt is None:
+            return FixtureXminsResult(0.0, 0.0, 0.0, 0.0, 0.0, "high", is_congested, "ineligible_or_not_available")
+        if fixture.kickoff_time is not None and fixture.kickoff_time.date() <= ret_dt.date():
+            return FixtureXminsResult(0.0, 0.0, 0.0, 0.0, 0.0, "high", is_congested, "ineligible_or_not_available")
 
     # Explicit Suspension (`status == 's'`) — ALWAYS zero GW+1 (gw_offset == 0) because
     # FPL only keeps status='s' while banned for the next match, plus any future GW on or
     # before the inclusive `"Suspended until DD Mon"` date!
-    if status == "s" and not (active_override and (active_override.get("override_xmins") or 0) > 0):
+    if status == "s" and not has_positive_override:
         ret_kind, ret_dt = _parse_fpl_return_date(news, ref_utc)
         if ret_kind == "indefinite" or gw_offset == 0:
             return FixtureXminsResult(0.0, 0.0, 0.0, 0.0, 0.0, "high", is_congested, "suspended")
@@ -254,23 +261,26 @@ def compute_fixture_xmins(
             if fixture.kickoff_time.date() <= ret_dt.date():
                 return FixtureXminsResult(0.0, 0.0, 0.0, 0.0, 0.0, "high", is_congested, "suspended")
 
-    # Confirmed Injury (`status == 'i'` or `chance == 0` when not simply suspended) —
-    # zero before return date, gradual fitness ramp on return!
+    # Confirmed Injury (`status == 'i'` or `chance == 0` when not simply suspended/not-available):
+    # ALWAYS zero on `gw_offset == 0` (fixes Saka 3.8m ghost cameo & Coyle 31.1m kickoff-date bypass!),
+    # zero on any future GW before/on return date, and conservative fitness ramp afterward.
     injury_return_ramp = 1.0
-    if status != "s" and (status == "i" or chance == 0) and not (
-        active_override and (active_override.get("override_xmins") or 0) > 0
-    ):
+    if status not in ("s", "n") and (status == "i" or chance == 0) and not has_positive_override:
+        if gw_offset == 0:
+            return FixtureXminsResult(0.0, 0.0, 0.0, 0.0, 0.0, "high", is_congested, "injured_gw0")
         ret_kind, ret_dt = _parse_fpl_return_date(news, ref_utc)
         if ret_kind == "indefinite" or ret_dt is None:
             return FixtureXminsResult(0.0, 0.0, 0.0, 0.0, 0.0, "high", is_congested, "injured_unknown")
         if fixture.kickoff_time is not None:
-            if fixture.kickoff_time < ret_dt:
+            if fixture.kickoff_time.date() <= ret_dt.date():
                 return FixtureXminsResult(0.0, 0.0, 0.0, 0.0, 0.0, "high", is_congested, "injured")
             days_after = (fixture.kickoff_time - ret_dt).total_seconds() / 86400.0
             if days_after <= 7.0:
-                injury_return_ramp = 0.70
+                injury_return_ramp = 0.55
             elif days_after <= 14.0:
-                injury_return_ramp = 0.88
+                injury_return_ramp = 0.78
+            else:
+                injury_return_ramp = 0.90
 
     # ── 2. ADMIN OVERRIDE DIRECT MINUTES ──
     if active_override and active_override.get("override_xmins") is not None:
@@ -343,16 +353,12 @@ def compute_fixture_xmins(
     elif is_single_rest_ironman:
         base_p_start = max(base_p_start, 0.91)
 
-    # C) Returning fit starter protection:
-    #    - Covers established starters returning from injury (e.g. Joao Pedro, Saliba, Saka after return date)
-    #      across ALL GWs in the horizon (not just GW+1!), using season start-when-fit rate,
-    #      latest published predicted lineup (`base_gw` / `base_gw - 1`), and Elite Consensus buy signal!
+    # C) Conservative Returning Starter Protection (NO stale `base_gw - 1` lineup carryover!):
+    #    - Predicted lineups ONLY apply to the EXACT `gw_id` they belong to (`exact_lineup`), NEVER
+    #      carrying over `base_gw - 1` into future GWs or overriding 0/8 / 1/4 actual starts!
+    #    - Players with 0 recent starts (`last4_starts == 0`, e.g., Joao Pedro after a 28m cameo or
+    #      Nketiah with 1m) stay strictly capped until they actually earn PL starts again!
     exact_lineup = published_lineup_starters_by_gw.get((tid, gw_id))
-    latest_prev_lineup = published_lineup_starters_by_gw.get((tid, base_gw - 1))
-    in_latest_lineup = bool(
-        (exact_lineup is not None and pid in exact_lineup)
-        or (latest_prev_lineup is not None and pid in latest_prev_lineup)
-    )
     has_consensus_return = bool(consensus is not None and consensus.returning_starter_signal)
 
     returning_starter = False
@@ -361,70 +367,62 @@ def compute_fixture_xmins(
         not is_recent_locked_starter
         and not is_single_rest_ironman
         and is_fit_now
-        and (
-            (in_latest_lineup and (hist.season_starts >= 2 or is_premium_or_established or has_consensus_return))
-            or (has_consensus_return and (hist.season_starts >= 2 or is_premium_or_established))
-        )
+        and has_consensus_return
+        and hist.season_starts >= 5
+        and season_start_given_app >= 0.70
     ):
         returning_starter = True
-        confirmed_returnee = True
-        if gw_offset == 0:
-            ramp_floor = 0.83 if (exact_lineup is not None and pid in exact_lineup) else 0.78
-        elif gw_offset == 1:
-            ramp_floor = 0.86
+        if hist.last4_starts >= 2:
+            # Proven recent starts + elite return signal -> steady return ramp
+            confirmed_returnee = True
+            ramp_floor = 0.76 if gw_offset == 0 else (0.82 if gw_offset == 1 else 0.85)
+        elif hist.last4_starts == 1:
+            ramp_floor = 0.58 if gw_offset == 0 else (0.68 if gw_offset == 1 else 0.75)
         else:
-            ramp_floor = 0.89
+            # 0 starts in last 4 GWs (e.g. Joao Pedro 28m cameo): stay conservative until he starts!
+            ramp_floor = 0.36 if gw_offset == 0 else (0.48 if gw_offset == 1 else 0.58)
         base_p_start = max(base_p_start, ramp_floor)
     elif (
         not is_recent_locked_starter
         and not is_single_rest_ironman
         and is_fit_now
-        and hist.season_starts >= 2
-        and season_start_given_app >= 0.75
-        and hist.last8_avg_start_mins >= 66.0
-        and (
-            (hist.last4_starts >= 2)
-            or (is_premium_or_established and hist.last8_starts >= 2 and hist.zero_min_tail_streak <= 2)
-        )
+        and hist.season_starts >= 6
+        and season_start_given_app >= 0.80
+        and hist.last4_starts >= 3
+        and hist.last8_avg_start_mins >= 70.0
     ):
         returning_starter = True
-        target_floor = 0.76 if hist.last4_starts >= 2 else (0.66 if is_premium_or_established else 0.56)
-        base_p_start = max(base_p_start, target_floor)
+        base_p_start = max(base_p_start, 0.74)
     elif (
         status == "i"
         and injury_return_ramp > 0.0
         and gw_offset >= 1
-        and hist.season_starts >= 4
-        and season_start_given_app >= 0.72
+        and hist.season_starts >= 5
+        and season_start_given_app >= 0.75
     ):
-        # Currently injured established starter (e.g. Saka expected back 30 Dec) returning on GW+2..GW+6
+        # Currently injured established starter (e.g. Saka) returning on GW+2..GW+6
         returning_starter = True
-        base_p_start = max(base_p_start, min(0.90, season_start_given_app))
+        base_p_start = max(base_p_start, min(0.82, season_start_given_app))
 
-    # True deep fringe / zero-minute players stay strictly near zero
+    # True deep fringe / zero-minute / 0-start players stay strictly near zero unless
+    # backed by an explicit proven consensus return (`returning_starter`)
     if hist.season_starts == 0 and hist.last8_apps == 0 and not confirmed_returnee:
-        base_p_start = 0.02
+        base_p_start = 0.0
     elif hist.last8_starts == 0 and hist.last8_apps <= 2 and not returning_starter:
-        base_p_start = min(base_p_start, 0.12)
+        base_p_start = min(base_p_start, 0.08)
 
-    # ── 4. EDITORIAL PREDICTED LINEUPS SIGNAL ──
-    prev_lineup = published_lineup_starters_by_gw.get((tid, gw_id - 1))
+    # ── 4. EXACT-GW EDITORIAL PREDICTED LINEUPS SIGNAL (ONLY for `gw_id` itself — ZERO carryover!) ──
     lineup_boosted = False
-
     if exact_lineup is not None:
         if pid in exact_lineup:
-            base_p_start = max(base_p_start, 0.87)
+            if hist.season_starts >= 4 or hist.last4_starts >= 2 or is_premium_or_established:
+                base_p_start = clamp(max(0.55 * base_p_start + 0.45 * 0.88, 0.72), base_p_start, 0.90)
+            else:
+                base_p_start = clamp(0.65 * base_p_start + 0.35 * 0.75, base_p_start, 0.72)
             lineup_boosted = True
         else:
-            # Published XI excludes this player -> strong drop on GW+0 only
+            # Published XI for this exact GW excludes this player -> strong drop on this GW only
             base_p_start = min(base_p_start * 0.30, 0.18)
-    elif gw_offset <= 1 and prev_lineup is not None and is_fit_now:
-        # Soft editorial carryover from the latest published lineup (e.g. GW17 -> GW18)
-        if pid in prev_lineup:
-            base_p_start = clamp(0.70 * base_p_start + 0.30 * 0.88, base_p_start, 0.94)
-            lineup_boosted = True
-        elif hist.last4_starts <= 1 and not is_premium_or_established and not confirmed_returnee:
-            base_p_start *= 0.82
 
     # ── 5. DOUBTFUL & INJURY-RETURN RAMP ──
     if status == "d" and chance is not None:
@@ -485,14 +483,17 @@ def compute_fixture_xmins(
     if congestion_applied and not is_ironman and pos_id != 1:
         early_sub = clamp(early_sub + (0.04 if is_cup_or_dgw_congestion else 0.02), 0.01, 0.40)
 
-    # Sub cameo probability if not starting
-    if pos_id == 1:
+    # Sub cameo probability if not starting (ZERO ghost sub cameos when p_start <= 0.01 or 0 recent apps!)
+    if p_start <= 0.01 or (hist.last8_apps == 0 and not returning_starter):
+        p_sub = 0.0
+        cameo_mins = 0.0
+    elif pos_id == 1:
         p_sub = 0.005 * (1.0 - p_start)
         cameo_mins = 15.0
     else:
-        sub_propensity = 0.45 if hist.last8_apps >= 3 else 0.20
-        p_sub = clamp((1.0 - p_start) * sub_propensity, 0.0, 0.55)
-        cameo_mins = 19.0
+        sub_propensity = 0.42 if hist.last8_apps >= 3 else 0.18
+        p_sub = clamp((1.0 - p_start) * sub_propensity, 0.0, 0.50)
+        cameo_mins = 18.0
 
     p_early = p_start * early_sub
     p_60 = max(0.0, p_start - p_early)
@@ -507,7 +508,7 @@ def compute_fixture_xmins(
     # ── 7. HONEST ROTATION RISK CLASSIFICATION ──
     if p_start >= 0.80 and exp_mins >= 72.0 and not (status == "d" and gw_offset == 0):
         risk = "low"
-    elif p_start >= 0.60 and exp_mins >= 55.0:
+    elif p_start >= 0.48 and exp_mins >= 44.0:
         risk = "medium"
     else:
         risk = "high"

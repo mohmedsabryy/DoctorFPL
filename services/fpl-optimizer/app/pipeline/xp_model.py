@@ -20,8 +20,8 @@ POS_XG_CONVERSION: dict[int, float] = {1: 1.0, 2: 0.78, 3: 0.95, 4: 1.00}
 POS_XA_TO_FPL_ASSIST: dict[int, float] = {1: 1.0, 2: 1.12, 3: 1.18, 4: 1.45}
 
 # Overdispersed Negative Binomial dispersion `r` for DEFCON (matches real PL variance;
-# stops naive Poisson tail from over-projecting relegation CBs at +1.35 pts every week!)
-DEFCON_NB_R = 4.2
+# stops naive Poisson tail from over-projecting busy CBs every week!)
+DEFCON_NB_R = 3.4
 
 
 @dataclass(frozen=True)
@@ -144,7 +144,15 @@ def build_player_rate_profile(
     latest_finished_gw: int,
     team_rating: TeamRating | None,
 ) -> PlayerRateProfile:
-    """Blends 65% full-season per-90 + 35% recent-6-GW per-90 with Bayesian shrinkage."""
+    """Computes time-decayed Empirical Bayes per-90 rates with ZERO double-counting.
+
+    Splits season totals into DISJOINT buckets:
+      - `early` (GWs < latest_finished_gw - 5, weight 0.80)
+      - `recent6` (last 6 GWs, weight 1.35 — genuinely responsive without double-counting!)
+    Strengthens Bayesian shrinkage for low-minute players (`< 8.0` nineties) so small-sample
+    hot streaks (500–650 mins) cannot out-rate nailed 1,300+ minute stars, and gently decays
+    cold attackers with 0 goals & 0 assists over >= 3.5 recent nineties.
+    """
     pid = int(player["id"])
     pos_id = int(player["positionId"])
     now_cost = int(player["nowCost"])
@@ -168,13 +176,6 @@ def build_player_rate_profile(
     season_yellows = max(0.0, float(player.get("yellowCards") or 0.0))
     season_defcon_raw = float((raw or {}).get("defensive_contribution") or 0.0)
 
-    # Blend 84% Opta xG/xA + 16% actual clinical output (respects elite finishers/creators like
-    # Palmer & Wirtz without chasing lucky streaks!).
-    # CRITICAL FIX: FPL's `expectedGoals` ALREADY includes penalties taken! NEVER blindly strip
-    # `0.095 * nineties` from season/recent xG (that wiped out 40% of Palmer's open-play xG!).
-    # Instead, add only a modest sample-decaying penalty-taker edge that respects real penalty upside.
-    season_xg = 0.84 * season_xg_raw + 0.16 * season_goals
-    season_xa = 0.84 * season_xa_raw + 0.16 * season_assists
     pen_edge_90 = (
         0.055 * (8.0 / (season_90 + 8.0)) * clamp(club_att, 0.85, 1.25)
         if pen_order_int == 1
@@ -182,24 +183,13 @@ def build_player_rate_profile(
     )
 
     prior_xg, prior_xa = _price_anchored_attack_priors(pos_id, now_cost, club_att)
-    prior_defcon = {1: 0.0, 2: 6.2, 3: 4.8, 4: 2.2}.get(pos_id, 4.0)
-    prior_def_hit = {1: 0.0, 2: 0.17, 3: 0.055, 4: 0.01}.get(pos_id, 0.05)
-    prior_bonus = {1: 0.28, 2: 0.25, 3: 0.30, 4: 0.38}.get(pos_id, 0.28)
+    prior_defcon = {1: 0.0, 2: 5.8, 3: 4.5, 4: 2.0}.get(pos_id, 3.8)
+    prior_def_hit = {1: 0.0, 2: 0.14, 3: 0.045, 4: 0.01}.get(pos_id, 0.04)
+    prior_bonus = {1: 0.28, 2: 0.24, 3: 0.28, 4: 0.36}.get(pos_id, 0.26)
     prior_yellow = {1: 0.04, 2: 0.16, 3: 0.15, 4: 0.12}.get(pos_id, 0.15)
     prior_saves = 3.05 if pos_id == 1 else 0.0
 
-    # Stronger Bayesian shrinkage (`5.8` nineties) anchored on market-price talent prior!
-    # Protects BOTH against low-minute cheap outliers AND against brief dry patches on elite stars!
-    att_prior_n = 5.8
-    def_prior_n = 6.5
-
-    s_npxg_90 = (season_xg + prior_xg * att_prior_n) / (season_90 + att_prior_n)
-    s_xa_90 = (season_xa + prior_xa * att_prior_n) / (season_90 + att_prior_n)
-    s_bonus_90 = (season_bonus + prior_bonus * 5.0) / (season_90 + 5.0)
-    s_yellow_90 = (season_yellows + prior_yellow * 6.0) / (season_90 + 6.0)
-    s_saves_90 = (season_saves + prior_saves * 5.0) / (season_90 + 5.0) if pos_id == 1 else 0.0
-
-    # Aggregate full-season stat rows for empirical DEFCON hit rate + last-6-GW stats
+    # Aggregate empirical DEFCON hit rate + DISJOINT last-6-GW stats
     r6_cutoff = max(1, latest_finished_gw - 5)
     r6_mins = 0.0
     r6_xg = 0.0
@@ -247,40 +237,66 @@ def build_player_rate_profile(
                 r6_defcon += max(0.0, float(dc))
                 r6_defcon_mins += m
 
-    # Use player.raw defensive_contribution if larger/more complete than stat rows
+    # Disjoint earlier-season bucket (`early = season - recent6`, clamped >= 0) -> ZERO double-counting!
+    r6_90 = r6_mins / 90.0
+    early_90 = max(0.0, season_90 - r6_90)
+    early_xg_raw = max(0.0, season_xg_raw - r6_xg)
+    early_xa_raw = max(0.0, season_xa_raw - r6_xa)
+    early_goals = max(0.0, season_goals - r6_goals)
+    early_assists = max(0.0, season_assists - r6_assists)
+    early_bonus = max(0.0, season_bonus - r6_bonus)
+
+    # Blend Opta xG/xA with actual output: slightly higher actual weight on recent 6 GWs so cold
+    # finishing slumps (e.g. 0G/0A across 5+ recent starts) decay cleanly without chasing 1-match noise.
+    early_xg_eff = 0.86 * early_xg_raw + 0.14 * early_goals
+    early_xa_eff = 0.86 * early_xa_raw + 0.14 * early_assists
+    r6_xg_eff = 0.78 * r6_xg + 0.22 * r6_goals
+    r6_xa_eff = 0.78 * r6_xa + 0.22 * r6_assists
+
+    # Single unified time-decayed Bayesian posterior (disjoint buckets!)
+    w_early = 0.80
+    w_rec = 1.35
+    # Low-minute reliability damper: players with < 8.0 season nineties shrink significantly harder
+    # toward their price-anchored talent prior so 500–650m hot streaks cannot beat nailed stars!
+    low_sample_extra_prior = max(0.0, 8.0 - season_90) * 0.65
+    att_prior_n = 7.5 + low_sample_extra_prior
+    bon_prior_n = 7.5 + low_sample_extra_prior
+    def_prior_n = 8.0
+
+    eff_n_att = w_early * early_90 + w_rec * r6_90
+    blend_npxg_90 = (w_early * early_xg_eff + w_rec * r6_xg_eff + prior_xg * att_prior_n) / (
+        eff_n_att + att_prior_n
+    )
+    blend_xa_90 = (w_early * early_xa_eff + w_rec * r6_xa_eff + prior_xa * att_prior_n) / (
+        eff_n_att + att_prior_n
+    )
+    blend_bonus_90 = (w_early * early_bonus + w_rec * r6_bonus + prior_bonus * bon_prior_n) / (
+        eff_n_att + bon_prior_n
+    )
+
+    # Cold-streak attacker damper: if a MID/FWD played >= 3.5 nineties in the last 6 GWs with
+    # ZERO goals AND ZERO assists (e.g. Isak 488 mins, 0G/0A), regress attacking rate 14% downward.
+    if pos_id >= 3 and r6_90 >= 3.5 and (r6_goals + r6_assists) == 0.0:
+        blend_npxg_90 *= 0.86
+        blend_xa_90 *= 0.90
+
+    s_yellow_90 = (season_yellows + prior_yellow * 6.0) / (season_90 + 6.0)
+    s_saves_90 = (season_saves + prior_saves * 5.0) / (season_90 + 5.0) if pos_id == 1 else 0.0
+
+    # Disjoint DEFCON Bayesian posterior
     eff_season_dc = max(season_defcon_raw, stat_defcon_sum)
     eff_season_dc_90 = (
         season_90 if season_defcon_raw >= stat_defcon_sum and season_90 > 0 else stat_defcon_mins / 90.0
     )
-    s_defcon_90 = (eff_season_dc + prior_defcon * def_prior_n) / (eff_season_dc_90 + def_prior_n)
+    r6_dc_90_sample = r6_defcon_mins / 90.0
+    early_dc_90_sample = max(0.0, eff_season_dc_90 - r6_dc_90_sample)
+    early_dc = max(0.0, eff_season_dc - r6_defcon)
+    blend_defcon_90 = (
+        w_early * early_dc + w_rec * r6_defcon + prior_defcon * def_prior_n
+    ) / (w_early * early_dc_90_sample + w_rec * r6_dc_90_sample + def_prior_n)
 
-    # Recent 6-GW shrunk per-90 rates (no penalty double-subtraction!)
-    r6_90 = r6_mins / 90.0
-    if r6_90 >= 0.4:
-        r6_xg_eff = 0.84 * r6_xg + 0.16 * r6_goals
-        r6_xa_eff = 0.84 * r6_xa + 0.16 * r6_assists
-        r6_prior_n = 4.0
-        r6_xg_90 = (r6_xg_eff + prior_xg * r6_prior_n) / (r6_90 + r6_prior_n)
-        r6_xa_90 = (r6_xa_eff + prior_xa * r6_prior_n) / (r6_90 + r6_prior_n)
-        r6_bonus_90 = (r6_bonus + prior_bonus * 3.6) / (r6_90 + 3.6)
-
-        # Exact 65% Full-Season + 35% Last-6-GW regression blend!
-        blend_npxg_90 = 0.65 * s_npxg_90 + 0.35 * r6_xg_90
-        blend_xa_90 = 0.65 * s_xa_90 + 0.35 * r6_xa_90
-        blend_bonus_90 = 0.65 * s_bonus_90 + 0.35 * r6_bonus_90
-    else:
-        blend_npxg_90 = s_npxg_90
-        blend_xa_90 = s_xa_90
-        blend_bonus_90 = s_bonus_90
-
-    if r6_defcon_mins >= 60.0:
-        r6_dc_90 = (r6_defcon + prior_defcon * 4.0) / (r6_defcon_mins / 90.0 + 4.0)
-        blend_defcon_90 = 0.65 * s_defcon_90 + 0.35 * r6_dc_90
-    else:
-        blend_defcon_90 = s_defcon_90
-
-    # Strongly shrunk empirical DEFCON hit rate (prevents small-sample defender inflation)
-    emp_hit_rate = (emp_hits + prior_def_hit * 12.0) / (emp_starts60 + 12.0)
+    # Strongly shrunk empirical DEFCON hit rate (16 prior starts prevents busy-CB inflation)
+    emp_hit_rate = (emp_hits + prior_def_hit * 16.0) / (emp_starts60 + 16.0)
 
     return PlayerRateProfile(
         player_id=pid,
@@ -416,11 +432,16 @@ def compute_fixture_xp(
         workload = clamp(0.96 + 0.03 * fixture.lambda_against + (0.015 if not fixture.is_home else -0.01), 0.94, 1.04)
         cond_mu_dc = rates.defcon_90 * clamp(mins_share / max(0.35, p60 + 0.35 * p_short), 0.72, 1.0) * workload
         nb_tail = negbin_tail_at_least(cond_mu_dc, def_thresh, r=DEFCON_NB_R)
-        # Blend 50% overdispersed NB + 50% Beta-shrunk empirical hit rate; cap realistic ceiling
-        defcon_hit_prob = clamp(0.50 * nb_tail + 0.50 * rates.emp_defcon_hit_rate, 0.0, 0.40 if pos_id == 2 else 0.28)
-        # Penalize DEFCON slightly for porous teams getting thrashed (`lambda_against >= 1.75`)
-        if pos_id == 2 and fixture.lambda_against >= 1.75:
-            defcon_hit_prob *= clamp(1.0 - (fixture.lambda_against - 1.75) * 0.14, 0.84, 1.0)
+        # Blend 45% overdispersed NB + 55% Beta-shrunk empirical hit rate; cap strictly at 0.24 DEF / 0.14 MID
+        # so busy mid-table CBs cannot harvest an artificial +2.8..+3.2 xP bonus over attacking/CS defenders!
+        defcon_hit_prob = clamp(
+            0.45 * nb_tail + 0.55 * rates.emp_defcon_hit_rate,
+            0.0,
+            0.24 if pos_id == 2 else (0.14 if pos_id == 3 else 0.06),
+        )
+        # Penalize DEFCON for porous teams getting thrashed (`lambda_against >= 1.55`)
+        if pos_id == 2 and fixture.lambda_against >= 1.55:
+            defcon_hit_prob *= clamp(1.0 - (fixture.lambda_against - 1.55) * 0.18, 0.76, 1.0)
         defcon_or_saves_pts = 2.0 * p60 * defcon_hit_prob
 
     # 6. Calibrated Expected Bonus (BPS) — Elite CS defenders & match winners earn real bonus!

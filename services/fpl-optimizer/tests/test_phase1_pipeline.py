@@ -248,3 +248,50 @@ def test_recent_4_of_4_starter_and_single_rest_ironman_stay_nailed() -> None:
     assert r_wirtz.expected_mins >= 78.0
     assert r_wirtz.rotation_risk == "low"
 
+
+def test_injured_zero_gw0_no_ghost_cameo_and_no_stale_prev_lineup_carryover() -> None:
+    """Verifies Saka/Coyle injured ghost minutes are strictly 0 on GW0, Grealish status='n'
+    stays 0 on GW0, and stale GW17 predicted lineup NEVER inflates 0/8-start Nketiah!"""
+    ref = datetime(2026, 12, 27, 12, 0, tzinfo=timezone.utc)
+    # Kickoff on Dec 30 (AFTER 'Expected back 29 Dec' Coyle & ON 'Expected back 30 Dec' Saka)
+    fx_gw18 = _mk_fixture(gw=18, team_id=1, opp_id=10, kickoff=datetime(2026, 12, 30, 19, 30, tzinfo=timezone.utc))
+    fx_gw20 = _mk_fixture(gw=20, team_id=1, opp_id=10, kickoff=datetime(2027, 1, 9, 15, 0, tzinfo=timezone.utc))
+
+    zero_hist = PlayerHistorySummary(
+        last8_club_fixtures=8, last8_starts=0, last8_apps=1, last8_avg_start_mins=75.0,
+        last8_early_sub_rate=0.10, last4_starts=0, last4_apps=1, last4_avg_start_mins=75.0,
+        last_match_mins=1, season_club_fixtures=16, season_starts=3, season_apps=5,
+        season_avg_start_mins=75.0, zero_min_tail_streak=0,
+    )
+
+    # 1. Injured Saka / Coyle MUST get 0.0 xMins on GW0 (no 3.8m ghost cameo, no kickoff bypass!)
+    saka = {"id": 12, "positionId": 3, "teamId": 1, "nowCost": 94, "status": "i", "chanceOfPlaying": 0, "news": "Thigh injury - Expected back 30 Dec"}
+    coyle = {"id": 280, "positionId": 2, "teamId": 1, "nowCost": 40, "status": "i", "chanceOfPlaying": 0, "news": "Concussion - Expected back 29 Dec"}
+    for pl in (saka, coyle):
+        res = compute_fixture_xmins(
+            player=pl, hist=zero_hist, fixture=fx_gw18, base_gw=18,
+            fixture_index_in_gw=0, congestion=None, published_lineup_starters_by_gw={},
+            override=None, loan_parent_team_id=None, ref_utc=ref,
+        )
+        assert res.expected_mins == 0.0 and res.p_start == 0.0 and res.p_short == 0.0
+
+    # 2. status='n' (Grealish ineligible vs parent club) MUST get 0.0 on GW0 and before return date
+    grealish = {"id": 238, "positionId": 3, "teamId": 1, "nowCost": 65, "status": "n", "chanceOfPlaying": 0, "news": "Ineligible to face parent club - Expected back 1 Jan"}
+    r_gr = compute_fixture_xmins(
+        player=grealish, hist=_nailed_hist(), fixture=fx_gw18, base_gw=18,
+        fixture_index_in_gw=0, congestion=None, published_lineup_starters_by_gw={},
+        override=None, loan_parent_team_id=10, ref_utc=ref,
+    )
+    assert r_gr.expected_mins == 0.0
+
+    # 3. Stale GW17 (base_gw - 1) predicted lineup MUST NOT inflate 0/8-start Nketiah in GW18 or GW20!
+    nketiah = {"id": 224, "positionId": 4, "teamId": 1, "nowCost": 52, "status": "a", "chanceOfPlaying": 100, "news": ""}
+    stale_gw17 = {(1, 17): {224}}
+    for fx in (fx_gw18, fx_gw20):
+        r_nk = compute_fixture_xmins(
+            player=nketiah, hist=zero_hist, fixture=fx, base_gw=18,
+            fixture_index_in_gw=0, congestion=None, published_lineup_starters_by_gw=stale_gw17,
+            override=None, loan_parent_team_id=None, ref_utc=ref,
+        )
+        assert r_nk.expected_mins < 20.0, f"Stale GW17 lineup inflated Nketiah to {r_nk.expected_mins}m"
+

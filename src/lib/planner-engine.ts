@@ -373,7 +373,7 @@ export function calculateSellingPrice(
     return safeNow;
   }
   const profit = safeNow - safePurchase;
-  return safePurchase + Math.floor(profit / 2);
+  return Math.min(safeNow, safePurchase + Math.floor(profit / 2));
 }
 
 /**
@@ -427,6 +427,10 @@ export function reconstructSquadPurchasePrices({
       .filter((chip) => chip.code === "freehit")
       .map((chip) => chip.event)
   );
+  const latestWildcardEvent = historicalChips.reduce<number>(
+    (maxEv, chip) => (chip.code === "wildcard" ? Math.max(maxEv, chip.event) : maxEv),
+    0
+  );
 
   const permanentTransfers = transfers.filter(
     (tr) => !freeHitEvents.has(tr.event)
@@ -436,8 +440,19 @@ export function reconstructSquadPurchasePrices({
     for (let i = permanentTransfers.length - 1; i >= 0; i -= 1) {
       const tr = permanentTransfers[i]!;
       if (tr.elementIn === playerId && tr.elementInCost > 0) {
-        return { id: playerId, purchasePrice: tr.elementInCost };
+        if (latestWildcardEvent === 0 || tr.event >= latestWildcardEvent) {
+          return { id: playerId, purchasePrice: tr.elementInCost };
+        }
+        break;
       }
+    }
+
+    const meta = playerPriceMap.get(playerId);
+    // FPL's `/transfers/` endpoint omits Wildcard transfers: when a manager has played
+    // a Wildcard and the player was not bought in a post-Wildcard transfer, NEVER fall back
+    // to GW1 price (which fabricates phantom profit) — use current `nowCost` cleanly.
+    if (latestWildcardEvent > 0 && meta) {
+      return { id: playerId, purchasePrice: Math.max(35, meta.nowCost) };
     }
 
     if (firstEvent > 1 && firstEventValueMap?.has(playerId)) {
@@ -447,7 +462,6 @@ export function reconstructSquadPurchasePrices({
       }
     }
 
-    const meta = playerPriceMap.get(playerId);
     if (meta) {
       const gw1Price = Math.max(35, meta.nowCost - meta.costChangeStart);
       return { id: playerId, purchasePrice: gw1Price };
