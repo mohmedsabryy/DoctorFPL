@@ -381,10 +381,10 @@ export function ExclusiveStarDetail({
 
             {/* Zone 2 (Center): Live GW & Season Scoreboard + Season Trend Sparkline */}
             {activeGw ? (
-              <div className="rounded-2xl border border-white/12 bg-navy-deep/55 p-3 shadow-inner lg:col-span-5">
-                <div className="flex flex-wrap items-center gap-3">
+              <div className="rounded-2xl border border-white/12 bg-navy-deep/55 p-2.5 shadow-inner sm:p-3 lg:col-span-5">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                   {/* Electric Mint-Cyan GW Points Tile */}
-                  <div className="exclusive-pts-tile flex min-w-21 shrink-0 flex-col items-center justify-center rounded-xl px-3 py-2 text-center text-navy-deep shadow-sm">
+                  <div className="exclusive-pts-tile flex min-w-19 shrink-0 flex-col items-center justify-center rounded-xl px-2.5 py-2 text-center text-navy-deep shadow-sm sm:min-w-21 sm:px-3">
                     <div
                       dir="ltr"
                       className="flex items-baseline gap-0.5 font-heading text-2xl leading-none font-black tabular-nums"
@@ -396,17 +396,17 @@ export function ExclusiveStarDetail({
                         </span>
                       ) : null}
                     </div>
-                    <span className="mt-1 text-chip-gw font-extrabold leading-none">
+                    <span className="mt-1 whitespace-nowrap text-chip-gw leading-none font-extrabold">
                       {activeGw.isLive
                         ? copy.livePointsLabel
                         : format(copy.gameweekLabel, { gw: activeGw.gameweekId })}
                     </span>
                   </div>
 
-                  {/* Clean Structured Hero KPIs */}
-                  <div className="grid flex-1 grid-cols-3 gap-2 text-center">
-                    <div className="rounded-xl border border-white/10 bg-white/6 px-2 py-1.5">
-                      <span className="block truncate text-chip-gw font-bold text-white/60">
+                  {/* Clean Structured Hero KPIs (wider center cell so Overall Rank never truncates on mobile) */}
+                  <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,0.82fr)_minmax(0,1.26fr)_minmax(0,0.92fr)] gap-1.5 text-center sm:grid-cols-3 sm:gap-2">
+                    <div className="rounded-xl border border-white/10 bg-white/6 px-1.5 py-1.5 sm:px-2">
+                      <span className="block whitespace-nowrap text-chip-gw font-bold tracking-tight text-white/60">
                         {copy.totalPointsShort}
                       </span>
                       <span
@@ -418,8 +418,8 @@ export function ExclusiveStarDetail({
                     </div>
 
                     {formattedOverallRank !== null ? (
-                      <div className="min-w-0 rounded-xl border border-white/10 bg-white/6 px-2 py-1.5">
-                        <span className="block truncate text-chip-gw font-bold text-white/60">
+                      <div className="min-w-0 rounded-xl border border-white/10 bg-white/6 px-1.5 py-1.5 sm:px-2">
+                        <span className="block whitespace-nowrap text-chip-gw font-bold tracking-tight text-white/60">
                           {copy.overallRankShort}
                         </span>
                         <span
@@ -450,8 +450,8 @@ export function ExclusiveStarDetail({
                         ) : null}
                       </div>
                     ) : (
-                      <div className="rounded-xl border border-white/10 bg-white/6 px-2 py-1.5">
-                        <span className="block truncate text-chip-gw font-bold text-white/60">
+                      <div className="rounded-xl border border-white/10 bg-white/6 px-1.5 py-1.5 sm:px-2">
+                        <span className="block whitespace-nowrap text-chip-gw font-bold tracking-tight text-white/60">
                           {copy.bestGwLabel}
                         </span>
                         <span
@@ -463,8 +463,8 @@ export function ExclusiveStarDetail({
                       </div>
                     )}
 
-                    <div className="rounded-xl border border-white/10 bg-white/6 px-2 py-1.5">
-                      <span className="block truncate text-chip-gw font-bold text-white/60">
+                    <div className="rounded-xl border border-white/10 bg-white/6 px-1.5 py-1.5 sm:px-2">
+                      <span className="block whitespace-nowrap text-chip-gw font-bold tracking-tight text-white/60">
                         {copy.valueShort}
                       </span>
                       <span

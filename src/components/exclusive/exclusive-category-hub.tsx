@@ -344,11 +344,11 @@ export function ExclusiveCategoryHub({
                       {/* Cell 1: Overall Rank (when visible) OR Squad Value (desktop sm+ only when shielded) */}
                       <div
                         className={cn(
-                          "px-1.5 py-1.5 sm:px-2 sm:py-2",
+                          "px-1 py-1.5 sm:px-2 sm:py-2",
                           !hasRank && "hidden sm:block"
                         )}
                       >
-                        <span className="block truncate text-chip-gw font-bold text-slate-500">
+                        <span className="block whitespace-nowrap text-chip-gw font-bold tracking-tight text-slate-500">
                           {hasRank
                             ? copy.overallRankShort
                             : star.teamValueTenths !== null
@@ -390,16 +390,16 @@ export function ExclusiveCategoryHub({
                         )}
                       </div>
 
-                      {/* Cell 2: Latest Gameweek Points (Stacked cleanly vertically!) */}
-                      <div className="px-1.5 py-1.5 sm:px-2 sm:py-2">
-                        <span className="flex items-center justify-center gap-1 truncate text-chip-gw font-bold text-slate-500">
+                      {/* Cell 2: Latest Gameweek Points (Full word visible, zero truncation) */}
+                      <div className="px-1 py-1.5 sm:px-2 sm:py-2">
+                        <span className="flex items-center justify-center gap-0.5 whitespace-nowrap text-chip-gw font-bold tracking-tight text-slate-500 sm:gap-1">
                           {star.isLiveGw ? (
                             <span
                               aria-hidden="true"
                               className="size-1.5 shrink-0 animate-pulse rounded-full bg-pitch-strong"
                             />
                           ) : null}
-                          <span className="truncate">
+                          <span>
                             {format(copy.gameweekLabel, { gw: star.latestGwId })}
                           </span>
                         </span>
@@ -419,11 +419,11 @@ export function ExclusiveCategoryHub({
                       {/* Cell 3: Total Season Points (Always shown on sm+; shown on mobile when Rank is shielded) */}
                       <div
                         className={cn(
-                          "px-1.5 py-1.5 sm:px-2 sm:py-2",
+                          "px-1 py-1.5 sm:px-2 sm:py-2",
                           hasRank && "hidden sm:block"
                         )}
                       >
-                        <span className="block truncate text-chip-gw font-bold text-slate-500">
+                        <span className="block whitespace-nowrap text-chip-gw font-bold tracking-tight text-slate-500">
                           {copy.totalPointsShort}
                         </span>
                         <span
