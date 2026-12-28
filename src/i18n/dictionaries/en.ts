@@ -3617,6 +3617,10 @@ export const en = {
       telegramAlreadySent: "Telegram alert already sent ({time})",
       sendTelegramNow: "Send Telegram Alert",
       telegramSentToast: "Telegram alert dispatched to {count} subscribers!",
+      saveNetworkError:
+        "Connection interrupted while saving — your draft is safely preserved on this device. Please try again.",
+      telegramNetworkError:
+        "Could not reach Telegram right now. Please try again in a moment.",
       savedDraftToast: "Draft saved.",
       publishedToast: "Post is now live on DoctorFPL!",
       updatedToast: "Changes saved and live!",

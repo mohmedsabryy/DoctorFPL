@@ -9,5 +9,11 @@ export default function SiteError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  return <ErrorState digest={error.digest} onRetry={reset} />;
+  return (
+    <ErrorState
+      digest={error.digest}
+      errorMessage={error.message}
+      onRetry={reset}
+    />
+  );
 }

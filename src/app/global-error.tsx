@@ -13,7 +13,11 @@ export default function GlobalError({
   return (
     <html lang="ar" dir="rtl">
       <body className="flex min-h-dvh flex-col bg-slate-50">
-        <ErrorState digest={error.digest} onRetry={reset} />
+        <ErrorState
+          digest={error.digest}
+          errorMessage={error.message}
+          onRetry={reset}
+        />
       </body>
     </html>
   );

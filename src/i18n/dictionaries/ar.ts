@@ -3591,6 +3591,10 @@ export const ar: Dictionary = {
       telegramAlreadySent: "تم إرسال إشعار تليجرام ({time})",
       sendTelegramNow: "إرسال لتليجرام الآن",
       telegramSentToast: "تم إرسال الإشعار إلى {count} مشترك على تليجرام!",
+      saveNetworkError:
+        "انقطع الاتصال مؤقتاً أثناء الحفظ — مسودتك محفوظة بالكامل على جهازك ولم يضع منها أي حرف. اضغط حفظ أو نشر مرة أخرى.",
+      telegramNetworkError:
+        "تعذر الإرسال إلى تليجرام الآن. حاول مرة أخرى بعد لحظات.",
       savedDraftToast: "تم حفظ المسودة بنجاح.",
       publishedToast: "تم نشر المحتوى في الموقع بنجاح!",
       updatedToast: "تم حفظ التعديلات وتحديث المنشور!",

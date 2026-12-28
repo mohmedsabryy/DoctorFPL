@@ -13,11 +13,16 @@ import { getDictionary } from "@/i18n/dictionaries";
  * Shared error boundary surface, used across site, auth, locale, and global
  * boundaries so every failure stays branded, calm, and actionable in <3s.
  */
+const STALE_DEPLOY_ERROR_RE =
+  /Failed to find Server Action|ChunkLoadError|Loading chunk|Importing a module script failed/i;
+
 export function ErrorState({
   digest,
+  errorMessage,
   onRetry,
 }: {
   digest?: string;
+  errorMessage?: string;
   onRetry: () => void;
 }) {
   const pathname = usePathname() ?? "";
@@ -25,6 +30,18 @@ export function ErrorState({
   const pathLocale = isLocale(segment) ? segment : DEFAULT_LOCALE;
   const locale = useActiveLocale(pathLocale);
   const dictionary = getDictionary(locale);
+
+  const handleRetry = () => {
+    if (
+      typeof window !== "undefined" &&
+      errorMessage &&
+      STALE_DEPLOY_ERROR_RE.test(errorMessage)
+    ) {
+      window.location.reload();
+      return;
+    }
+    onRetry();
+  };
 
   return (
     <section className="flex min-h-[65dvh] w-full flex-1 items-center justify-center bg-slate-50 px-4 py-12 md:px-6 md:py-16">
@@ -93,7 +110,7 @@ export function ErrorState({
               type="button"
               variant="pitch"
               size="lg"
-              onClick={onRetry}
+              onClick={handleRetry}
               className="h-12 w-full rounded-xl font-bold"
             >
               <RefreshCw className="size-4" />

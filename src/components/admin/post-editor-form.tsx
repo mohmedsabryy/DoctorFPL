@@ -22,10 +22,6 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import {
-  pushEditorialTelegramAction,
-  saveEditorialPostAction,
-} from "@/actions/admin-content";
 import { CoverCropDialog } from "@/components/admin/cover-crop-dialog";
 import { PostPreviewDialog } from "@/components/admin/post-preview-dialog";
 import { RichEditorialEditor } from "@/components/admin/rich-editorial-editor";
@@ -455,45 +451,84 @@ export function PostEditorForm({
     }
 
     const leakRef: EditorialKind = "LEAK";
-    startSave(async () => {
-      const res = await saveEditorialPostAction({
-        id: initialPost?.id ?? null,
-        kind: resolvedSaveKind,
-        intent,
-        slug: initialPost?.slug ?? null,
+
+    // Immediately persist the latest draft locally BEFORE sending so no work can ever be lost
+    try {
+      const backup: SavedLocalDraft = {
+        mode,
         teamId,
-        gameweekId: isQuickMode ? null : gameweekId,
-        credibility:
-          resolvedSaveKind === leakRef
-            ? (initialPost?.credibility ?? "CONFIRMED")
-            : null,
+        gameweekId,
         isPinned,
-        showFullInFeed: isQuickMode ? true : showFullInFeed,
+        showFullInFeed,
+        coverImageUrl,
         titleAr,
         bodyAr,
         titleEn,
         bodyEn,
-        coverImageUrl: isQuickMode ? null : coverImageUrl,
         taggedPlayerIds,
-        sendTelegram: intent === "publish" ? sendTelegram : false,
-      });
+        savedAt: Date.now(),
+      };
+      window.localStorage.setItem(draftStorageKey, JSON.stringify(backup));
+    } catch {
+      // Ignore storage quota errors
+    }
 
-      if (!res.ok) {
-        toastError("post-save-error", res.error);
-        return;
-      }
-
+    startSave(async () => {
       try {
-        window.localStorage.removeItem(draftStorageKey);
-      } catch {
-        // Ignore storage errors
-      }
+        const response = await fetch("/api/admin/posts/save", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: initialPost?.id ?? null,
+            kind: resolvedSaveKind,
+            intent,
+            slug: initialPost?.slug ?? null,
+            teamId,
+            gameweekId: isQuickMode ? null : gameweekId,
+            credibility:
+              resolvedSaveKind === leakRef
+                ? (initialPost?.credibility ?? "CONFIRMED")
+                : null,
+            isPinned,
+            showFullInFeed: isQuickMode ? true : showFullInFeed,
+            titleAr,
+            bodyAr,
+            titleEn,
+            bodyEn,
+            coverImageUrl: isQuickMode ? null : coverImageUrl,
+            taggedPlayerIds,
+            sendTelegram: intent === "publish" ? sendTelegram : false,
+          }),
+        });
 
-      toastSuccess("post-saved", res.message);
-      if (!initialPost) {
-        router.replace(localePath("ar", `/admin/posts/${res.id}`));
-      } else {
-        router.refresh();
+        const res = (await response.json().catch(() => null)) as
+          | { ok: true; id: string; slug: string; message: string }
+          | { ok: false; error: string }
+          | null;
+
+        if (!response.ok || !res || !res.ok) {
+          const msg =
+            res && !res.ok && res.error && res.error !== "SAVE_FAILED"
+              ? res.error
+              : copy.saveNetworkError;
+          toastError("post-save-error", msg);
+          return;
+        }
+
+        try {
+          window.localStorage.removeItem(draftStorageKey);
+        } catch {
+          // Ignore storage errors
+        }
+
+        toastSuccess("post-saved", res.message);
+        if (!initialPost) {
+          router.replace(localePath("ar", `/admin/posts/${res.id}`));
+        } else {
+          router.refresh();
+        }
+      } catch {
+        toastError("post-save-error", copy.saveNetworkError);
       }
     });
   };
@@ -501,13 +536,30 @@ export function PostEditorForm({
   const handleManualTelegramPush = () => {
     if (!initialPost) return;
     startTg(async () => {
-      const res = await pushEditorialTelegramAction(initialPost.id);
-      if (!res.ok) {
-        toastError("post-telegram-error", res.error);
-        return;
+      try {
+        const response = await fetch("/api/admin/posts/telegram", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ postId: initialPost.id }),
+        });
+        const res = (await response.json().catch(() => null)) as
+          | { ok: true; message: string }
+          | { ok: false; error: string }
+          | null;
+
+        if (!response.ok || !res || !res.ok) {
+          const msg =
+            res && !res.ok && res.error && res.error !== "TELEGRAM_PUSH_FAILED"
+              ? res.error
+              : copy.telegramNetworkError;
+          toastError("post-telegram-error", msg);
+          return;
+        }
+        toastSuccess("post-telegram-sent", res.message);
+        router.refresh();
+      } catch {
+        toastError("post-telegram-error", copy.telegramNetworkError);
       }
-      toastSuccess("post-telegram-sent", res.message);
-      router.refresh();
     });
   };
 

@@ -12,6 +12,9 @@ export default function nextConfig(phase: string): NextConfig {
     serverExternalPackages: ["highs"],
     experimental: {
       optimizePackageImports: ["lucide-react", "radix-ui"],
+      serverActions: {
+        bodySizeLimit: "8mb",
+      },
     },
     outputFileTracingIncludes: {
       "/api/planner/optimize": ["./node_modules/highs/build/**/*"],

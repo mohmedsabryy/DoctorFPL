@@ -2858,6 +2858,8 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `admin.editor.telegramAlreadySent` | Telegram alert already sent ({time}) | تم إرسال إشعار تليجرام ({time}) |
 | `admin.editor.sendTelegramNow` | Send Telegram Alert | إرسال لتليجرام الآن |
 | `admin.editor.telegramSentToast` | Telegram alert dispatched to {count} subscribers! | تم إرسال الإشعار إلى {count} مشترك على تليجرام! |
+| `admin.editor.saveNetworkError` | Connection interrupted while saving — your draft is safely preserved on this device. Please try again. | انقطع الاتصال مؤقتاً أثناء الحفظ — مسودتك محفوظة بالكامل على جهازك ولم يضع منها أي حرف. اضغط حفظ أو نشر مرة أخرى. |
+| `admin.editor.telegramNetworkError` | Could not reach Telegram right now. Please try again in a moment. | تعذر الإرسال إلى تليجرام الآن. حاول مرة أخرى بعد لحظات. |
 | `admin.editor.savedDraftToast` | Draft saved. | تم حفظ المسودة بنجاح. |
 | `admin.editor.publishedToast` | Post is now live on DoctorFPL! | تم نشر المحتوى في الموقع بنجاح! |
 | `admin.editor.updatedToast` | Changes saved and live! | تم حفظ التعديلات وتحديث المنشور! |
@@ -5965,4 +5967,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6404 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6406 keys, generated from `src/i18n/dictionaries/en.ts`._
