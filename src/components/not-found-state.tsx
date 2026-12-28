@@ -1,12 +1,19 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowRight, Activity, CalendarRange, TrendingUp } from "lucide-react";
 import { DoctorFplLogoMark } from "@/components/brand-icons";
 import { useActiveLocale } from "@/components/locale-provider";
 import { Button } from "@/components/ui/button";
-import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
+import {
+  DEFAULT_LOCALE,
+  dirFor,
+  htmlLang,
+  isLocale,
+  localePath,
+} from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 
 function OffsidePitchIllustration() {
@@ -92,6 +99,12 @@ export function NotFoundState() {
   const pathLocale = isLocale(segment) ? segment : DEFAULT_LOCALE;
   const locale = useActiveLocale(pathLocale);
   const copy = getDictionary(locale).errors.notFound;
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.documentElement.lang = htmlLang(locale);
+    document.documentElement.dir = dirFor(locale);
+  }, [locale]);
 
   const quickLinks = [
     {
