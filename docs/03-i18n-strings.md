@@ -2429,6 +2429,7 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `admin.navSoonBadge` | Next | قادم |
 | `admin.navHomepage` | Homepage Control | الصفحة الرئيسية |
 | `admin.navSocial` | Social & Telegram | السوشيال والتليجرام |
+| `admin.navShareCards` | X Share Cards | بطاقات روابط X |
 | `admin.navStaff` | Staff & Permissions | المشرفون والصلاحيات |
 | `admin.menuToggleAria` | Open admin menu | فتح قائمة لوحة التحكم |
 | `admin.sidebarSectionsLabel` | Sections | أقسام المحتوى |
@@ -2743,6 +2744,59 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `admin.homepageStudio.toggleAsk` | Ask Doctor | اسأل الدكتور |
 | `admin.homepageStudio.toggleTelegram` | Telegram Hub | تليجرام |
 | `admin.homepageStudio.askPromptsLabel` | Quick Ask Doctor Prompts (Arabic / English) | الأسئلة السريعة المقترحة (عربي / إنجليزي) |
+
+#### admin.shareCards
+
+| Key | English | العربية |
+|---|---|---|
+| `admin.shareCards.title` | X & Social Share Cards | بطاقات روابط X والسوشيال |
+| `admin.shareCards.subtitle` | Create clickable custom image cards for X (Twitter), Facebook, and WhatsApp. Visitors clicking the image jump straight to your chosen page. | اصنع روابط بصورة مخصصة وعنوان من اختيارك للنشر على X (تويتر) وفيسبوك وواتساب — أي شخص يضغط على الصورة يتحوّل فوراً للصفحة اللي حددتها. |
+| `admin.shareCards.createHeading` | New Share Card | إنشاء بطاقة رابط جديدة |
+| `admin.shareCards.editHeading` | Edit Share Card | تعديل بطاقة الرابط |
+| `admin.shareCards.cancelEdit` | Cancel edit | إلغاء التعديل |
+| `admin.shareCards.imageLabel` | Card Image (1200×630) | صورة البطاقة (مقاس X المثالي 1200×630) |
+| `admin.shareCards.uploadImage` | Choose & Crop Image | اختر صورة واضبط المقاس |
+| `admin.shareCards.changeImage` | Change Image | تغيير الصورة |
+| `admin.shareCards.imageHint` | Auto-cropped to X's exact 1200×630 large-card ratio. | يتم قصها تلقائياً بمقاس X الكبير (1200×630 JPEG) لأعلى جودة. |
+| `admin.shareCards.titleLabel` | Card Headline (shown on X image bar) | عنوان البطاقة (يظهر على الشريط الأسود فوق الصورة في X) |
+| `admin.shareCards.titlePlaceholder` | e.g. GW18 Live Rank & Bonus Points — DoctorFPL | مثال: تابع ترتيبك المباشر والبونص لحظة بلحظة — دكتور فانتازي |
+| `admin.shareCards.descriptionLabel` | Short Description (optional — WhatsApp & Facebook) | وصف قصير (اختياري — يظهر في واتساب وفيسبوك) |
+| `admin.shareCards.descriptionPlaceholder` | Track your live rank, mini-leagues, and bonus in real time. | الترتيب المباشر، الدورات المصغرة، وتوقعات الأسعار لحظة بلحظة. |
+| `admin.shareCards.targetLabel` | Destination Link (where clicks go) | الرابط المستهدف (المكان اللي هيروحله المستخدم لما يضغط) |
+| `admin.shareCards.targetPlaceholder` | /ar/live or https://doctorfpl.com/ar/news/... | /ar/live أو رابط أي مقال أو أداة في الموقع |
+| `admin.shareCards.presetsLabel` | Quick pages: | اختيار سريع: |
+| `admin.shareCards.presetHome` | Home | الرئيسية |
+| `admin.shareCards.presetLive` | Live Rank | الترتيب المباشر |
+| `admin.shareCards.presetPlanner` | Team Planner | مخطط الفريق |
+| `admin.shareCards.presetPrices` | Price Changes | تغيرات الأسعار |
+| `admin.shareCards.presetExpected` | Expected Data | البيانات المتوقعة |
+| `admin.shareCards.presetInjuries` | Injuries | الإصابات |
+| `admin.shareCards.presetNews` | News | الأخبار |
+| `admin.shareCards.slugLabel` | Custom Short Code (optional) | اسم الرابط القصير (اختياري — بالإنجليزية) |
+| `admin.shareCards.slugPlaceholder` | auto-generated (e.g. gw18-live) | تلقائي (مثال: gw18-live) |
+| `admin.shareCards.saveBtn` | Create Share Link | إنشاء رابط البطاقة |
+| `admin.shareCards.updateBtn` | Save Changes | حفظ التعديلات |
+| `admin.shareCards.previewHeading` | Live X (Twitter) Preview | معاينة حية لشكلها على X (تويتر) |
+| `admin.shareCards.previewPostSample` | Check this out on DoctorFPL | تابع التغطية الكاملة الآن على دكتور فانتازي 👇 |
+| `admin.shareCards.previewFromDomain` | from doctorfpl.com | from doctorfpl.com |
+| `admin.shareCards.previewImagePlaceholder` | Upload an image to preview your X card | ارفع صورة لمشاهدة شكل بطاقة X هنا |
+| `admin.shareCards.previewTitlePlaceholder` | Your card headline appears here... | عنوان البطاقة سيظهر هنا... |
+| `admin.shareCards.listHeading` | Created Share Links | الروابط المنشأة |
+| `admin.shareCards.listEmpty` | No share cards yet. Create your first X link card above. | لا توجد بطاقات بعد — أنشئ أول رابط بصورة مخصصة لـ X من الأعلى. |
+| `admin.shareCards.clicksLabel` | {count} clicks | {count} نقرة |
+| `admin.shareCards.copyLink` | Copy Link | نسخ الرابط |
+| `admin.shareCards.copiedToast` | Share link copied — paste it straight into X! | تم نسخ الرابط — الصقه مباشرة في تويتة على X! |
+| `admin.shareCards.savedToast` | Share card link is ready! | تم إنشاء رابط البطاقة بنجاح! |
+| `admin.shareCards.updatedToast` | Share card updated. | تم تحديث البطاقة بنجاح. |
+| `admin.shareCards.deletedToast` | Share card deleted. | تم حذف البطاقة. |
+| `admin.shareCards.openTarget` | Open destination | فتح الصفحة المستهدفة |
+| `admin.shareCards.editAction` | Edit | تعديل |
+| `admin.shareCards.deleteAction` | Delete | حذف |
+| `admin.shareCards.errMissingTitle` | Enter a headline for the card. | اكتب عنواناً للبطاقة أولاً. |
+| `admin.shareCards.errMissingImage` | Upload a card image first. | ارفع صورة للبطاقة أولاً. |
+| `admin.shareCards.errInvalidTarget` | Enter a valid destination path (e.g. /ar/live) or https:// URL. | أدخل رابطاً صحيحاً (مثل /ar/live أو رابط https://). |
+| `admin.shareCards.errSaveFailed` | Could not save right now. Try again. | تعذّر الحفظ الآن، حاول مرة أخرى. |
+| `admin.shareCards.crawlerFallbackCta` | Open on DoctorFPL | افتح على دكتور فانتازي |
 
 #### admin.dashboard
 
@@ -5967,4 +6021,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6406 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6455 keys, generated from `src/i18n/dictionaries/en.ts`._

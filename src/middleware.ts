@@ -32,6 +32,13 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Short social share-card redirect links (`/go/[slug]`) are locale-agnostic
+  // so X/Twitter, Facebook, and WhatsApp render custom OG image cards directly
+  // without a redirect hop.
+  if (first === "go") {
+    return NextResponse.next();
+  }
+
   /**
    * A path that LOOKS like a locale but is not a supported one is a 404, not
    * something to prefix. Without this, /xx/design would be redirected to

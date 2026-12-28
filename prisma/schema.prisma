@@ -1255,3 +1255,19 @@ model AskCustomFaq {
   @@index([active, category, sortOrder])
   @@map("ask_custom_faqs")
 }
+
+model ShareCard {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  description String?
+  imageUrl    String
+  targetUrl   String
+  clicks      Int      @default(0)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([createdAt])
+  @@map("share_cards")
+}

@@ -15,30 +15,54 @@ import { Spinner } from "@/components/ui/spinner";
 import { getDictionary } from "@/i18n/dictionaries";
 import { toastError } from "@/lib/toast";
 
-const TARGET_ASPECT = 16 / 10;
-const EXPORT_W = 1200;
-const EXPORT_H = 750;
+const PRESETS = {
+  article: {
+    aspect: 16 / 10,
+    width: 1200,
+    height: 750,
+    mime: "image/webp" as const,
+    ext: "webp",
+    folder: "covers",
+    aspectClass: "aspect-16/10",
+  },
+  social: {
+    aspect: 1200 / 630,
+    width: 1200,
+    height: 630,
+    mime: "image/jpeg" as const,
+    ext: "jpg",
+    folder: "covers",
+    aspectClass: "aspect-[1200/630]",
+  },
+} as const;
+
+type CoverCropPreset = keyof typeof PRESETS;
 
 function clamp(val: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, val));
 }
 
 /**
- * Interactive 16:10 Cover Image Drag-to-Position & Zoom Cropper.
- * Guarantees that the exact crop framed by the Admin matches `/news` timeline
- * cards 1:1 across mobile and desktop viewports.
+ * Interactive Cover Image Drag-to-Position & Zoom Cropper.
+ * Supports `article` (16:10 WebP) and `social` (1200×630 JPEG for X/Facebook/WhatsApp cards).
  */
 export function CoverCropDialog({
   open,
   onOpenChange,
   sourceUrl,
   onCropped,
+  preset = "article",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   sourceUrl: string | null;
   onCropped: (uploadedUrl: string) => void;
+  preset?: CoverCropPreset;
 }) {
+  const cfg = PRESETS[preset];
+  const TARGET_ASPECT = cfg.aspect;
+  const EXPORT_W = cfg.width;
+  const EXPORT_H = cfg.height;
   const dict = getDictionary("ar");
   const copy = dict.admin.editor;
 
@@ -171,19 +195,19 @@ export function CoverCropDialog({
       ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
 
       const blob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob((b) => resolve(b), "image/webp", 0.9)
+        canvas.toBlob((b) => resolve(b), cfg.mime, 0.9)
       );
       if (!blob) {
         toastError("crop-blob-error", copy.uploadErrorGeneric);
         return;
       }
 
-      const file = new File([blob], `cover-${Date.now()}.webp`, {
-        type: "image/webp",
+      const file = new File([blob], `cover-${Date.now()}.${cfg.ext}`, {
+        type: cfg.mime,
       });
       const formData = new FormData();
       formData.append("file", file);
-      formData.append("folder", "covers");
+      formData.append("folder", cfg.folder);
       formData.append("width", String(EXPORT_W));
       formData.append("height", String(EXPORT_H));
 
@@ -255,7 +279,7 @@ export function CoverCropDialog({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
-          className="post-media-stage relative aspect-16/10 w-full cursor-grab touch-none overflow-hidden rounded-2xl border border-slate-300 select-none active:cursor-grabbing"
+          className={`post-media-stage relative ${cfg.aspectClass} w-full cursor-grab touch-none overflow-hidden rounded-2xl border border-slate-300 select-none active:cursor-grabbing`}
         >
           {sourceUrl && imgDims ? (
             /* eslint-disable-next-line @next/next/no-img-element */

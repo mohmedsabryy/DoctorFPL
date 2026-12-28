@@ -9,6 +9,7 @@ import {
   ExternalLink,
   FilePlus2,
   LayoutDashboard,
+  Link2,
   Megaphone,
   Menu,
   Mic,
@@ -63,6 +64,7 @@ export function AdminTopBar({
   const plannerIntelHref = localePath("ar", "/admin/planner-intel");
   const homepageHref = localePath("ar", "/admin/homepage");
   const socialHref = localePath("ar", "/admin/social");
+  const shareCardsHref = localePath("ar", "/admin/share-cards");
   const staffHref = localePath("ar", "/admin/staff");
   const liveSiteHref = localePath("ar", "/news");
 
@@ -83,6 +85,8 @@ export function AdminTopBar({
   const isHomepageActive =
     pathname === homepageHref || pathname.startsWith(`${homepageHref}/`);
   const isSocialActive = pathname === socialHref;
+  const isShareCardsActive =
+    pathname === shareCardsHref || pathname.startsWith(`${shareCardsHref}/`);
   const isStaffActive = pathname === staffHref;
   const isAdminRole = actor.role === "ADMIN";
   const actorRoleLabel = isAdminRole ? copy.roleAdmin : copy.roleEditor;
@@ -285,6 +289,20 @@ export function AdminTopBar({
               >
                 <Megaphone aria-hidden="true" className="size-4 shrink-0" />
                 <span>{copy.navSocial}</span>
+              </Link>
+              <Link
+                href={shareCardsHref}
+                onClick={onNavigate}
+                aria-current={isShareCardsActive ? "page" : undefined}
+                className={cn(
+                  "flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-bold transition-colors",
+                  isShareCardsActive
+                    ? "bg-white/14 text-pitch"
+                    : "text-white/80 hover:bg-white/8 hover:text-white"
+                )}
+              >
+                <Link2 aria-hidden="true" className="size-4 shrink-0" />
+                <span>{copy.navShareCards}</span>
               </Link>
               <Link
                 href={staffHref}
