@@ -2270,6 +2270,8 @@ export const en = {
       divider: "or",
       continueWith: "Continue with {provider}",
       reachError: "Couldn't reach {provider}. Try again.",
+      inAppBrowserNotice:
+        "Using Facebook or Instagram's in-app browser? For Google sign-in, tap the menu (⋯) and choose Open in Chrome/Safari — or sign in with email below.",
     },
     /** Minimal tactical stage copy on the split-screen AuthArena. */
     arena: {

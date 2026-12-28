@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { FacebookMark, GoogleMark } from "@/components/brand-icons";
 import { useActiveLocale } from "@/components/locale-provider";
@@ -21,6 +21,8 @@ const PROVIDER_LABELS: Record<Provider, string> = {
   facebook: "Facebook",
 };
 
+const IN_APP_BROWSER_RE = /FBAN|FBAV|FB_IAB|Instagram|Messenger/i;
+
 export function SocialButtons({
   callbackURL = "/",
 }: {
@@ -28,6 +30,16 @@ export function SocialButtons({
 }) {
   const [pending, setPending] = useState<Provider | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isInAppBrowser, setIsInAppBrowser] = useState(false);
+
+  useEffect(() => {
+    if (
+      typeof navigator !== "undefined" &&
+      IN_APP_BROWSER_RE.test(navigator.userAgent)
+    ) {
+      setIsInAppBrowser(true);
+    }
+  }, []);
 
   const pathname = usePathname();
   const segment = pathname.split("/")[1] ?? "";
@@ -79,6 +91,15 @@ export function SocialButtons({
           );
         })}
       </div>
+
+      {isInAppBrowser ? (
+        <p
+          role="note"
+          className="rounded-xl border border-gold/40 bg-gold/10 px-3.5 py-2.5 text-xs leading-relaxed font-medium text-navy"
+        >
+          {copy.inAppBrowserNotice}
+        </p>
+      ) : null}
 
       <div className="flex items-center gap-3">
         <span className="h-px flex-1 bg-border" />

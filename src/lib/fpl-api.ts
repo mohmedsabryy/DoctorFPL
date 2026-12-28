@@ -30,6 +30,44 @@ import type {
 
 const FPL_API_BASE = "https://fantasy.premierleague.com/api";
 const REQUEST_TIMEOUT_MS = 8000;
+const MAX_CONCURRENT_FPL_REQUESTS = 24;
+const MAX_FPL_QUEUE_WAIT_MS = 4500;
+
+let activeFplRequests = 0;
+const fplWaitQueue: Array<() => void> = [];
+
+async function acquireFplSlot(): Promise<boolean> {
+  if (activeFplRequests < MAX_CONCURRENT_FPL_REQUESTS) {
+    activeFplRequests += 1;
+    return true;
+  }
+
+  return new Promise<boolean>((resolve) => {
+    let settled = false;
+    const onGrant = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      activeFplRequests += 1;
+      resolve(true);
+    };
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      const idx = fplWaitQueue.indexOf(onGrant);
+      if (idx !== -1) fplWaitQueue.splice(idx, 1);
+      resolve(false);
+    }, MAX_FPL_QUEUE_WAIT_MS);
+
+    fplWaitQueue.push(onGrant);
+  });
+}
+
+function releaseFplSlot(): void {
+  activeFplRequests = Math.max(0, activeFplRequests - 1);
+  const next = fplWaitQueue.shift();
+  if (next) next();
+}
 
 /**
  * FPL's edge instant-rejects the dynamic /event/{gw}/live/ path (~30ms, no
@@ -432,6 +470,9 @@ function isPositiveId(value: unknown): value is number {
 }
 
 async function fplGet<T>(path: string): Promise<FplFetchResult<T>> {
+  const acquired = await acquireFplSlot();
+  if (!acquired) return { ok: false, reason: "unavailable" };
+
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
@@ -456,6 +497,7 @@ async function fplGet<T>(path: string): Promise<FplFetchResult<T>> {
     return { ok: false, reason: "unavailable" };
   } finally {
     clearTimeout(timeout);
+    releaseFplSlot();
   }
 }
 

@@ -129,31 +129,63 @@ if [[ "$ENGINE_OLD_SHA" != "$NEW_SHA" ]]; then
   fi
 fi
 
-# Atomically switch symlink and restart web service
+# Atomically switch symlink and perform rolling restart (multi-instance) or single restart
 ln -sfn "$TARGET_SLOT" "$CURRENT_LINK"
 chown -h doctorfpl:doctorfpl "$CURRENT_LINK"
 
-echo "[deploy] Restarting doctorfpl-web.service..."
-systemctl restart doctorfpl-web.service
+wait_for_port() {
+  local port="$1"
+  for i in $(seq 1 30); do
+    local code
+    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "http://127.0.0.1:${port}/api/health" || echo 000)"
+    if [[ "$code" == "200" ]]; then
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
 
-# Wait for /api/health to report HTTP 200
-HEALTH_OK=0
-for i in $(seq 1 30); do
-  CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://127.0.0.1:3000/api/health || echo 000)"
-  if [[ "$CODE" == "200" ]]; then
-    HEALTH_OK=1
-    break
+MULTI_PORTS=()
+for p in 3000 3001 3002 3003; do
+  if systemctl is-enabled --quiet "doctorfpl-web@${p}.service" 2>/dev/null; then
+    MULTI_PORTS+=("$p")
   fi
-  sleep 1
 done
 
+HEALTH_OK=1
+if [[ "${#MULTI_PORTS[@]}" -gt 0 ]]; then
+  echo "[deploy] Rolling restart across multi-instance web workers: ${MULTI_PORTS[*]}..."
+  for p in "${MULTI_PORTS[@]}"; do
+    echo "[deploy] Restarting doctorfpl-web@${p}.service..."
+    systemctl restart "doctorfpl-web@${p}.service"
+    if ! wait_for_port "$p"; then
+      echo "[deploy] ERROR: Health check failed on port ${p}!" >&2
+      HEALTH_OK=0
+      break
+    fi
+  done
+else
+  echo "[deploy] Restarting doctorfpl-web.service..."
+  systemctl restart doctorfpl-web.service
+  if ! wait_for_port 3000; then
+    HEALTH_OK=0
+  fi
+fi
+
 if [[ "$HEALTH_OK" != "1" ]]; then
-  echo "[deploy] ERROR: Health check failed after restart (last HTTP $CODE)!" >&2
+  echo "[deploy] ERROR: Health check failed after restart!" >&2
   if [[ -n "$PREV_SLOT" && -d "$PREV_SLOT/.next" ]]; then
     echo "[deploy] Rolling back symlink to $PREV_SLOT..." >&2
     ln -sfn "$PREV_SLOT" "$CURRENT_LINK"
     chown -h doctorfpl:doctorfpl "$CURRENT_LINK"
-    systemctl restart doctorfpl-web.service
+    if [[ "${#MULTI_PORTS[@]}" -gt 0 ]]; then
+      for p in "${MULTI_PORTS[@]}"; do
+        systemctl restart "doctorfpl-web@${p}.service" || true
+      done
+    else
+      systemctl restart doctorfpl-web.service
+    fi
   fi
   exit 1
 fi

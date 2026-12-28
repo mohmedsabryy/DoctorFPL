@@ -2254,6 +2254,8 @@ export const ar: Dictionary = {
       divider: "أو",
       continueWith: "المتابعة عبر {provider}",
       reachError: "تعذر الاتصال بـ {provider}. حاول مرة أخرى.",
+      inAppBrowserNotice:
+        "تفتح الموقع من متصفح فيسبوك أو إنستجرام؟ للتسجيل بحساب Google اضغط القائمة (⋯) واختر الفتح في Chrome أو Safari — أو سجّل بالبريد الإلكتروني بالأسفل مباشرة.",
     },
     arena: {
       exploreHub: "تصفّح المنصة",

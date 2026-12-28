@@ -1647,6 +1647,7 @@ numeral systems inside one table destroys column scanning.
 | `auth.social.divider` | or | أو |
 | `auth.social.continueWith` | Continue with {provider} | المتابعة عبر {provider} |
 | `auth.social.reachError` | Couldn't reach {provider}. Try again. | تعذر الاتصال بـ {provider}. حاول مرة أخرى. |
+| `auth.social.inAppBrowserNotice` | Using Facebook or Instagram's in-app browser? For Google sign-in, tap the menu (⋯) and choose Open in Chrome/Safari — or sign in with email below. | تفتح الموقع من متصفح فيسبوك أو إنستجرام؟ للتسجيل بحساب Google اضغط القائمة (⋯) واختر الفتح في Chrome أو Safari — أو سجّل بالبريد الإلكتروني بالأسفل مباشرة. |
 
 #### auth.arena
 
@@ -5949,4 +5950,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6393 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6394 keys, generated from `src/i18n/dictionaries/en.ts`._
