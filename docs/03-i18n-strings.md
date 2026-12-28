@@ -2143,11 +2143,26 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 
 | Key | English | العربية |
 |---|---|---|
+| `errors.badge` | Temporary Matchday Hiccup | عطل مؤقت بسيط |
 | `errors.heading` | Something went wrong | حدث خطأ غير متوقع |
 | `errors.body` | Looks like a temporary hiccup. Your account and saved data are safe. | غالبًا مشكلة اتصال مؤقتة، وبياناتك وحسابك بأمان كامل. |
 | `errors.retry` | Try again | حاول مرة أخرى |
 | `errors.home` | Back to Home | العودة للرئيسية |
 | `errors.notSignedIn` | Sign in to continue. | سجّل الدخول أولًا للمتابعة. |
+
+#### errors.notFound
+
+| Key | English | العربية |
+|---|---|---|
+| `errors.notFound.code` | 404 | 404 |
+| `errors.notFound.badge` | Offside · Page Not Found | تسلل · الصفحة غير موجودة |
+| `errors.notFound.heading` | This page is offside | الرابط ده في التسلل! |
+| `errors.notFound.body` | The link you followed may be outdated or mistyped. Jump straight back into the pitch below. | الصفحة اللي بتدور عليها غير موجودة أو تم نقل رابطها. ارجع للملعب مباشرة من هنا. |
+| `errors.notFound.home` | Back to Home | العودة للرئيسية |
+| `errors.notFound.quickLabel` | Or jump straight to | أو ادخل مباشرة على |
+| `errors.notFound.quickLive` | Live Rank | الترتيب المباشر |
+| `errors.notFound.quickPlanner` | Team Planner | مخطط الفريق |
+| `errors.notFound.quickPrices` | Price Changes | تغيرات الأسعار |
 
 ### 3.14 a11y
 
@@ -5950,4 +5965,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6394 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6404 keys, generated from `src/i18n/dictionaries/en.ts`._

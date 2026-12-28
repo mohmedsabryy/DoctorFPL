@@ -2,28 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { RefreshCw, ArrowRight } from "lucide-react";
+import { DoctorFplLogoMark } from "@/components/brand-icons";
 import { useActiveLocale } from "@/components/locale-provider";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 
 /**
- * Shared error boundary surface, used by both route groups so the chrome stays
- * correct (site header vs auth header) while the message stays identical.
- *
- * `reset()` re-renders the failed segment. For the failure this exists for - a
- * cold database connection - retrying is exactly the right affordance, which is
- * why the primary action is "Try again" rather than a link away.
- *
- * The locale comes from the pathname rather than a prop, because error
- * boundaries receive only `error` and `reset` — Next does not pass route params
- * to them. This is the same approach the language switcher uses, and it is the
- * only way to read the locale from inside a boundary.
- *
- * The digest is shown as plain text, never as markup, and only when Next
- * provides one (production builds). Same support-reference pattern as the auth
- * error page.
+ * Shared error boundary surface, used across site, auth, locale, and global
+ * boundaries so every failure stays branded, calm, and actionable in <3s.
  */
 export function ErrorState({
   digest,
@@ -32,47 +20,106 @@ export function ErrorState({
   digest?: string;
   onRetry: () => void;
 }) {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? "";
   const segment = pathname.split("/")[1] ?? "";
   const pathLocale = isLocale(segment) ? segment : DEFAULT_LOCALE;
   const locale = useActiveLocale(pathLocale);
   const dictionary = getDictionary(locale);
 
   return (
-    <div className="m-auto w-full px-4 py-8 md:px-6 md:py-12">
-      <div className="mx-auto w-full max-w-[var(--auth-card-width)]">
-        <Card className="text-center">
-          <h1 className="font-heading text-display font-extrabold tracking-tight text-navy">
+    <section className="flex min-h-[65dvh] w-full flex-1 items-center justify-center bg-slate-50 px-4 py-12 md:px-6 md:py-16">
+      <div className="w-full max-w-md overflow-hidden rounded-3xl border border-navy/10 bg-white shadow-sm">
+        <div className="bg-hero-arena px-6 py-6 text-center text-white">
+          <div className="flex items-center justify-center gap-2.5">
+            <DoctorFplLogoMark tone="light" className="size-7" />
+            <span className="inline-flex items-center rounded-full border border-gold/40 bg-gold/15 px-3 py-1 text-xs font-bold tracking-wide text-gold">
+              {dictionary.errors.badge}
+            </span>
+          </div>
+
+          <svg
+            viewBox="0 0 180 64"
+            fill="none"
+            aria-hidden="true"
+            className="mx-auto mt-4 h-14 w-40 text-gold"
+          >
+            <rect
+              x="8"
+              y="8"
+              width="164"
+              height="48"
+              rx="10"
+              stroke="currentColor"
+              strokeOpacity="0.24"
+              strokeWidth="1.5"
+            />
+            <line
+              x1="90"
+              y1="8"
+              x2="90"
+              y2="56"
+              stroke="currentColor"
+              strokeOpacity="0.2"
+              strokeWidth="1.5"
+              strokeDasharray="4 4"
+            />
+            <circle
+              cx="90"
+              cy="32"
+              r="14"
+              stroke="currentColor"
+              strokeOpacity="0.7"
+              strokeWidth="2"
+            />
+            <path
+              d="M90 25 V33 M90 38 H90.01"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+            />
+          </svg>
+        </div>
+
+        <div className="px-6 py-7 text-center sm:px-8">
+          <h1 className="font-heading text-2xl font-extrabold tracking-tight text-navy sm:text-3xl">
             {dictionary.errors.heading}
           </h1>
-          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+          <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
             {dictionary.errors.body}
           </p>
 
           <div className="mt-6 flex flex-col gap-3">
             <Button
               type="button"
+              variant="pitch"
               size="lg"
               onClick={onRetry}
-              className="h-12 w-full font-semibold shadow-sm transition-all hover:-translate-y-px hover:shadow-md active:translate-y-0 active:shadow-sm motion-reduce:hover:translate-y-0"
+              className="h-12 w-full rounded-xl font-bold"
             >
-              {dictionary.errors.retry}
+              <RefreshCw className="size-4" />
+              <span>{dictionary.errors.retry}</span>
             </Button>
-            <Button asChild variant="outline" size="lg" className="h-11 w-full">
+            <Button
+              asChild
+              variant="outline"
+              size="lg"
+              className="group h-11 w-full rounded-xl font-semibold text-navy"
+            >
               <Link href={localePath(locale, "/")}>
-                {dictionary.errors.home}
+                <span>{dictionary.errors.home}</span>
+                <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
               </Link>
             </Button>
           </div>
 
           {digest ? (
-            <p className="mt-6 text-center text-xs text-muted-foreground">
+            <p className="mt-5 text-center text-xs text-muted-foreground">
               {dictionary.auth.error.reference}{" "}
               <span className="font-mono">{digest}</span>
             </p>
           ) : null}
-        </Card>
+        </div>
       </div>
-    </div>
+    </section>
   );
 }

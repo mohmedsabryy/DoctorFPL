@@ -2826,12 +2826,24 @@ export const en = {
 
   errors: {
     /** The boundary shown when a page render fails. */
+    badge: "Temporary Matchday Hiccup",
     heading: "Something went wrong",
     body:
       "Looks like a temporary hiccup. Your account and saved data are safe.",
     retry: "Try again",
     home: "Back to Home",
     notSignedIn: "Sign in to continue.",
+    notFound: {
+      code: "404",
+      badge: "Offside · Page Not Found",
+      heading: "This page is offside",
+      body: "The link you followed may be outdated or mistyped. Jump straight back into the pitch below.",
+      home: "Back to Home",
+      quickLabel: "Or jump straight to",
+      quickLive: "Live Rank",
+      quickPlanner: "Team Planner",
+      quickPrices: "Price Changes",
+    },
   },
 
   /** Accessibility labels that are never visible but are read aloud. */
