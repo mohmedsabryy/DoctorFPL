@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from dotenv import load_dotenv
 
@@ -14,14 +15,25 @@ _REPO_ROOT = _SERVICE_ROOT.parent.parent
 load_dotenv(_REPO_ROOT / ".env", override=False)
 load_dotenv(_SERVICE_ROOT / ".env", override=True)
 
+_PRISMA_ONLY_DB_PARAMS = frozenset(
+    {"pgbouncer", "connection_limit", "pool_timeout", "schema"}
+)
+
 
 def _clean_db_url(raw: str) -> str:
-    """Ensure Neon/Postgres URL works cleanly with psycopg3."""
+    """Ensure Neon/Postgres URL works cleanly with psycopg3 (strip Prisma-only query params)."""
     url = raw.strip()
-    # Strip Prisma-specific query flags if present
-    for bad in ("&pgbouncer=true", "?pgbouncer=true&", "?pgbouncer=true"):
-        url = url.replace(bad, "?" if bad.endswith("&") else "")
-    return url
+    if not url or "?" not in url:
+        return url
+    parts = urlsplit(url)
+    filtered = [
+        (k, v)
+        for k, v in parse_qsl(parts.query, keep_blank_values=True)
+        if k.lower() not in _PRISMA_ONLY_DB_PARAMS
+    ]
+    return urlunsplit(
+        (parts.scheme, parts.netloc, parts.path, urlencode(filtered), parts.fragment)
+    )
 
 
 @dataclass(frozen=True)
