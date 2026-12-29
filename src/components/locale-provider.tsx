@@ -14,6 +14,8 @@ import {
 import { usePathname } from "next/navigation";
 import {
   DEFAULT_LOCALE,
+  LOCALE_COOKIE,
+  LOCALE_COOKIE_MAX_AGE,
   dirFor,
   htmlLang,
   isLocale,
@@ -22,6 +24,64 @@ import {
   type Locale,
 } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
+
+/** Written only when the user explicitly toggles the site language switcher. */
+const PREFERRED_LOCALE_STORAGE_KEY = "doctorfpl:preferred-locale";
+/** Locks the active tab's language across Back/Forward & bfcache transitions. */
+const SESSION_LOCALE_STORAGE_KEY = "doctorfpl:session-locale";
+/** Matches `CONTENT_LANG_STORAGE_KEY` in `news-hub.tsx` so articles stay synced. */
+const CONTENT_LANG_STORAGE_KEY = "doctorfpl_content_lang";
+
+function readStorageLocale(
+  kind: "local" | "session",
+  key: string
+): Locale | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const store = kind === "local" ? window.localStorage : window.sessionStorage;
+    const raw = store.getItem(key);
+    return isLocale(raw) ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStorageLocale(
+  kind: "local" | "session",
+  key: string,
+  locale: Locale
+) {
+  if (typeof window === "undefined") return;
+  try {
+    const store = kind === "local" ? window.localStorage : window.sessionStorage;
+    store.setItem(key, locale);
+  } catch {
+    // Ignore restricted/private storage errors.
+  }
+}
+
+function readPreferredLocale(): Locale | null {
+  return (
+    readStorageLocale("local", PREFERRED_LOCALE_STORAGE_KEY) ??
+    readStorageLocale("session", SESSION_LOCALE_STORAGE_KEY)
+  );
+}
+
+function writeLocaleCookieClient(locale: Locale) {
+  if (typeof document === "undefined" || typeof window === "undefined") return;
+  try {
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${LOCALE_COOKIE}=${locale}; Path=/; Max-Age=${LOCALE_COOKIE_MAX_AGE}; SameSite=Lax${secure}`;
+  } catch {
+    // Ignore cookie write errors (e.g. legacy httpOnly cookie until /api/locale responds).
+  }
+}
+
+function isAdminPathname(pathname: string): boolean {
+  const parts = pathname.split("/").filter(Boolean);
+  const routeFirst = parts.length > 0 && isLocale(parts[0]) ? parts[1] : parts[0];
+  return routeFirst === "admin";
+}
 
 type ScrollAnchor = {
   el: Element | null;
@@ -209,33 +269,88 @@ export function LocaleProvider({
   const localeRef = useRef<Locale>(initialLocale);
   localeRef.current = locale;
 
-  const prevPathLocaleRef = useRef<Locale | null>(pathLocale);
-  const prevInitialLocaleRef = useRef<Locale>(initialLocale);
   const pendingAnchorRef = useRef<ScrollAnchor | null>(null);
   const persistAbortRef = useRef<AbortController | null>(null);
 
-  // Keep in sync when Next.js performs a real server route transition into a new `[locale]` layout.
-  useEffect(() => {
-    if (prevInitialLocaleRef.current !== initialLocale) {
-      prevInitialLocaleRef.current = initialLocale;
-      const liveSegment = window.location.pathname.split("/")[1] ?? "";
-      const resolved = isLocale(liveSegment) ? liveSegment : initialLocale;
-      applyDocumentLocaleAttributes(resolved);
-      setLocale(resolved);
+  /**
+   * Reconciles the active locale and URL against the user's sticky preference
+   * (explicit switcher choice in `localStorage`, or this tab's locked session
+   * locale in `sessionStorage`).
+   *
+   * This prevents browser Back/Forward (`popstate`), iOS/Android bfcache
+   * (`pageshow`), or Next.js restoring a pre-switch `[locale]` layout segment
+   * from ever silently flipping Arabic <-> English behind the user's back.
+   */
+  const reconcileLocale = useCallback(() => {
+    if (typeof window === "undefined") return;
+
+    const currentPathname = window.location.pathname;
+    if (isAdminPathname(currentPathname)) {
+      if (localeRef.current !== "ar") {
+        applyDocumentLocaleAttributes("ar");
+        setLocale("ar");
+      }
+      return;
+    }
+
+    const preferred = readPreferredLocale();
+    if (!preferred) {
+      writeStorageLocale("session", SESSION_LOCALE_STORAGE_KEY, initialLocale);
+      applyDocumentLocaleAttributes(initialLocale);
+      if (localeRef.current !== initialLocale) {
+        setLocale(initialLocale);
+      }
+      return;
+    }
+
+    if (localeRef.current !== preferred) {
+      applyDocumentLocaleAttributes(preferred);
+      setLocale(preferred);
+    } else {
+      applyDocumentLocaleAttributes(preferred);
+    }
+
+    const liveSegment = currentPathname.split("/")[1] ?? "";
+    if (isLocale(liveSegment) && liveSegment !== preferred) {
+      const livePath = `${currentPathname}${window.location.search}${window.location.hash}`;
+      if (isSafeRedirectPath(livePath)) {
+        const alignedUrl = switchLocaleInPath(livePath, preferred);
+        window.history.replaceState(window.history.state, "", alignedUrl);
+        const alignedTitle = resolveDocumentTitle(alignedUrl, preferred);
+        if (alignedTitle) {
+          document.title = alignedTitle;
+        }
+      }
     }
   }, [initialLocale]);
 
-  // Keep in sync on real navigations and browser Back/Forward (`popstate`) without racing `replaceState`.
+  // Reconcile before first browser paint on mount, real `[locale]` layout
+  // swaps, and route/Back-Forward transitions (zero hydration mismatch & zero flash).
+  useIsomorphicLayoutEffect(() => {
+    reconcileLocale();
+  }, [reconcileLocale, pathLocale, pathname]);
+
+  // Keep locked across browser Back/Forward (`popstate`), mobile bfcache
+  // restores (`pageshow`), and cross-tab language toggles (`storage`).
   useEffect(() => {
-    if (pathLocale && pathLocale !== prevPathLocaleRef.current) {
-      prevPathLocaleRef.current = pathLocale;
-      const liveSegment = window.location.pathname.split("/")[1] ?? "";
-      if (liveSegment === pathLocale && pathLocale !== localeRef.current) {
-        applyDocumentLocaleAttributes(pathLocale);
-        setLocale(pathLocale);
+    const handlePopOrPageShow = () => {
+      reconcileLocale();
+    };
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === PREFERRED_LOCALE_STORAGE_KEY) {
+        reconcileLocale();
       }
-    }
-  }, [pathLocale]);
+    };
+
+    window.addEventListener("popstate", handlePopOrPageShow);
+    window.addEventListener("pageshow", handlePopOrPageShow);
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      window.removeEventListener("popstate", handlePopOrPageShow);
+      window.removeEventListener("pageshow", handlePopOrPageShow);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, [reconcileLocale]);
 
   // Synchronously preserve reading position before browser paint after an in-place locale flip.
   useIsomorphicLayoutEffect(() => {
@@ -271,14 +386,20 @@ export function LocaleProvider({
     const safeCurrent = isSafeRedirectPath(livePath) ? livePath : "/";
     const destination = switchLocaleInPath(safeCurrent, next);
 
+    // 0. Lock explicit choice synchronously before any navigation or Back button can race.
+    writeStorageLocale("local", PREFERRED_LOCALE_STORAGE_KEY, next);
+    writeStorageLocale("session", SESSION_LOCALE_STORAGE_KEY, next);
+    writeStorageLocale("local", CONTENT_LANG_STORAGE_KEY, next);
+    writeLocaleCookieClient(next);
+
     // 1. Capture exact visual scroll anchor before flipping text & direction.
     pendingAnchorRef.current = captureScrollAnchor();
 
     // 2. Flip `<html lang dir>` synchronously so CSS logical properties & fonts switch in the same frame.
     applyDocumentLocaleAttributes(next);
 
-    // 3. Shallow-sync the browser URL (Next.js 15 automatically updates `usePathname` & `useSearchParams` with zero unmount).
-    window.history.replaceState(null, "", destination);
+    // 3. Shallow-sync the browser URL while preserving Next.js history state cleanly.
+    window.history.replaceState(window.history.state, "", destination);
 
     // 4. Update tab title cleanly to match the new locale.
     const nextTitle = resolveDocumentTitle(destination, next);
@@ -302,7 +423,7 @@ export function LocaleProvider({
       keepalive: true,
       signal: controller.signal,
     }).catch(() => {
-      // Non-fatal: URL & DOM already reflect the chosen locale.
+      // Non-fatal: URL, storage, and DOM already reflect the chosen locale.
     });
   }, []);
 

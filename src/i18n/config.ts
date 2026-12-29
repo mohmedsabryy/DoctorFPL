@@ -15,9 +15,11 @@ export const LOCALES = ["en", "ar"] as const;
 export type Locale = (typeof LOCALES)[number];
 
 /**
- * What `/` resolves to when there is no cookie and no usable Accept-Language.
- * Arabic, because the launch audience is Arabic-first — the existing Facebook
- * page is the day-one traffic source. This is also what `x-default` points at.
+ * What `/` resolves to when there is no remembered locale cookie.
+ * Arabic, because the platform is Arabic-first — visitors always start in
+ * Arabic regardless of browser/OS `Accept-Language` unless they explicitly
+ * choose English via the switcher or open an `/en/...` link directly.
+ * This is also what `x-default` points at.
  */
 export const DEFAULT_LOCALE: Locale = "ar";
 

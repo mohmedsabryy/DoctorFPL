@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
     path: "/",
     maxAge: LOCALE_COOKIE_MAX_AGE,
     sameSite: "lax",
-    httpOnly: true,
+    httpOnly: false,
   });
 
   after(async () => {

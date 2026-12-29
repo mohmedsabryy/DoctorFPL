@@ -6071,6 +6071,7 @@ export const en = {
     awaitingSyncLabel: "Syncing after deadline",
     saveImageBtn: "Save Image",
     saveImageTitle: "Save Exclusive Team Image",
+    downloadReady: "Squad image downloaded!",
     allTimeRankBadge: "All-Time #{rank}",
     noSyncedGwsTitle: "No Gameweek lineups synced yet",
     noSyncedGwsDesc:

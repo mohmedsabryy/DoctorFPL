@@ -139,7 +139,7 @@ export async function exportExclusiveTeamGraphic(params: {
     ? await loadImage(avatarExportUrl, false)
     : null;
 
-  // 2. Broadcast Header Bar (Star Identity + GW Badge + Points Tile)
+  // 2. Broadcast Header Bar (Star Identity + GW/Chip Badges + Scoreboard Tiles: GW Points, Total Points & Overall Rank)
   if (layout.headerRect) {
     const hr = layout.headerRect;
     ctx.save();
@@ -156,11 +156,12 @@ export async function exportExclusiveTeamGraphic(params: {
 
     const midY = hr.y + hr.height / 2;
     const hasUploadedPhoto = Boolean(avatarImg && avatarImg.naturalWidth > 0);
-    const avatarSize = Math.round(hr.height * 0.72);
+    const avatarSize = Math.round(hr.height * 0.74);
     const avatarR = avatarSize / 2;
+    const outerPad = 14;
     const avatarCx = isAr
-      ? hr.x + hr.width - 18 - avatarR
-      : hr.x + 18 + avatarR;
+      ? hr.x + hr.width - outerPad - avatarR
+      : hr.x + outerPad + avatarR;
 
     // Draw circular portrait ONLY when the star has a real uploaded photo (no monogram letter fallback)
     if (hasUploadedPhoto && avatarImg) {
@@ -180,57 +181,194 @@ export async function exportExclusiveTeamGraphic(params: {
 
       ctx.beginPath();
       ctx.arc(avatarCx, midY, avatarR, 0, Math.PI * 2);
-      ctx.strokeStyle = tokenWithAlpha(tokens.gold, 0.75);
+      ctx.strokeStyle = tokenWithAlpha(tokens.gold, 0.78);
       ctx.lineWidth = 2;
       ctx.stroke();
     }
 
-    // Scoreboard Points Tile (opposite side)
-    const scoreW = Math.round(hr.height * 1.95);
-    const scoreH = Math.round(hr.height * 0.72);
-    const scoreX = isAr ? hr.x + 14 : hr.x + hr.width - 14 - scoreW;
-    const scoreY = midY - scoreH / 2;
-    drawRoundedRect(ctx, scoreX, scoreY, scoreW, scoreH, 14);
-    const ptsGrad = ctx.createLinearGradient(scoreX, scoreY, scoreX + scoreW, scoreY);
-    ptsGrad.addColorStop(0, tokens.pitch);
-    ptsGrad.addColorStop(1, tokens.skyBright);
-    ctx.fillStyle = ptsGrad;
-    ctx.fill();
+    // Scoreboard KPI Tiles (opposite side of star identity):
+    // - GW Points (primary emerald-sky highlight)
+    // - Total Points (frosted glass)
+    // - Overall Rank (frosted glass with pitch accent, hidden when Privacy Shield is active)
+    const showRank =
+      !star.privacyShield && gw.overallRank !== null && gw.overallRank > 0;
+    const tileH = Math.round(hr.height * 0.74);
+    const tileY = midY - tileH / 2;
+    const tileGap = 8;
+    const gwTileW = 122;
+    const totalTileW = 118;
+    const rankTileW = 140;
 
-    ctx.fillStyle = tokens.navyDeep;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    const ptsStr =
+    type ScoreTileSpec = {
+      width: number;
+      value: string;
+      label: string;
+      variant: "primary" | "total" | "rank";
+    };
+
+    const gwPtsStr =
       gw.transferCost > 0
         ? `${gw.gwPoints} (-${gw.transferCost})`
         : String(gw.gwPoints);
-    drawShrinkToFitText(
-      ctx,
-      ptsStr,
-      scoreX + scoreW / 2,
-      scoreY + scoreH * 0.42,
-      scoreW - 14,
-      Math.round(scoreH * 0.48),
-      15,
-      900,
-      latinHeadingFont
-    );
-    ctx.font = fontSpec(800, Math.round(scoreH * 0.23), bodyFont);
-    ctx.fillText(copy.pointsShort, scoreX + scoreW / 2, scoreY + scoreH * 0.8);
+    const totalPtsStr = gw.totalPoints.toLocaleString("en-US");
+    const rankStr =
+      showRank && gw.overallRank !== null
+        ? gw.overallRank.toLocaleString("en-US")
+        : "";
 
-    // GW Pill + Optional Chip Pill + Enlarged Star Name
-    const gwPillW = Math.round(hr.height * 1.65);
-    const gwPillH = Math.round(hr.height * 0.48);
-    const gwPillY = midY - gwPillH / 2;
-    const gwPillX = isAr
+    // Order from inner (next to identity) -> outer (edge of header bar)
+    const tilesInnerToOuter: ScoreTileSpec[] = [
+      {
+        width: gwTileW,
+        value: gwPtsStr,
+        label: copy.gwPointsLabel,
+        variant: "primary",
+      },
+      {
+        width: totalTileW,
+        value: totalPtsStr,
+        label: copy.totalPointsLabel,
+        variant: "total",
+      },
+      ...(showRank
+        ? [
+            {
+              width: rankTileW,
+              value: rankStr,
+              label: copy.overallRankLabel,
+              variant: "rank" as const,
+            },
+          ]
+        : []),
+    ];
+
+    const totalTilesW =
+      tilesInnerToOuter.reduce((sum, t) => sum + t.width, 0) +
+      tileGap * (tilesInnerToOuter.length - 1);
+
+    // Visual left-to-right order of the tile cluster:
+    // - LTR (right edge): [GW Points] [Total Points] [Overall Rank]
+    // - RTL (left edge):  [Overall Rank] [Total Points] [GW Points]
+    const tilesLeftToRight = isAr
+      ? [...tilesInnerToOuter].reverse()
+      : tilesInnerToOuter;
+
+    let cursorX = isAr
+      ? hr.x + outerPad
+      : hr.x + hr.width - outerPad - totalTilesW;
+
+    for (const tile of tilesLeftToRight) {
+      drawRoundedRect(ctx, cursorX, tileY, tile.width, tileH, 13);
+      if (tile.variant === "primary") {
+        const ptsGrad = ctx.createLinearGradient(
+          cursorX,
+          tileY,
+          cursorX + tile.width,
+          tileY
+        );
+        ptsGrad.addColorStop(0, tokens.pitch);
+        ptsGrad.addColorStop(1, tokens.skyBright);
+        ctx.fillStyle = ptsGrad;
+        ctx.fill();
+      } else {
+        ctx.fillStyle = tokenWithAlpha(tokens.white, 0.08);
+        ctx.fill();
+        ctx.strokeStyle =
+          tile.variant === "rank"
+            ? tokenWithAlpha(tokens.pitch, 0.38)
+            : tokenWithAlpha(tokens.white, 0.18);
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+
+      const cx = cursorX + tile.width / 2;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle =
+        tile.variant === "primary"
+          ? tokens.navyDeep
+          : tile.variant === "rank"
+            ? tokens.pitch
+            : tokens.white;
+      drawShrinkToFitText(
+        ctx,
+        tile.value,
+        cx,
+        tileY + tileH * 0.39,
+        tile.width - 14,
+        tile.variant === "primary"
+          ? Math.round(tileH * 0.45)
+          : Math.round(tileH * 0.41),
+        13,
+        900,
+        latinHeadingFont
+      );
+
+      ctx.fillStyle =
+        tile.variant === "primary"
+          ? tokenWithAlpha(tokens.navyDeep, 0.88)
+          : tokenWithAlpha(tokens.white, 0.72);
+      drawShrinkToFitText(
+        ctx,
+        tile.label,
+        cx,
+        tileY + tileH * 0.78,
+        tile.width - 10,
+        Math.round(tileH * 0.21),
+        9,
+        tile.variant === "primary" ? 800 : 700,
+        bodyFont
+      );
+
+      cursorX += tile.width + tileGap;
+    }
+
+    // Two-Tier Star Identity Stack (Top: Star Name | Bottom: GW Pill + Optional Active Chip Pill)
+    const identityStartEdge = isAr
       ? hasUploadedPhoto
-        ? avatarCx - avatarR - 14 - gwPillW
-        : hr.x + hr.width - 18 - gwPillW
+        ? avatarCx - avatarR - 14
+        : hr.x + hr.width - 18
       : hasUploadedPhoto
         ? avatarCx + avatarR + 14
         : hr.x + 18;
+    const tilesBoundaryEdge = isAr
+      ? hr.x + outerPad + totalTilesW + 16
+      : hr.x + hr.width - outerPad - totalTilesW - 16;
+    const maxIdentityW = Math.max(
+      140,
+      Math.abs(identityStartEdge - tilesBoundaryEdge)
+    );
 
-    drawRoundedRect(ctx, gwPillX, gwPillY, gwPillW, gwPillH, gwPillH / 2);
+    const nameY = hr.y + Math.round(hr.height * 0.34);
+    ctx.fillStyle = tokens.white;
+    ctx.textBaseline = "middle";
+    ctx.textAlign = isAr ? "right" : "left";
+    drawShrinkToFitText(
+      ctx,
+      starName,
+      identityStartEdge,
+      nameY,
+      maxIdentityW,
+      Math.round(hr.height * 0.39),
+      16,
+      900,
+      headingFont
+    );
+
+    // Bottom badge row: GW Pill + Optional Active Chip Pill
+    const pillH = Math.round(hr.height * 0.29);
+    const pillY = hr.y + Math.round(hr.height * 0.72) - pillH / 2;
+    const pillFontSize = Math.max(11, Math.round(pillH * 0.56));
+    ctx.font = fontSpec(800, pillFontSize, bodyFont);
+    const gwPillW = Math.min(
+      Math.round(maxIdentityW * 0.55),
+      Math.max(88, Math.ceil(ctx.measureText(gwText).width) + 22)
+    );
+    const gwPillX = isAr
+      ? identityStartEdge - gwPillW
+      : identityStartEdge;
+
+    drawRoundedRect(ctx, gwPillX, pillY, gwPillW, pillH, pillH / 2);
     ctx.fillStyle = tokens.pitch;
     ctx.fill();
     ctx.fillStyle = tokens.navyDeep;
@@ -240,46 +378,48 @@ export async function exportExclusiveTeamGraphic(params: {
       ctx,
       gwText,
       gwPillX + gwPillW / 2,
-      midY + 1,
-      gwPillW - 14,
-      Math.round(hr.height * 0.27),
-      13,
+      pillY + pillH / 2 + 0.5,
+      gwPillW - 12,
+      pillFontSize,
+      10,
       900,
       bodyFont
     );
 
-    const titleLine = chipLabel ? `${starName} · ${chipLabel}` : starName;
-    const titleFontSize = Math.round(hr.height * 0.5);
-    ctx.fillStyle = tokens.white;
-    if (isAr) {
-      ctx.textAlign = "right";
-      const maxTitleW = Math.max(140, gwPillX - (scoreX + scoreW) - 28);
-      drawShrinkToFitText(
-        ctx,
-        titleLine,
-        gwPillX - 16,
-        midY + 1,
-        maxTitleW,
-        titleFontSize,
-        18,
-        900,
-        headingFont
-      );
-    } else {
-      ctx.textAlign = "left";
-      const tx = gwPillX + gwPillW + 16;
-      const maxTitleW = Math.max(140, scoreX - tx - 20);
-      drawShrinkToFitText(
-        ctx,
-        titleLine,
-        tx,
-        midY + 1,
-        maxTitleW,
-        titleFontSize,
-        18,
-        900,
-        headingFont
-      );
+    if (chipLabel) {
+      const remainingPillW = maxIdentityW - gwPillW - 8;
+      if (remainingPillW >= 64) {
+        ctx.font = fontSpec(800, pillFontSize, bodyFont);
+        const chipPillW = Math.min(
+          remainingPillW,
+          Math.max(64, Math.ceil(ctx.measureText(chipLabel).width) + 20)
+        );
+        const chipPillX = isAr
+          ? gwPillX - 8 - chipPillW
+          : gwPillX + gwPillW + 8;
+
+        drawRoundedRect(ctx, chipPillX, pillY, chipPillW, pillH, pillH / 2);
+        ctx.fillStyle = tokenWithAlpha(tokens.gold, 0.22);
+        ctx.fill();
+        ctx.strokeStyle = tokenWithAlpha(tokens.gold, 0.65);
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        ctx.fillStyle = tokens.gold;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        drawShrinkToFitText(
+          ctx,
+          chipLabel,
+          chipPillX + chipPillW / 2,
+          pillY + pillH / 2 + 0.5,
+          chipPillW - 12,
+          pillFontSize,
+          10,
+          800,
+          bodyFont
+        );
+      }
     }
 
     ctx.restore();

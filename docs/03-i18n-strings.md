@@ -5160,6 +5160,7 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `exclusiveTeams.awaitingSyncLabel` | Syncing after deadline | تُحدّث بعد الديدلاين |
 | `exclusiveTeams.saveImageBtn` | Save Image | حفظ كصورة |
 | `exclusiveTeams.saveImageTitle` | Save Exclusive Team Image | حفظ صورة التشكيلة |
+| `exclusiveTeams.downloadReady` | Squad image downloaded! | تم حفظ صورة التشكيلة بنجاح! |
 | `exclusiveTeams.allTimeRankBadge` | All-Time #{rank} | المصنف #{rank} تاريخياً |
 | `exclusiveTeams.noSyncedGwsTitle` | No Gameweek lineups synced yet | لا توجد جولات متزامنة بعد |
 | `exclusiveTeams.noSyncedGwsDesc` | This squad will appear automatically right after the upcoming Gameweek deadline. | ستظهر التشكيلة تلقائياً هنا فور انتهاء ديدلاين الجولة القادمة. |
@@ -6021,4 +6022,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6455 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6456 keys, generated from `src/i18n/dictionaries/en.ts`._

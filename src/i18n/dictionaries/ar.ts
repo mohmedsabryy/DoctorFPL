@@ -6044,6 +6044,7 @@ export const ar: Dictionary = {
     awaitingSyncLabel: "تُحدّث بعد الديدلاين",
     saveImageBtn: "حفظ كصورة",
     saveImageTitle: "حفظ صورة التشكيلة",
+    downloadReady: "تم حفظ صورة التشكيلة بنجاح!",
     allTimeRankBadge: "المصنف #{rank} تاريخياً",
     noSyncedGwsTitle: "لا توجد جولات متزامنة بعد",
     noSyncedGwsDesc:

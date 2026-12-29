@@ -86,8 +86,8 @@ export function SaveExclusiveTeamDialog({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    toastSuccess("exclusive-download", dreamCopy.downloadReady);
-  }, [result, dreamCopy.downloadReady]);
+    toastSuccess("exclusive-download", copy.downloadReady);
+  }, [result, copy.downloadReady]);
 
   const handleCopy = useCallback(async () => {
     if (!result) return;
