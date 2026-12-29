@@ -16,6 +16,7 @@ import {
   ArrowUp,
   ChevronDown,
   HelpCircle,
+  ImageDown,
   Link2,
   Minus,
   RefreshCw,
@@ -378,6 +379,9 @@ export function LiveHub({
   const [switchModalOpen, setSwitchModalOpen] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [shareModalMounted, setShareModalMounted] = useState(false);
+  const [shareModalMode, setShareModalMode] = useState<"pitch" | "rank">(
+    "pitch"
+  );
   const tabAnchorRef = useRef<HTMLDivElement>(null);
   const tabNavRef = useRef<HTMLElement>(null);
 
@@ -950,6 +954,7 @@ export function LiveHub({
                     onPointerEnter={() => void loadShareDialog()}
                     onFocus={() => void loadShareDialog()}
                     onClick={() => {
+                      setShareModalMode("pitch");
                       setShareModalMounted(true);
                       setShareModalOpen(true);
                     }}
@@ -1392,11 +1397,31 @@ export function LiveHub({
                       </button>
                     </div>
 
-                    {activeChipLabel ? (
-                      <span className="rounded-full bg-pitch/20 px-2.5 py-0.5 text-[length:var(--text-live-micro)] font-extrabold text-pitch">
-                        {activeChipLabel}
-                      </span>
-                    ) : null}
+                    <div className="flex items-center gap-1.5">
+                      {activeChipLabel ? (
+                        <span className="rounded-full bg-pitch/20 px-2.5 py-0.5 text-[length:var(--text-live-micro)] font-extrabold text-pitch">
+                          {activeChipLabel}
+                        </span>
+                      ) : null}
+
+                      <button
+                        type="button"
+                        onPointerEnter={() => void loadShareDialog()}
+                        onFocus={() => void loadShareDialog()}
+                        onClick={() => {
+                          setShareModalMode("pitch");
+                          setShareModalMounted(true);
+                          setShareModalOpen(true);
+                        }}
+                        className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border border-white/18 bg-white/10 px-2.5 text-[length:var(--text-live-micro)] font-extrabold text-white transition-colors hover:border-pitch/55 hover:bg-white/16 active:scale-[0.98]"
+                      >
+                        <ImageDown
+                          aria-hidden="true"
+                          className="size-3.5 text-pitch"
+                        />
+                        <span>{copy.saveSquadPitchBtn}</span>
+                      </button>
+                    </div>
                   </div>
 
                   {/* Symmetrical 2-Column Hero: Centered Commanding GW Points & Live Overall Rank */}
@@ -1746,6 +1771,8 @@ export function LiveHub({
                 onOpenChange={setShareModalOpen}
                 data={data}
                 locale={locale}
+                subsMode={subsMode}
+                initialMode={shareModalMode}
               />
             ) : null}
           </Container>

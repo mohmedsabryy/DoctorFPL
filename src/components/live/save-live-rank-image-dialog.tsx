@@ -1,14 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Download, Share2, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Check, Copy, Download, Share2, X } from "lucide-react";
 import {
   FACEBOOK_BRAND_BLUE,
   FACEBOOK_MARK_D,
   LION_CROWN_D,
   LION_HEX_BODY_D,
 } from "@/components/brand-icons";
-import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogClose,
@@ -17,12 +16,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { DoctorFplSectionLoader } from "@/components/ui/doctor-fpl-loader";
-import type { Locale } from "@/i18n/config";
+import { dirFor, type Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import { proxyRemoteImageUrl } from "@/lib/image-proxy";
+import { exportLiveTeamGraphic } from "@/lib/live-team-exporter";
 import { getPlayerImage } from "@/lib/player-image";
+import type { StudioExportResult } from "@/lib/studio-exporter";
 import { getTeamBadge } from "@/lib/team-badge";
 import { toastError, toastSuccess } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 import type { LiveManagerDashboardData } from "@/server/services/live-rank";
 import { pointUnitForCount } from "./live-format";
 
@@ -795,36 +797,71 @@ async function renderLiveRankCanvas(
   return canvas.toDataURL("image/png");
 }
 
+export type LiveShareCardMode = "pitch" | "rank";
+
 export function SaveLiveRankImageDialog({
   open,
   onOpenChange,
   data,
   locale,
+  subsMode = "post",
+  initialMode = "pitch",
 }: {
   open: boolean;
   onOpenChange: (next: boolean) => void;
   data: LiveManagerDashboardData;
   locale: Locale;
+  subsMode?: "post" | "pre";
+  initialMode?: LiveShareCardMode;
 }) {
   const copy = getDictionary(locale).live;
   const commonCopy = getDictionary(locale).common;
 
-  const [dataUrl, setDataUrl] = useState<string | null>(null);
+  const [mode, setMode] = useState<LiveShareCardMode>(initialMode);
+  const [graphicLocale, setGraphicLocale] = useState<Locale>(locale);
+  const [result, setResult] = useState<StudioExportResult | null>(null);
   const [rendering, setRendering] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setMode(initialMode);
+      setGraphicLocale(locale);
+      setCopied(false);
+    }
+  }, [open, initialMode, locale]);
 
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
     setRendering(true);
-    setDataUrl(null);
 
-    renderLiveRankCanvas(data, copy, locale)
-      .then((url) => {
-        if (!cancelled) setDataUrl(url);
+    const task: Promise<StudioExportResult> =
+      mode === "pitch"
+        ? exportLiveTeamGraphic({ data, subsMode, graphicLocale })
+        : renderLiveRankCanvas(
+            data,
+            getDictionary(graphicLocale).live,
+            graphicLocale
+          ).then(async (url) => {
+            if (!url) throw new Error("empty_rank_canvas");
+            const blob = await (await fetch(url)).blob();
+            return {
+              blob,
+              dataUrl: url,
+              filename: `doctorfpl-gw${data.gameweekId}-rank-${data.manager.id}-${graphicLocale}.png`,
+            };
+          });
+
+    task
+      .then((res) => {
+        if (!cancelled) setResult(res);
       })
       .catch(() => {
-        if (!cancelled)
+        if (!cancelled) {
+          setResult(null);
           toastError("live-share-error", commonCopy.unavailableHeading);
+        }
       })
       .finally(() => {
         if (!cancelled) setRendering(false);
@@ -833,50 +870,105 @@ export function SaveLiveRankImageDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, data, copy, locale, commonCopy.unavailableHeading]);
+  }, [open, mode, data, subsMode, graphicLocale, commonCopy.unavailableHeading]);
 
-  const fileName = `doctorfpl-gw${data.gameweekId}-rank-${data.manager.id}.png`;
-
-  const handleDownload = () => {
-    if (!dataUrl) return;
+  const handleDownload = useCallback(() => {
+    if (!result) return;
     const a = document.createElement("a");
-    a.href = dataUrl;
-    a.download = fileName;
+    a.href = result.dataUrl;
+    a.download = result.filename;
+    document.body.appendChild(a);
     a.click();
-    toastSuccess("live-share-download", copy.shareDownloadedToast);
-  };
+    document.body.removeChild(a);
+    toastSuccess(
+      "live-share-download",
+      mode === "pitch"
+        ? copy.sharePitchDownloadedToast
+        : copy.shareDownloadedToast
+    );
+  }, [result, mode, copy.sharePitchDownloadedToast, copy.shareDownloadedToast]);
 
-  const handleNativeShare = async () => {
-    if (!dataUrl) return;
+  const handleCopy = useCallback(async () => {
+    if (!result) return;
     try {
-      const blob = await (await fetch(dataUrl)).blob();
-      const file = new File([blob], fileName, { type: "image/png" });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      if (
+        typeof navigator !== "undefined" &&
+        navigator.clipboard &&
+        typeof window.ClipboardItem !== "undefined"
+      ) {
+        await navigator.clipboard.write([
+          new window.ClipboardItem({ "image/png": result.blob }),
+        ]);
+        setCopied(true);
+        toastSuccess(
+          "live-share-copy",
+          mode === "pitch" ? copy.sharePitchCopiedToast : copy.shareCopiedToast
+        );
+        window.setTimeout(() => setCopied(false), 1800);
+      } else {
+        handleDownload();
+      }
+    } catch {
+      toastError("live-share-copy-err", commonCopy.unavailableHeading);
+    }
+  }, [
+    result,
+    mode,
+    copy.sharePitchCopiedToast,
+    copy.shareCopiedToast,
+    commonCopy.unavailableHeading,
+    handleDownload,
+  ]);
+
+  const handleNativeShare = useCallback(async () => {
+    if (!result) return;
+    try {
+      const file = new File([result.blob], result.filename, {
+        type: "image/png",
+      });
+      if (
+        typeof navigator !== "undefined" &&
+        navigator.share &&
+        navigator.canShare?.({ files: [file] })
+      ) {
         await navigator.share({
           files: [file],
-          title: copy.shareDialogTitle,
+          title:
+            data.manager.teamName ||
+            data.manager.managerName ||
+            copy.shareDialogTitle,
         });
         return;
       }
       handleDownload();
-    } catch {
-      // User dismissed native share sheet.
+    } catch (err) {
+      if ((err as Error)?.name !== "AbortError") {
+        toastError("live-share-native-err", commonCopy.unavailableHeading);
+      }
     }
-  };
+  }, [
+    result,
+    data.manager.teamName,
+    data.manager.managerName,
+    copy.shareDialogTitle,
+    commonCopy.unavailableHeading,
+    handleDownload,
+  ]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        dir={dirFor(locale)}
         showCloseButton={false}
-        className="max-w-[var(--live-share-dialog-w)] overflow-x-hidden p-3.5 sm:p-4"
+        className="dream-team-modal-max-w grid-cols-1 gap-3 overflow-hidden overflow-x-hidden p-3.5 sm:p-4"
       >
         <DialogDescription className="sr-only">
           {copy.shareDialogDesc}
         </DialogDescription>
 
-        {/* Clean Top Header Bar with Unobstructed Close (X) Button Above the Image */}
+        {/* Clean Top Header Bar with Unobstructed Close (X) Button */}
         <div className="flex items-center justify-between gap-2">
-          <DialogTitle className="font-sans text-sm font-extrabold text-navy">
+          <DialogTitle className="font-sans text-sm font-extrabold text-navy-deep sm:text-base">
             {copy.shareDialogTitle}
           </DialogTitle>
           <DialogClose
@@ -887,43 +979,129 @@ export function SaveLiveRankImageDialog({
           </DialogClose>
         </div>
 
-        {/* High-Resolution Broadcast Card Preview */}
-        <div className="flex min-h-72 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
-          {rendering || !dataUrl ? (
-            <DoctorFplSectionLoader locale={locale} scene="section" compact />
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element
+        {/* Mode Switcher (`Squad Pitch` | `Rank Card`) + Compact Language Pill */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div
+            role="tablist"
+            className="inline-flex items-center rounded-xl bg-slate-100 p-0.5"
+          >
+            {(
+              [
+                { id: "pitch", label: copy.shareModePitch },
+                { id: "rank", label: copy.shareModeRank },
+              ] as const
+            ).map((tab) => {
+              const active = mode === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setMode(tab.id)}
+                  className={cn(
+                    "cursor-pointer rounded-lg px-2.5 py-1 text-xs font-bold transition-colors",
+                    active
+                      ? "bg-navy text-white shadow-xs"
+                      : "text-slate-600 hover:text-navy"
+                  )}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            aria-label={copy.shareGraphicLangLabel}
+            className="inline-flex items-center rounded-xl bg-slate-100 p-0.5"
+          >
+            {(["ar", "en"] as Locale[]).map((gl) => {
+              const active = graphicLocale === gl;
+              return (
+                <button
+                  key={gl}
+                  type="button"
+                  onClick={() => setGraphicLocale(gl)}
+                  className={cn(
+                    "cursor-pointer rounded-lg px-2.5 py-1 text-xs font-bold transition-colors",
+                    active
+                      ? "bg-navy text-white shadow-xs"
+                      : "text-slate-600 hover:text-navy"
+                  )}
+                >
+                  {gl === "ar"
+                    ? ("عربي" /* i18n-exempt: language toggle label */)
+                    : ("EN" /* i18n-exempt: language toggle label */)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* High-Resolution 2x Retina Preview */}
+        <div
+          className={cn(
+            "dream-team-preview-well relative flex items-center justify-center overflow-hidden rounded-2xl border border-slate-200/90",
+            mode === "pitch" ? "bg-navy-deep" : "bg-slate-100"
+          )}
+        >
+          {rendering ? (
+            <div className="flex flex-col items-center justify-center py-16">
+              <DoctorFplSectionLoader locale={locale} scene="section" compact />
+            </div>
+          ) : result ? (
+            /* eslint-disable-next-line @next/next/no-img-element -- Canvas2D data URL preview */
             <img
-              src={dataUrl}
+              src={result.dataUrl}
               alt={copy.shareDialogTitle}
-              className="max-h-[66vh] w-auto object-contain"
+              className="dream-team-preview-img block h-auto w-full object-contain"
             />
+          ) : (
+            <div className="py-12 text-center text-xs font-semibold text-white/75">
+              {commonCopy.unavailableHeading}
+            </div>
           )}
         </div>
 
-        {/* Clean Compact 2-Button Action Row: Download & Share Only */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <Button
+        {/* Tactile 3-Button Action Row: Download · Share · Copy */}
+        <div className="grid grid-cols-3 gap-2">
+          <button
             type="button"
-            size="sm"
+            disabled={rendering || !result}
             onClick={handleDownload}
-            disabled={!dataUrl}
-            className="btn-tactile-pitch h-9 gap-1.5 rounded-xl text-xs font-extrabold"
+            className="btn-tactile-pitch inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-extrabold text-navy-deep disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Download aria-hidden="true" className="size-3.5" />
+            <Download aria-hidden="true" className="size-3.5 shrink-0" />
             <span>{copy.shareDownloadBtn}</span>
-          </Button>
-          <Button
+          </button>
+
+          <button
             type="button"
-            size="sm"
-            variant="outline"
+            disabled={rendering || !result}
             onClick={handleNativeShare}
-            disabled={!dataUrl}
-            className="h-9 gap-1.5 rounded-xl text-xs font-extrabold text-navy"
+            className="btn-tactile-navy inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Share2 aria-hidden="true" className="size-3.5" />
+            <Share2 aria-hidden="true" className="size-3.5 shrink-0" />
             <span>{copy.shareNativeBtn}</span>
-          </Button>
+          </button>
+
+          <button
+            type="button"
+            disabled={rendering || !result}
+            onClick={handleCopy}
+            className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-navy transition-colors hover:border-navy/30 hover:bg-slate-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {copied ? (
+              <Check
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-pitch-strong"
+              />
+            ) : (
+              <Copy aria-hidden="true" className="size-3.5 shrink-0" />
+            )}
+            <span>{copied ? copy.shareCopiedBtn : copy.shareCopyBtn}</span>
+          </button>
         </div>
       </DialogContent>
     </Dialog>

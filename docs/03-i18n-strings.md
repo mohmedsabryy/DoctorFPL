@@ -3398,14 +3398,20 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `live.rivalSharedCount` | {pct}% match · {count} shared | تشابه {pct}% · {count} مشتركين |
 | `live.rivalNoDiffs` | None | لا يوجد |
 | `live.rivalMultVs` | {you}× vs {them}× | {you}× مقابل {them}× |
-| `live.shareDialogTitle` | Share Live Rank Card | مشاركة بطاقة الترتيب المباشر |
+| `live.shareDialogTitle` | Share Squad & Live Rank | مشاركة التشكيلة والترتيب |
 | `live.shareDialogDesc` | High-resolution 1080×1350 broadcast card ready for social media. | بطاقة بث عالية الدقة (1080×1350) جاهزة للنشر على فيسبوك وواتساب. |
+| `live.saveSquadPitchBtn` | Squad Image | صورة التشكيلة |
+| `live.shareModePitch` | Squad Pitch | صورة التشكيلة |
+| `live.shareModeRank` | Rank Card | بطاقة الترتيب |
+| `live.shareGraphicLangLabel` | Graphic language | لغة الصورة |
 | `live.shareDownloadBtn` | Download | تحميل |
 | `live.shareNativeBtn` | Share | مشاركة |
 | `live.shareCopyBtn` | Copy | نسخ |
 | `live.shareCopiedBtn` | Copied | تم النسخ |
 | `live.shareCopiedToast` | Live rank card copied to clipboard! | تم نسخ بطاقة الترتيب المباشر! |
 | `live.shareDownloadedToast` | Live rank card downloaded! | تم تحميل بطاقة الترتيب المباشر! |
+| `live.sharePitchCopiedToast` | Squad image copied! | تم نسخ صورة التشكيلة! |
+| `live.sharePitchDownloadedToast` | Squad image downloaded! | تم حفظ صورة التشكيلة بنجاح! |
 | `live.shareCanvasLiveGw` | GAMEWEEK {gw} LIVE | الجولة {gw} · مباشر |
 | `live.shareCanvasFinalGw` | GAMEWEEK {gw} FINAL | الجولة {gw} · الحصيلة |
 | `live.shareCanvasLiveRank` | LIVE OVERALL RANK | الترتيب العالمي المباشر |
@@ -4426,6 +4432,10 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `social.tg.noteCsDroughtL2` | Zero clean sheets across the last {streak} Gameweeks in a row⚠️ | اللاعب بدون أي كلين شيت لآخر {streak} جولات تواليًا⚠️ |
 | `social.tg.noteCsDroughtL3` | Time to look for a stronger defensive pick..?🤔👇 | هل حان وقت البحث عن خيار دفاعي أفضل..؟🤔👇 |
 | `social.tg.noteCsDroughtBtn` | Compare Top Defensive Picks 🕵‍♂️ | قارن أفضل خيارات الدفاع 🕵‍♂️ |
+| `social.tg.noteCsDroughtGkL1` | Your goalkeeper is bleeding points with {player}😬❌️ | حراسة مرماك تنزف النقاط مع {player}😬❌️ |
+| `social.tg.noteCsDroughtGkL2` | Zero clean sheets for your keeper across the last {streak} Gameweeks in a row⚠️ | الحارس بدون أي كلين شيت لآخر {streak} جولات تواليًا⚠️ |
+| `social.tg.noteCsDroughtGkL3` | Time to look for a stronger goalkeeper pick..?🤔👇 | هل حان وقت البحث عن حارس مرمى أفضل..؟🤔👇 |
+| `social.tg.noteCsDroughtGkBtn` | Compare Top Goalkeepers 🕵‍♂️ | قارن أفضل حراس المرمى 🕵‍♂️ |
 | `social.tg.noteHotStreakL1` | Your star {player} is unstoppable right now🔥🤩 | نجمك {player} لا يتوقف عن التألق🔥🤩 |
 | `social.tg.noteHotStreakL2` | Attacking return for the {streakOrd} straight Gameweek with a great fixture next🥶💫 | مساهمة هجومية للجولة {streakOrd} تواليًا ومباراته القادمة في المتناول🥶💫 |
 | `social.tg.noteHotStreakL3` | Does he deserve the armband for GW {nextGw}..?🤔👇 | هل يستحق شارة الكابتن في الجولة ({nextGw})..؟🤔👇 |
@@ -6022,4 +6032,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6456 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6466 keys, generated from `src/i18n/dictionaries/en.ts`._

@@ -2,9 +2,8 @@
  * Official 2026/27 Premier League manager portrait catalog for the mobile
  * Sections `Press Conferences` broadcast card.
  *
- * Excludes Manchester United & Crystal Palace (no official studio cutout
- * available on the Premier League CDN), keeping the 18 verified clubs with
- * locally optimized transparent WebP cutouts under `public/images/managers/`.
+ * Uses verified locally optimized transparent WebP cutouts under
+ * `public/images/managers/`.
  */
 
 export type SectionManagerSlug =
@@ -15,6 +14,7 @@ export type SectionManagerSlug =
   | "bre"
   | "che"
   | "cov"
+  | "cry"
   | "eve"
   | "ful"
   | "hul"
@@ -81,6 +81,12 @@ export const SECTION_MANAGERS: readonly SectionManagerEntry[] = [
     gradientClass: "sections-mgr-cov",
   },
   {
+    slug: "cry",
+    imageSrc: "/images/managers/cry.webp?v=2",
+    clubCode: 31,
+    gradientClass: "sections-mgr-cry",
+  },
+  {
     slug: "eve",
     imageSrc: "/images/managers/eve.webp",
     clubCode: 11,
@@ -100,7 +106,7 @@ export const SECTION_MANAGERS: readonly SectionManagerEntry[] = [
   },
   {
     slug: "ips",
-    imageSrc: "/images/managers/ips.webp",
+    imageSrc: "/images/managers/ips.webp?v=2",
     clubCode: 40,
     gradientClass: "sections-mgr-ips",
   },
@@ -148,7 +154,7 @@ export const SECTION_MANAGERS: readonly SectionManagerEntry[] = [
   },
 ] as const;
 
-export type ClubManagerSlug = SectionManagerSlug | "mun" | "cry";
+export type ClubManagerSlug = SectionManagerSlug | "mun";
 
 export type ClubManagerVisual = {
   slug: ClubManagerSlug | null;
@@ -181,6 +187,12 @@ const ALL_CLUB_MANAGER_SLUGS = new Set<string>([
   "tot",
 ]);
 
+/** Bump per-club version whenever a manager cutout is replaced so immutable CDN/browser caches refresh immediately. */
+const MANAGER_ASSET_VERSION: Partial<Record<ClubManagerSlug, number>> = {
+  cry: 2,
+  ips: 2,
+};
+
 /**
  * Resolves the club-matched broadcast gradient and manager cutout path
  * (`/images/managers/{slug}.webp`) for any of the 20 Premier League clubs
@@ -193,9 +205,12 @@ export function getClubManagerVisual(
   const normalized = shortName?.trim().toLowerCase() ?? "";
   if (ALL_CLUB_MANAGER_SLUGS.has(normalized)) {
     const slug = normalized as ClubManagerSlug;
+    const version = MANAGER_ASSET_VERSION[slug];
     return {
       slug,
-      imageSrc: `/images/managers/${slug}.webp`,
+      imageSrc: version
+        ? `/images/managers/${slug}.webp?v=${version}`
+        : `/images/managers/${slug}.webp`,
       gradientClass: `sections-mgr-${slug}`,
     };
   }

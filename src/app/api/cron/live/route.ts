@@ -24,10 +24,10 @@ export async function GET(request: Request) {
   }
 
   try {
-    // Ultra-fast Redis-throttled deadline check (every 2 mins, 0 DB queries
-    // outside the 24.5h pre-deadline window) for exact T10M / T30M precision.
+    // Ultra-fast Redis-throttled deadline check (every ~1 min, 0 DB queries
+    // outside exact firing windows) for exact-minute T24H..T10M precision.
     const deadlinePromise = checkAndDispatchDeadlineReminders({
-      throttleSeconds: 110,
+      throttleSeconds: 55,
     }).catch(() => null);
 
     const first = await runLiveJob();

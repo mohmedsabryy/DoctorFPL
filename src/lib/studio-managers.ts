@@ -73,7 +73,7 @@ export const PL_2026_MANAGERS_BY_CLUB: Record<string, PlManagerCatalogEntry> = {
     displayName: "Thomas Frank", // i18n-exempt: Premier League manager proper name
     fullName: "Thomas Frank", // i18n-exempt: Premier League manager proper name
     nameAr: "توماس فرانك",
-    imageSrc: "/images/managers/cry.webp",
+    imageSrc: "/images/managers/cry.webp?v=2",
   },
   EVE: {
     clubShort: "EVE",
@@ -98,10 +98,10 @@ export const PL_2026_MANAGERS_BY_CLUB: Record<string, PlManagerCatalogEntry> = {
   },
   IPS: {
     clubShort: "IPS",
-    displayName: "O'Neil", // i18n-exempt: Premier League manager proper name
-    fullName: "Gary O'Neil", // i18n-exempt: Premier League manager proper name
-    nameAr: "غاري أونيل",
-    imageSrc: "/images/managers/ips.webp",
+    displayName: "Aluko", // i18n-exempt: Premier League manager proper name
+    fullName: "Sone Aluko", // i18n-exempt: Premier League manager proper name
+    nameAr: "سوني ألوكو",
+    imageSrc: "/images/managers/ips.webp?v=2",
   },
   LEE: {
     clubShort: "LEE",

@@ -41,22 +41,24 @@ const DEFAULT_USER_DEADLINE_TIERS: readonly DeadlineTier[] = [
 ];
 
 /**
- * Firing windows in minutes-before-deadline for each tier.
- * Wide enough to never be missed by a 15-minute cron, strictly deduplicated
- * per `(gwId, tier, target)` via `SocialBroadcastLog.dedupKey` + Redis locks
- * so each tier fires AT MOST ONCE per gameweek.
+ * Exact firing windows in minutes-before-deadline for each tier.
+ *
+ * Upper bounds sit within ~1 minute of the exact target (never 20-25 minutes
+ * early), while the lower safety tail guarantees a missed cron tick still
+ * catches up cleanly. Strictly deduplicated per `(gwId, tier, target)` via
+ * `SocialBroadcastLog.dedupKey` + Redis locks so each tier fires AT MOST ONCE.
  */
 const DEADLINE_TIER_WINDOWS: ReadonlyArray<{
   tier: DeadlineTier;
   minMinutes: number;
   maxMinutes: number;
 }> = [
-  { tier: "T24H", minMinutes: 1405, maxMinutes: 1465 },
-  { tier: "T6H", minMinutes: 335, maxMinutes: 385 },
-  { tier: "T2H", minMinutes: 100, maxMinutes: 140 },
-  { tier: "T1H", minMinutes: 44, maxMinutes: 76 },
-  { tier: "T30M", minMinutes: 20, maxMinutes: 40 },
-  { tier: "T10M", minMinutes: 2, maxMinutes: 19 },
+  { tier: "T24H", minMinutes: 1420, maxMinutes: 1441 },
+  { tier: "T6H", minMinutes: 340, maxMinutes: 361 },
+  { tier: "T2H", minMinutes: 105, maxMinutes: 121 },
+  { tier: "T1H", minMinutes: 48, maxMinutes: 61 },
+  { tier: "T30M", minMinutes: 22, maxMinutes: 31 },
+  { tier: "T10M", minMinutes: 3, maxMinutes: 10.5 },
 ];
 
 type NextDeadlineCacheMeta = {
@@ -1388,7 +1390,7 @@ export async function checkAndDispatchDeadlineReminders(options?: {
   }
 
   const minutesLeft = (Date.parse(meta.deadlineIso) - Date.now()) / 60_000;
-  if (!Number.isFinite(minutesLeft) || minutesLeft <= 0 || minutesLeft > 1470) {
+  if (!Number.isFinite(minutesLeft) || minutesLeft <= 0 || minutesLeft > 1445) {
     return {
       ok: true,
       checked: true,

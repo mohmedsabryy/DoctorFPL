@@ -844,10 +844,15 @@ export function formatDoctorNoteTelegram({
     case "cs_drought": {
       const streak = note.metrics.streak ?? 4;
       const conceded = note.metrics.conceded ?? 8;
-      line1 = format(tg.noteCsDroughtL1, { player: playerName });
-      line2 = format(tg.noteCsDroughtL2, { streak });
-      line3 = tg.noteCsDroughtL3;
-      buttonText = tg.noteCsDroughtBtn;
+      const isGkp = hero?.positionShort === "GKP";
+      line1 = format(isGkp ? tg.noteCsDroughtGkL1 : tg.noteCsDroughtL1, {
+        player: playerName,
+      });
+      line2 = format(isGkp ? tg.noteCsDroughtGkL2 : tg.noteCsDroughtL2, {
+        streak,
+      });
+      line3 = isGkp ? tg.noteCsDroughtGkL3 : tg.noteCsDroughtL3;
+      buttonText = isGkp ? tg.noteCsDroughtGkBtn : tg.noteCsDroughtBtn;
       buttonPath = "/fdr";
       tagLabel = tg.noteCardTagCsDrought;
       heroHeadline = format(tg.noteCardHeroCsDrought, { streak });
