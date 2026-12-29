@@ -2790,6 +2790,10 @@ export function computeLiveRankIntelligence(params: {
     return Math.max(maxMs, ko + 150 * 60_000);
   }, 0);
 
+  const effectiveOfficialHasAutoSubs = Boolean(
+    officialTableHasAutoSubs || officialGwFinalized
+  );
+
   let officialCalibrationMode: "postSubs" | "preSubs" | "none" = "none";
   let resolvedAnchorOfficialRank: number | null = null;
   let rankCalibRatio = 1;
@@ -2802,7 +2806,7 @@ export function computeLiveRankIntelligence(params: {
   } else if (
     canAnchorOfficial &&
     historyOfficialRank !== null &&
-    officialTableHasAutoSubs &&
+    effectiveOfficialHasAutoSubs &&
     officialEntryHistory?.totalPoints === userEval.liveTotalPoints
   ) {
     officialCalibrationMode = "postSubs";
@@ -2812,7 +2816,7 @@ export function computeLiveRankIntelligence(params: {
   } else if (
     canAnchorOfficial &&
     historyOfficialRank !== null &&
-    !officialTableHasAutoSubs &&
+    !effectiveOfficialHasAutoSubs &&
     officialEntryHistory?.totalPoints === userEval.preSubsLiveTotalPoints
   ) {
     officialCalibrationMode = "preSubs";
@@ -2823,7 +2827,33 @@ export function computeLiveRankIntelligence(params: {
     canAnchorOfficial &&
     anyFixtureStartedForAnchor &&
     !anyProvisionalBonusInGw &&
-    !officialTableHasAutoSubs &&
+    effectiveOfficialHasAutoSubs &&
+    officialOverallRank &&
+    officialOverallRank > 0 &&
+    officialOverallPoints === userEval.liveTotalPoints &&
+    latestFinishedFixtureReadyMs > 0
+  ) {
+    const entryFetchedMs = officialEntryFetchedAt
+      ? Date.parse(officialEntryFetchedAt)
+      : NaN;
+    if (
+      officialGwFinalized ||
+      (Number.isFinite(entryFetchedMs) &&
+        entryFetchedMs >= latestFinishedFixtureReadyMs)
+    ) {
+      const candidateRatio =
+        officialOverallRank / Math.max(1, rawInterpPostSubs);
+      if (candidateRatio >= 0.92 && candidateRatio <= 1.08) {
+        officialCalibrationMode = "postSubs";
+        resolvedAnchorOfficialRank = officialOverallRank;
+        rankCalibRatio = candidateRatio;
+      }
+    }
+  } else if (
+    canAnchorOfficial &&
+    anyFixtureStartedForAnchor &&
+    !anyProvisionalBonusInGw &&
+    !effectiveOfficialHasAutoSubs &&
     officialOverallRank &&
     officialOverallRank > 0 &&
     officialOverallPoints === userEval.preSubsLiveTotalPoints &&
@@ -2944,7 +2974,7 @@ export function computeLiveRankIntelligence(params: {
   const canTrustOfficialPostGwRank = Boolean(
     !anyMatchInPlay &&
       userEval.provisionalBonusTotal === 0 &&
-      officialTableHasAutoSubs &&
+      effectiveOfficialHasAutoSubs &&
       officialEntryHistory?.rank &&
       officialEntryHistory.rank > 0 &&
       officialEntryHistory.totalPoints === userEval.liveTotalPoints
@@ -2952,7 +2982,7 @@ export function computeLiveRankIntelligence(params: {
   const canTrustOfficialPreGwRank = Boolean(
     !anyMatchInPlay &&
       userEval.provisionalBonusTotal === 0 &&
-      !officialTableHasAutoSubs &&
+      !effectiveOfficialHasAutoSubs &&
       officialEntryHistory?.rank &&
       officialEntryHistory.rank > 0 &&
       officialEntryHistory.totalPoints === userEval.preSubsLiveTotalPoints

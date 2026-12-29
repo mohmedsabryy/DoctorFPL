@@ -1,5 +1,6 @@
 "use client";
 
+import { LION_CROWN_D } from "@/components/brand-icons";
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import { formatDreamTeamCardName } from "@/lib/dream-team-engine";
@@ -17,13 +18,20 @@ import {
   drawStudioBackground,
   fontSpec,
   loadImage,
+  loadTeamBadgeImg,
   type StudioExportResult,
 } from "@/lib/studio-exporter";
 import { drawDoctorStadiumPitch } from "@/lib/studio-team-exporter";
-import { computeTeamRevealLayout } from "@/lib/studio-team-layout";
+import {
+  computeTeamRevealLayout,
+  pitchSpanAtY,
+  type TeamCardRect,
+  type TeamPitchGeometry,
+} from "@/lib/studio-team-layout";
 import {
   readStudioTokens,
   tokenWithAlpha,
+  type ResolvedStudioTokens,
 } from "@/lib/studio-tokens";
 
 const PLACEHOLDER_PHOTO_SRC = "/images/player-placeholder.svg";
@@ -45,10 +53,327 @@ async function loadPitchPhoto(
 function resolveAvatarExportUrl(photoUrl: string | null): string | null {
   if (!photoUrl) return null;
   if (photoUrl.startsWith("/")) return photoUrl;
-  if (/^https:\/\/[a-z0-9.-]+\.r2\.dev\/media\/avatars\//i.test(photoUrl)) {
+  if (
+    /^https:\/\/(?:cdn\.doctorfpl\.com|[a-z0-9.-]+\.r2\.dev)\/media\/avatars\//i.test(
+      photoUrl
+    )
+  ) {
     return proxyRemoteImageUrl(photoUrl);
   }
   return null;
+}
+
+/**
+ * Draws the Exclusive Star's broadcast portrait medallion inside the open upper
+ * turf pocket beside the Goalkeeper (`gkp_0`), balanced on the name/start side
+ * (upper-left in EN, upper-right in AR) with guaranteed zero-collision clearance
+ * across all 8 FPL formations.
+ */
+function drawPitchStarPortraitMedallion(params: {
+  ctx: CanvasRenderingContext2D;
+  pitch: TeamPitchGeometry;
+  gkpRect: TeamCardRect;
+  defRect: TeamCardRect | undefined;
+  star: ExclusiveStarPublicProfile;
+  avatarImg: HTMLImageElement | null;
+  clubBadgeImg: HTMLImageElement | null;
+  tokens: ResolvedStudioTokens;
+  isAr: boolean;
+  latinHeadingFont: string;
+  bodyFont: string;
+  allTimeLabel: string;
+}) {
+  const {
+    ctx,
+    pitch,
+    gkpRect,
+    defRect,
+    star,
+    avatarImg,
+    clubBadgeImg,
+    tokens,
+    isAr,
+    latinHeadingFont,
+    bodyFont,
+    allTimeLabel,
+  } = params;
+
+  const hasUploadedPhoto = Boolean(avatarImg && avatarImg.naturalWidth > 0);
+  const isAllTimeLegend =
+    star.category === "ALL_TIME" || star.allTimeRank !== null;
+
+  // Only draw when there is either a real uploaded photo OR an All-Time Legend rank crest
+  if (!hasUploadedPhoto && star.allTimeRank === null) return;
+
+  const pocketTopY = pitch.topY + 14;
+  const pocketBottomY = defRect
+    ? Math.min(gkpRect.y + gkpRect.height + 4, defRect.y - 16)
+    : gkpRect.y + gkpRect.height;
+  const cy = Math.round((pocketTopY + pocketBottomY) / 2);
+
+  const span = pitchSpanAtY(pitch, cy);
+  const touchlineMargin = 30;
+  const gkpMargin = 24;
+  const pocketLeft = isAr
+    ? gkpRect.x + gkpRect.width + gkpMargin
+    : span.leftX + touchlineMargin;
+  const pocketRight = isAr
+    ? span.rightX - touchlineMargin
+    : gkpRect.x - gkpMargin;
+
+  const availW = pocketRight - pocketLeft;
+  const availH = pocketBottomY - pocketTopY;
+  if (availW < 104 || availH < 104) return;
+
+  const cx = Math.round((pocketLeft + pocketRight) / 2);
+  const diameter = Math.min(
+    176,
+    Math.floor(Math.min(availH - 12, availW - 18) * 0.92)
+  );
+  const radius = diameter / 2;
+
+  ctx.save();
+
+  // 1. Soft grounded turf shadow beneath the broadcast medallion
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(
+    cx,
+    cy + radius + 6,
+    radius * 0.78,
+    radius * 0.16,
+    0,
+    0,
+    Math.PI * 2
+  );
+  ctx.fillStyle = tokenWithAlpha(tokens.navyDeep, 0.34);
+  ctx.fill();
+  ctx.restore();
+
+  // 2. Translucent frosted broadcast outer halo ring (lifts off the stadium grass)
+  ctx.save();
+  ctx.shadowColor = tokenWithAlpha(tokens.navyDeep, 0.44);
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = 9;
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius + 7.5, 0, Math.PI * 2);
+  ctx.fillStyle = tokenWithAlpha(tokens.white, 0.14);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius + 7.5, 0, Math.PI * 2);
+  ctx.strokeStyle = isAllTimeLegend
+    ? tokenWithAlpha(tokens.gold, 0.42)
+    : tokenWithAlpha(tokens.white, 0.32);
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+
+  // 3. Metallic Primary Accent Bezel Ring (Gold for All-Time Legends, Pitch-Sky for Creators/Footballers)
+  const ringGrad = ctx.createLinearGradient(
+    cx - radius,
+    cy - radius,
+    cx + radius,
+    cy + radius
+  );
+  if (isAllTimeLegend) {
+    ringGrad.addColorStop(0, tokens.gold);
+    ringGrad.addColorStop(0.5, tokens.dreamStarFill);
+    ringGrad.addColorStop(1, tokens.gold);
+  } else {
+    ringGrad.addColorStop(0, tokens.pitch);
+    ringGrad.addColorStop(0.52, tokens.skyBright);
+    ringGrad.addColorStop(1, tokens.pitch);
+  }
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius + 2, 0, Math.PI * 2);
+  ctx.strokeStyle = ringGrad;
+  ctx.lineWidth = 4.6;
+  ctx.stroke();
+
+  // 4. Portrait Interior (Real Uploaded Photo OR Royal Gold Hall-of-Fame Legend Crest)
+  const innerR = radius - 1.5;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+  ctx.closePath();
+  ctx.clip();
+
+  if (hasUploadedPhoto && avatarImg) {
+    // Base backdrop for transparent PNG/WebP cutouts
+    const photoBg = ctx.createRadialGradient(
+      cx,
+      cy - innerR * 0.25,
+      8,
+      cx,
+      cy,
+      innerR * 1.1
+    );
+    photoBg.addColorStop(0, tokens.navyLight);
+    photoBg.addColorStop(1, tokens.navyDeep);
+    ctx.fillStyle = photoBg;
+    ctx.fillRect(cx - innerR, cy - innerR, innerR * 2, innerR * 2);
+
+    // Cover-fit with gentle top bias so heads/faces are framed naturally
+    const innerD = innerR * 2;
+    const ratio = Math.max(
+      innerD / avatarImg.naturalWidth,
+      innerD / avatarImg.naturalHeight
+    );
+    const dw = avatarImg.naturalWidth * ratio;
+    const dh = avatarImg.naturalHeight * ratio;
+    const dx = cx - dw / 2;
+    const dy = cy - innerR - Math.max(0, dh - innerD) * 0.14;
+    ctx.drawImage(avatarImg, dx, dy, dw, dh);
+  } else if (star.allTimeRank !== null) {
+    // Hall-of-Fame Legend Medallion (when no real photo is uploaded)
+    const crestBg = ctx.createRadialGradient(
+      cx,
+      cy - innerR * 0.35,
+      6,
+      cx,
+      cy,
+      innerR * 1.15
+    );
+    crestBg.addColorStop(0, tokens.navyLight);
+    crestBg.addColorStop(0.65, tokens.navy);
+    crestBg.addColorStop(1, tokens.navyDeep);
+    ctx.fillStyle = crestBg;
+    ctx.fillRect(cx - innerR, cy - innerR, innerR * 2, innerR * 2);
+
+    // Subtle geometric inner pitch arc
+    ctx.beginPath();
+    ctx.arc(cx, cy, innerR * 0.78, 0, Math.PI * 2);
+    ctx.strokeStyle = tokenWithAlpha(tokens.gold, 0.22);
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // DoctorFPL Crown Silhouette in Royal Gold (exact path bbox: x=66..190, y=8..57)
+    const crownH = Math.round(innerR * 0.3);
+    const crownScale = crownH / 49;
+    const crownW = 124 * crownScale;
+    ctx.save();
+    ctx.translate(cx - crownW / 2, cy - innerR * 0.54);
+    ctx.scale(crownScale, crownScale);
+    ctx.translate(-66, -8);
+    ctx.fillStyle = tokens.gold;
+    ctx.fill(new Path2D(LION_CROWN_D), "evenodd");
+    ctx.restore();
+
+    // Bold All-Time Rank Number
+    ctx.fillStyle = tokens.white;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    drawShrinkToFitText(
+      ctx,
+      `#${star.allTimeRank}`,
+      cx,
+      cy + innerR * 0.08,
+      innerR * 1.48,
+      Math.round(innerR * 0.52),
+      22,
+      900,
+      latinHeadingFont
+    );
+
+    // Category micro-caption
+    ctx.fillStyle = tokens.gold;
+    drawShrinkToFitText(
+      ctx,
+      allTimeLabel,
+      cx,
+      cy + innerR * 0.54,
+      innerR * 1.32,
+      Math.round(innerR * 0.19),
+      10,
+      800,
+      bodyFont
+    );
+  }
+
+  // Subtle top glass rim sheen
+  const sheen = ctx.createLinearGradient(cx, cy - innerR, cx, cy - innerR * 0.2);
+  sheen.addColorStop(0, tokenWithAlpha(tokens.white, 0.22));
+  sheen.addColorStop(1, tokenWithAlpha(tokens.white, 0));
+  ctx.fillStyle = sheen;
+  ctx.fillRect(cx - innerR, cy - innerR, innerR * 2, innerR * 0.8);
+
+  ctx.restore();
+
+  // Crisp inner navy hairline separating the metallic bezel from the portrait
+  ctx.beginPath();
+  ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+  ctx.strokeStyle = tokenWithAlpha(tokens.navyDeep, 0.72);
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+
+  // 5. Optional Rim Accent Badge:
+  //    - Footballers: crisp circular Premier League club badge on bottom-outer rim
+  //    - All-Time with photo: compact Royal Gold `#rank` pill on bottom center rim
+  if (hasUploadedPhoto && star.allTimeRank !== null) {
+    const pillW = Math.round(diameter * 0.42);
+    const pillH = 26;
+    const pillX = Math.round(cx - pillW / 2);
+    const pillY = Math.round(cy + radius - pillH * 0.48);
+
+    drawRoundedRect(ctx, pillX, pillY, pillW, pillH, pillH / 2);
+    ctx.fillStyle = tokens.navyDeep;
+    ctx.fill();
+    ctx.strokeStyle = tokens.gold;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = tokens.gold;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    drawShrinkToFitText(
+      ctx,
+      `#${star.allTimeRank}`,
+      cx,
+      pillY + pillH / 2 + 0.5,
+      pillW - 12,
+      14,
+      11,
+      900,
+      latinHeadingFont
+    );
+  } else if (
+    hasUploadedPhoto &&
+    star.category === "FOOTBALLERS" &&
+    clubBadgeImg &&
+    clubBadgeImg.naturalWidth > 0
+  ) {
+    const badgeR = Math.round(radius * 0.27);
+    const angle = isAr ? (Math.PI * 3) / 4 : Math.PI / 4;
+    const bx = Math.round(cx + Math.cos(angle) * (radius + 1));
+    const by = Math.round(cy + Math.sin(angle) * (radius + 1));
+
+    ctx.save();
+    ctx.shadowColor = tokenWithAlpha(tokens.navyDeep, 0.42);
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 3;
+    ctx.beginPath();
+    ctx.arc(bx, by, badgeR, 0, Math.PI * 2);
+    ctx.fillStyle = tokens.white;
+    ctx.fill();
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.arc(bx, by, badgeR, 0, Math.PI * 2);
+    ctx.strokeStyle = tokens.navyDeep;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    const imgBox = badgeR * 1.48;
+    const iw = clubBadgeImg.naturalWidth;
+    const ih = clubBadgeImg.naturalHeight;
+    const scale = Math.min(imgBox / iw, imgBox / ih);
+    const dw = iw * scale;
+    const dh = ih * scale;
+    ctx.drawImage(clubBadgeImg, bx - dw / 2, by - dh / 2, dw, dh);
+  }
+
+  ctx.restore();
 }
 
 function chipShortLabel(
@@ -135,9 +460,12 @@ export async function exportExclusiveTeamGraphic(params: {
   const gwText = format(copy.gameweekLabel, { gw: gw.gameweekId });
   const chipLabel = chipShortLabel(gw.activeChip, copy);
   const avatarExportUrl = resolveAvatarExportUrl(star.photoUrl);
-  const avatarImg = avatarExportUrl
-    ? await loadImage(avatarExportUrl, false)
-    : null;
+  const [avatarImg, clubBadgeImg] = await Promise.all([
+    avatarExportUrl ? loadImage(avatarExportUrl, false) : Promise.resolve(null),
+    star.category === "FOOTBALLERS" && star.clubCode
+      ? loadTeamBadgeImg(star.clubCode)
+      : Promise.resolve(null),
+  ]);
 
   // 2. Broadcast Header Bar (Star Identity + GW/Chip Badges + Scoreboard Tiles: GW Points, Total Points & Overall Rank)
   if (layout.headerRect) {
@@ -155,36 +483,7 @@ export async function exportExclusiveTeamGraphic(params: {
     ctx.stroke();
 
     const midY = hr.y + hr.height / 2;
-    const hasUploadedPhoto = Boolean(avatarImg && avatarImg.naturalWidth > 0);
-    const avatarSize = Math.round(hr.height * 0.74);
-    const avatarR = avatarSize / 2;
     const outerPad = 14;
-    const avatarCx = isAr
-      ? hr.x + hr.width - outerPad - avatarR
-      : hr.x + outerPad + avatarR;
-
-    // Draw circular portrait ONLY when the star has a real uploaded photo (no monogram letter fallback)
-    if (hasUploadedPhoto && avatarImg) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(avatarCx, midY, avatarR, 0, Math.PI * 2);
-      ctx.closePath();
-      ctx.clip();
-      const ratio = Math.max(
-        avatarSize / avatarImg.naturalWidth,
-        avatarSize / avatarImg.naturalHeight
-      );
-      const dw = avatarImg.naturalWidth * ratio;
-      const dh = avatarImg.naturalHeight * ratio;
-      ctx.drawImage(avatarImg, avatarCx - dw / 2, midY - avatarR, dw, dh);
-      ctx.restore();
-
-      ctx.beginPath();
-      ctx.arc(avatarCx, midY, avatarR, 0, Math.PI * 2);
-      ctx.strokeStyle = tokenWithAlpha(tokens.gold, 0.78);
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
 
     // Scoreboard KPI Tiles (opposite side of star identity):
     // - GW Points (primary emerald-sky highlight)
@@ -324,13 +623,7 @@ export async function exportExclusiveTeamGraphic(params: {
     }
 
     // Two-Tier Star Identity Stack (Top: Star Name | Bottom: GW Pill + Optional Active Chip Pill)
-    const identityStartEdge = isAr
-      ? hasUploadedPhoto
-        ? avatarCx - avatarR - 14
-        : hr.x + hr.width - 18
-      : hasUploadedPhoto
-        ? avatarCx + avatarR + 14
-        : hr.x + 18;
+    const identityStartEdge = isAr ? hr.x + hr.width - 18 : hr.x + 18;
     const tilesBoundaryEdge = isAr
       ? hr.x + outerPad + totalTilesW + 16
       : hr.x + hr.width - outerPad - totalTilesW - 16;
@@ -435,6 +728,25 @@ export async function exportExclusiveTeamGraphic(params: {
     bodyFont,
     isAr,
   });
+
+  // 3b. Exclusive Star Broadcast Portrait Medallion inside the open upper turf pocket beside GKP
+  const gkpRect = layout.cardsByUid["gkp_0"];
+  if (gkpRect) {
+    drawPitchStarPortraitMedallion({
+      ctx,
+      pitch: layout.pitch,
+      gkpRect,
+      defRect: layout.cardsByUid["def_0"],
+      star,
+      avatarImg,
+      clubBadgeImg,
+      tokens,
+      isAr,
+      latinHeadingFont,
+      bodyFont,
+      allTimeLabel: copy.categories.allTime,
+    });
+  }
 
   // 4. Map all 15 players onto deterministic slots
   const gkp = gw.starters.filter((p) => p.positionId === 1);

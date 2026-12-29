@@ -970,6 +970,18 @@ export function computeDashboardFromTick(params: {
     return Math.max(maxMs, ko + 150 * 60_000);
   }, 0);
 
+  const activeGwMetaForAvg = gameweeks.find((g) => g.id === tick.gw);
+  const officialGwFinalized = Boolean(
+    tick.officialGwFinalized ||
+      (activeGwMetaForAvg?.finished && activeGwMetaForAvg?.dataChecked)
+  );
+  // Once Official FPL finalizes a GW (`finished && data_checked`), official
+  // `/picks/` `entryHistory` & `/entry/` always reflect post-subs totals/ranks
+  // even if the cohort snapshot was sampled before the final auto-sub batch.
+  const effectiveOfficialHasAutoSubs = Boolean(
+    tick.officialTableHasAutoSubs || officialGwFinalized
+  );
+
   let officialCalibrationMode: "postSubs" | "preSubs" | "none" = "none";
   let resolvedAnchorOfficialRank: number | null = null;
   let rankCalibRatio = 1;
@@ -985,7 +997,7 @@ export function computeDashboardFromTick(params: {
   } else if (
     canAnchorOfficial &&
     historyOfficialRank !== null &&
-    tick.officialTableHasAutoSubs &&
+    effectiveOfficialHasAutoSubs &&
     officialEntryHistory?.totalPoints === userEval.liveTotalPoints
   ) {
     officialCalibrationMode = "postSubs";
@@ -995,7 +1007,7 @@ export function computeDashboardFromTick(params: {
   } else if (
     canAnchorOfficial &&
     historyOfficialRank !== null &&
-    !tick.officialTableHasAutoSubs &&
+    !effectiveOfficialHasAutoSubs &&
     officialEntryHistory?.totalPoints === userEval.preSubsLiveTotalPoints
   ) {
     officialCalibrationMode = "preSubs";
@@ -1006,7 +1018,33 @@ export function computeDashboardFromTick(params: {
     canAnchorOfficial &&
     anyFixtureStarted &&
     !anyProvisionalBonusInGw &&
-    !tick.officialTableHasAutoSubs &&
+    effectiveOfficialHasAutoSubs &&
+    staticBundle.officialOverallRank &&
+    staticBundle.officialOverallRank > 0 &&
+    staticBundle.officialOverallPoints === userEval.liveTotalPoints &&
+    latestFinishedFixtureReadyMs > 0
+  ) {
+    const entryFetchedMs = staticBundle.officialEntryFetchedAt
+      ? Date.parse(staticBundle.officialEntryFetchedAt)
+      : NaN;
+    if (
+      officialGwFinalized ||
+      (Number.isFinite(entryFetchedMs) &&
+        entryFetchedMs >= latestFinishedFixtureReadyMs)
+    ) {
+      const candidateRatio =
+        staticBundle.officialOverallRank / Math.max(1, rawInterpPostSubs);
+      if (candidateRatio >= 0.92 && candidateRatio <= 1.08) {
+        officialCalibrationMode = "postSubs";
+        resolvedAnchorOfficialRank = staticBundle.officialOverallRank;
+        rankCalibRatio = candidateRatio;
+      }
+    }
+  } else if (
+    canAnchorOfficial &&
+    anyFixtureStarted &&
+    !anyProvisionalBonusInGw &&
+    !effectiveOfficialHasAutoSubs &&
     staticBundle.officialOverallRank &&
     staticBundle.officialOverallRank > 0 &&
     staticBundle.officialOverallPoints === userEval.preSubsLiveTotalPoints &&
@@ -1127,7 +1165,7 @@ export function computeDashboardFromTick(params: {
   const canTrustOfficialPostGwRank = Boolean(
     !anyMatchInPlay &&
       userEval.provisionalBonusTotal === 0 &&
-      tick.officialTableHasAutoSubs &&
+      effectiveOfficialHasAutoSubs &&
       officialEntryHistory?.rank &&
       officialEntryHistory.rank > 0 &&
       officialEntryHistory.totalPoints === userEval.liveTotalPoints
@@ -1135,7 +1173,7 @@ export function computeDashboardFromTick(params: {
   const canTrustOfficialPreGwRank = Boolean(
     !anyMatchInPlay &&
       userEval.provisionalBonusTotal === 0 &&
-      !tick.officialTableHasAutoSubs &&
+      !effectiveOfficialHasAutoSubs &&
       officialEntryHistory?.rank &&
       officialEntryHistory.rank > 0 &&
       officialEntryHistory.totalPoints === userEval.preSubsLiveTotalPoints
@@ -1169,11 +1207,6 @@ export function computeDashboardFromTick(params: {
       null;
   }
 
-  const activeGwMetaForAvg = gameweeks.find((g) => g.id === tick.gw);
-  const officialGwFinalized = Boolean(
-    tick.officialGwFinalized ||
-      (activeGwMetaForAvg?.finished && activeGwMetaForAvg?.dataChecked)
-  );
   const {
     displayOverallAverage,
     preSubsDisplayOverallAverage,
@@ -1185,7 +1218,7 @@ export function computeDashboardFromTick(params: {
     anyMatchInPlay,
     anyProvisionalBonusInGw,
     officialGwFinalized,
-    officialTableHasAutoSubs: tick.officialTableHasAutoSubs,
+    officialTableHasAutoSubs: effectiveOfficialHasAutoSubs,
     officialAverageGross: tick.overallAverageGross,
     preSubsOverallAvgGross: tick.preSubsOverallAvgGross,
     postSubsOverallAvgGross: tick.postSubsOverallAvgGross,

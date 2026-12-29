@@ -683,10 +683,16 @@ export function evaluateSoaCohortToTick(params: {
     });
   }
 
-  const officialTableHasAutoSubs =
+  const cohortTableHasAutoSubs =
     autoSubSquadCount >= 3 &&
     autoSubAbsDiffPost / autoSubSquadCount < 0.35 &&
     autoSubAbsDiffPost + 0.25 < autoSubAbsDiffPre;
+
+  // Once Official FPL marks the GW finalized (`finished && data_checked`),
+  // official `/picks/` `entryHistory` & `/entry/` always include auto-subs
+  // even if the cached cohort header was built before the final batch ran.
+  const officialTableHasAutoSubs =
+    officialGwFinalized || cohortTableHasAutoSubs;
 
   const calibratedOverall =
     overallW > 0
@@ -696,7 +702,7 @@ export function evaluateSoaCohortToTick(params: {
           rawPostGross: overallPostGrossSum / overallW,
           cohortBatchAvgGross: overallBatchGrossSum / overallW,
           nightlyBatchApplied: header.nightlyBatchApplied,
-          officialTableHasAutoSubs,
+          officialTableHasAutoSubs: cohortTableHasAutoSubs,
           officialAverageGross: overallAverageGross,
         })
       : {

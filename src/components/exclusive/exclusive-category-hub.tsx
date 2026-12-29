@@ -10,16 +10,23 @@ import { ExclusiveCategoryArtwork } from "@/components/exclusive/exclusive-nav-c
 import { ExclusiveSparkline } from "@/components/exclusive/exclusive-sparkline";
 import { useActiveLocale } from "@/components/locale-provider";
 import { PlayerImage } from "@/components/player-image";
+import {
+  FacebookSocialIcon,
+  InstagramSocialIcon,
+  TikTokSocialIcon,
+} from "@/components/social-icons";
 import { TeamBadge } from "@/components/team-badge";
 import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import {
   EXCLUSIVE_CATEGORIES,
   formatExclusiveCompactRank,
+  getExclusiveStarSocialLinks,
   slugFromCategory,
   type ExclusiveCategoryBoard,
   type ExclusiveCategoryKey,
   type ExclusiveChipCode,
+  type ExclusiveStarSocialPlatform,
 } from "@/lib/exclusive-teams-types";
 import { cn } from "@/lib/utils";
 
@@ -56,6 +63,45 @@ function categorySubtitleFor(
       return copy.categorySubtitles.arabCreators;
     case "FPL_CREATORS":
       return copy.categorySubtitles.fplCreators;
+  }
+}
+
+function renderStarSocialIcon(
+  platform: ExclusiveStarSocialPlatform,
+  className: string
+) {
+  switch (platform) {
+    case "facebook":
+      return <FacebookSocialIcon className={className} />;
+    case "instagram":
+      return <InstagramSocialIcon className={className} />;
+    case "tiktok":
+      return <TikTokSocialIcon className={className} />;
+  }
+}
+
+function starSocialCardClass(platform: ExclusiveStarSocialPlatform): string {
+  switch (platform) {
+    case "facebook":
+      return "star-social-fb";
+    case "instagram":
+      return "star-social-ig";
+    case "tiktok":
+      return "star-social-tt";
+  }
+}
+
+function starSocialLabel(
+  platform: ExclusiveStarSocialPlatform,
+  copy: ReturnType<typeof getDictionary>["exclusiveTeams"]
+): string {
+  switch (platform) {
+    case "facebook":
+      return copy.socialFacebook;
+    case "instagram":
+      return copy.socialInstagram;
+    case "tiktok":
+      return copy.socialTiktok;
   }
 }
 
@@ -253,13 +299,45 @@ export function ExclusiveCategoryHub({
                 star.rankDelta !== null && star.rankDelta > 0;
               const isRedArrow =
                 star.rankDelta !== null && star.rankDelta < 0;
+              const socialLinks = getExclusiveStarSocialLinks(star.slug);
 
               return (
-                <Link
+                <div
                   key={star.id}
-                  href={detailHref}
-                  className="exclusive-star-card group relative flex flex-col overflow-hidden rounded-2xl bg-white transition-all duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none active:scale-[0.99]"
+                  className="exclusive-star-card group relative flex flex-col overflow-hidden rounded-2xl bg-white transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.99]"
                 >
+                  {/* Floating Zero-Height Corner Social Badges (Featured Star Only) */}
+                  {socialLinks ? (
+                    <div className="absolute start-1.5 top-2.5 z-20 flex flex-col gap-1 sm:start-2.5 sm:top-3.5 sm:gap-1.5">
+                      {socialLinks.map((item) => {
+                        const label = starSocialLabel(item.platform, copy);
+                        return (
+                          <a
+                            key={item.platform}
+                            href={item.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`${displayName} — ${label}`}
+                            title={label}
+                            className={cn(
+                              "inline-flex size-5.5 items-center justify-center rounded-full shadow-2xs transition-all duration-150 hover:scale-110 focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none sm:size-6.5",
+                              starSocialCardClass(item.platform)
+                            )}
+                          >
+                            {renderStarSocialIcon(
+                              item.platform,
+                              "size-2.5 sm:size-3"
+                            )}
+                          </a>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+
+                  <Link
+                    href={detailHref}
+                    className="flex flex-1 flex-col focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
+                  >
                   {/* Top Category Accent Ribbon */}
                   <div
                     aria-hidden="true"
@@ -483,7 +561,8 @@ export function ExclusiveCategoryHub({
                       </div>
                     ) : null}
                   </div>
-                </Link>
+                  </Link>
+                </div>
               );
             })}
           </div>

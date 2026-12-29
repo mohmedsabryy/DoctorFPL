@@ -9,6 +9,9 @@ import { getDictionary } from "@/i18n/dictionaries";
 export const SITE_SOCIAL_URLS = [
   "https://www.facebook.com/share/1ATuBqX5TL/",
   "https://x.com/FPLFantasyDoc",
+  "https://www.tiktok.com/@doctor.fantasy7",
+  "https://t.me/DoctorFPL_AR",
+  "https://t.me/DoctorFPL_EN",
 ] as const;
 
 const CONTACT_EMAIL = "mailto:contact@doctorfpl.com";
@@ -22,8 +25,10 @@ function buildAlternateNames(primaryName: string): string[] {
   const enMeta = getDictionary("en").metadata;
   const candidates = [
     arMeta.siteName,
+    ...arMeta.brandAliases,
     enMeta.siteName,
     enMeta.alternateBrand,
+    ...enMeta.brandAliases,
   ];
   return Array.from(new Set(candidates.filter((name) => name !== primaryName)));
 }
@@ -50,6 +55,8 @@ export function buildRootStructuredData(locale: Locale, baseUrl: string) {
         "@id": `${origin}/#organization`,
         name: siteName,
         alternateName,
+        description: dict.metadata.description,
+        foundingDate: "2026",
         url: `${origin}/`,
         logo: {
           "@type": "ImageObject",

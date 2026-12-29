@@ -435,6 +435,38 @@ export function formatExclusiveCompactDelta(delta: number): string {
   return abs.toLocaleString("en-US");
 }
 
+export type ExclusiveStarSocialPlatform = "facebook" | "instagram" | "tiktok";
+
+export type ExclusiveStarSocialLink = {
+  platform: ExclusiveStarSocialPlatform;
+  url: string;
+};
+
+const FEATURED_STAR_SOCIALS: Readonly<
+  Record<string, readonly ExclusiveStarSocialLink[]>
+> = {
+  "emad-tornado": [
+    {
+      platform: "facebook",
+      url: "https://www.facebook.com/share/19AR9zqwrN/",
+    },
+    {
+      platform: "instagram",
+      url: "https://www.instagram.com/emad.znaimat?bqrl=MTQ4azlnYnd0cXJuNg==",
+    },
+    {
+      platform: "tiktok",
+      url: "https://www.tiktok.com/@eatornado?_r=1&_t=ZS-9CdR92XVAHg",
+    },
+  ],
+};
+
+export function getExclusiveStarSocialLinks(
+  slug: string
+): readonly ExclusiveStarSocialLink[] | null {
+  return FEATURED_STAR_SOCIALS[slug] ?? null;
+}
+
 /**
  * Generates an SEO-friendly slug from English or Arabic name.
  * SECURITY: Never accepts or embeds `fplManagerId`.

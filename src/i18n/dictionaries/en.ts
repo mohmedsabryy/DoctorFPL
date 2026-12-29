@@ -1233,9 +1233,28 @@ export const en = {
   metadata: {
     siteName: "DoctorFPL",
     alternateBrand: "Doctor Fantasy",
-    title: "DoctorFPL — Fantasy Premier League Hub",
+    brandAliases: [
+      "DoctorFPL",
+      "Doctor FPL",
+      "Doctor Fantasy",
+      "DoctorFPL.com",
+    ],
+    keywords: [
+      "DoctorFPL",
+      "Doctor Fantasy",
+      "Doctor FPL",
+      "Fantasy Premier League",
+      "FPL Live Rank",
+      "FPL Team Planner",
+      "FPL Price Changes",
+      "FPL Expected Data",
+      "FPL Fixture Difficulty",
+      "دكتور فانتازي",
+      "دكتور فانتزي",
+    ],
+    title: "DoctorFPL (Doctor Fantasy) — Official Fantasy Premier League Hub",
     description:
-      "DoctorFPL: Real-time FPL live rank & bonus points, multi-gameweek team planner, price change tracker, expected data (xG/CS%), and player scouting.",
+      "Official DoctorFPL (Doctor Fantasy) platform: real-time FPL live rank & bonus points, multi-gameweek team planner, Doctor Suggest, price change tracker, expected data (xG/CS%), and player scouting.",
     titles: {
       signIn: "Sign in — DoctorFPL",
       signUp: "Join DoctorFPL — Free FPL Hub",
@@ -6083,6 +6102,9 @@ export const en = {
     saveImageBtn: "Save Image",
     saveImageTitle: "Save Exclusive Team Image",
     downloadReady: "Squad image downloaded!",
+    socialFacebook: "Facebook",
+    socialInstagram: "Instagram",
+    socialTiktok: "TikTok",
     allTimeRankBadge: "All-Time #{rank}",
     noSyncedGwsTitle: "No Gameweek lineups synced yet",
     noSyncedGwsDesc:

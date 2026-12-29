@@ -237,7 +237,7 @@ export function PlayerTable({
   return (
     <div className="relative w-full max-w-full overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
       <div className="relative w-full max-w-full overflow-x-auto lg:overflow-x-visible">
-        <table className="w-full border-collapse text-xs sm:text-sm lg:table-fixed">
+        <table className="w-full border-separate border-spacing-0 text-xs sm:text-sm lg:table-fixed">
           <caption className="sr-only">{copy.title}</caption>
 
           <colgroup className="hidden lg:table-column-group">
@@ -257,7 +257,7 @@ export function PlayerTable({
             <tr className="h-9 sm:h-11 lg:h-12">
               <th
                 scope="col"
-                className="sticky start-0 z-10 w-[var(--players-mobile-sticky-w)] min-w-[var(--players-mobile-sticky-w)] max-w-[var(--players-mobile-sticky-w)] border-e border-white/10 bg-navy px-1.5 text-center sm:w-[var(--players-sticky-col-w)] sm:min-w-[var(--players-sticky-col-w)] sm:max-w-[var(--players-sticky-col-w)] sm:px-3 lg:static lg:w-auto lg:min-w-0 lg:max-w-none lg:border-e-0"
+                className="ios-sticky-start z-10 w-[var(--players-mobile-sticky-w)] min-w-[var(--players-mobile-sticky-w)] max-w-[var(--players-mobile-sticky-w)] border-e border-white/10 bg-navy px-1.5 text-center sm:w-[var(--players-sticky-col-w)] sm:min-w-[var(--players-sticky-col-w)] sm:max-w-[var(--players-sticky-col-w)] sm:px-3 lg:static lg:w-auto lg:min-w-0 lg:max-w-none lg:border-e-0"
               >
                 {renderSortHeader(copy.columns.player, "name")}
               </th>
@@ -281,7 +281,7 @@ export function PlayerTable({
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-border">
+          <tbody>
             {rows.map((row) => {
               const playerName = formatPlayerDisplayName(row, locale);
               const clubShort = formatPlayerClubName(row.team, true);
@@ -302,7 +302,7 @@ export function PlayerTable({
                   )}
                 >
                   {/* Pinned Compact Player + Inline Compare Button */}
-                  <td className="sticky start-0 z-10 w-[var(--players-mobile-sticky-w)] min-w-[var(--players-mobile-sticky-w)] max-w-[var(--players-mobile-sticky-w)] border-e border-border/70 bg-card px-1.5 py-1 group-even:bg-slate-50 group-hover:bg-slate-50 sm:w-[var(--players-sticky-col-w)] sm:min-w-[var(--players-sticky-col-w)] sm:max-w-[var(--players-sticky-col-w)] sm:px-3 sm:py-2 lg:static lg:w-auto lg:min-w-0 lg:max-w-none lg:border-e-0">
+                  <td className="ios-sticky-start z-10 w-[var(--players-mobile-sticky-w)] min-w-[var(--players-mobile-sticky-w)] max-w-[var(--players-mobile-sticky-w)] border-e border-b border-border/70 bg-card px-1.5 py-1 group-last:border-b-0 group-even:bg-slate-50 group-hover:bg-slate-50 sm:w-[var(--players-sticky-col-w)] sm:min-w-[var(--players-sticky-col-w)] sm:max-w-[var(--players-sticky-col-w)] sm:px-3 sm:py-2 lg:static lg:w-auto lg:min-w-0 lg:max-w-none lg:border-e-0">
                     <div className="flex w-full items-center gap-1.5 sm:gap-2.5">
                       {/* Compare Button */}
                       <button
@@ -406,7 +406,7 @@ export function PlayerTable({
                     <td
                       key={column.id}
                       onClick={() => onOpenPlayer(row.id)}
-                      className="cursor-pointer px-1.5 py-1.5 text-center whitespace-nowrap sm:px-2.5 sm:py-2 lg:px-1.5"
+                      className="cursor-pointer border-b border-border/70 px-1.5 py-1.5 text-center whitespace-nowrap group-last:border-b-0 sm:px-2.5 sm:py-2 lg:px-1.5"
                     >
                       {renderStatCell(row, column.id)}
                     </td>
@@ -415,7 +415,7 @@ export function PlayerTable({
                   {/* Centered Official FPL Next 3 Tiles */}
                   <td
                     onClick={() => onOpenPlayer(row.id)}
-                    className="cursor-pointer px-1.5 py-1.5 text-center whitespace-nowrap sm:px-2.5 sm:py-2 lg:px-2"
+                    className="cursor-pointer border-b border-border/70 px-1.5 py-1.5 text-center whitespace-nowrap group-last:border-b-0 sm:px-2.5 sm:py-2 lg:px-2"
                   >
                     <FixtureStrip
                       fixtures={row.nextFixtures}

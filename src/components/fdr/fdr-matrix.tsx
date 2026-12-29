@@ -153,7 +153,7 @@ export function FdrMatrix({
       >
         <table
           className={cn(
-            "w-full border-collapse",
+            "w-full border-separate border-spacing-0",
             fitsDesktopViewport && "lg:table-fixed"
           )}
         >
@@ -174,7 +174,7 @@ export function FdrMatrix({
               <th
                 scope="col"
                 className={cn(
-                  "sticky start-0 z-20 w-[var(--fdr-sticky-mobile-w)] min-w-[var(--fdr-sticky-mobile-w)] max-w-[var(--fdr-sticky-mobile-w)] border-e border-white/12 bg-navy px-2 text-center sm:w-[var(--fdr-sticky-sm-w)] sm:min-w-[var(--fdr-sticky-sm-w)] sm:max-w-[var(--fdr-sticky-sm-w)] sm:px-3 lg:w-[var(--fdr-sticky-lg-w)] lg:min-w-[var(--fdr-sticky-lg-w)] lg:max-w-[var(--fdr-sticky-lg-w)]",
+                  "ios-sticky-start z-20 w-[var(--fdr-sticky-mobile-w)] min-w-[var(--fdr-sticky-mobile-w)] max-w-[var(--fdr-sticky-mobile-w)] border-e border-white/12 bg-navy px-2 text-center sm:w-[var(--fdr-sticky-sm-w)] sm:min-w-[var(--fdr-sticky-sm-w)] sm:max-w-[var(--fdr-sticky-sm-w)] sm:px-3 lg:w-[var(--fdr-sticky-lg-w)] lg:min-w-[var(--fdr-sticky-lg-w)] lg:max-w-[var(--fdr-sticky-lg-w)]",
                   canScrollBack && "fdr-sticky-shadow"
                 )}
               >
@@ -236,7 +236,7 @@ export function FdrMatrix({
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-border/80">
+          <tbody>
             {rows.map((row) => {
               const isTopThreeEase = row.scheduleRank <= 3;
 
@@ -248,7 +248,7 @@ export function FdrMatrix({
                   {/* Centered Sticky Start Cell: [Rank · Crest · 3-Letter ShortName] */}
                   <td
                     className={cn(
-                      "sticky start-0 z-10 w-[var(--fdr-sticky-mobile-w)] min-w-[var(--fdr-sticky-mobile-w)] max-w-[var(--fdr-sticky-mobile-w)] border-e border-border/80 bg-card px-1.5 py-1.5 transition-colors group-even:bg-slate-50 group-hover:bg-slate-50 sm:w-[var(--fdr-sticky-sm-w)] sm:min-w-[var(--fdr-sticky-sm-w)] sm:max-w-[var(--fdr-sticky-sm-w)] sm:px-2.5 lg:w-[var(--fdr-sticky-lg-w)] lg:min-w-[var(--fdr-sticky-lg-w)] lg:max-w-[var(--fdr-sticky-lg-w)]",
+                      "ios-sticky-start z-10 w-[var(--fdr-sticky-mobile-w)] min-w-[var(--fdr-sticky-mobile-w)] max-w-[var(--fdr-sticky-mobile-w)] border-e border-b border-border/80 bg-card px-1.5 py-1.5 transition-colors group-last:border-b-0 group-even:bg-slate-50 group-hover:bg-slate-50 sm:w-[var(--fdr-sticky-sm-w)] sm:min-w-[var(--fdr-sticky-sm-w)] sm:max-w-[var(--fdr-sticky-sm-w)] sm:px-2.5 lg:w-[var(--fdr-sticky-lg-w)] lg:min-w-[var(--fdr-sticky-lg-w)] lg:max-w-[var(--fdr-sticky-lg-w)]",
                       canScrollBack && "fdr-sticky-shadow"
                     )}
                   >
@@ -294,7 +294,7 @@ export function FdrMatrix({
                     <td
                       key={cell.gameweekId}
                       className={cn(
-                        "min-w-[var(--fdr-gw-mobile-w)] p-1 align-middle sm:min-w-[var(--fdr-gw-col-min-w)] sm:p-1.5",
+                        "min-w-[var(--fdr-gw-mobile-w)] border-b border-border/80 p-1 align-middle group-last:border-b-0 sm:min-w-[var(--fdr-gw-col-min-w)] sm:p-1.5",
                         fitsDesktopViewport && "lg:min-w-0",
                         cell.gameweekId === defaultOpenGwId && "bg-pitch/4"
                       )}

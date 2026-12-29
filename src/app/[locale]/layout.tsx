@@ -132,6 +132,10 @@ export async function generateMetadata({
     applicationName: dictionary.metadata.siteName,
     title: dictionary.metadata.title,
     description: dictionary.metadata.description,
+    keywords: [...dictionary.metadata.keywords],
+    authors: [{ name: dictionary.metadata.siteName, url: appUrl }],
+    creator: dictionary.metadata.siteName,
+    publisher: dictionary.metadata.siteName,
     icons: {
       icon: [
         { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },

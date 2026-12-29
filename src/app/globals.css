@@ -1633,6 +1633,71 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   transform: translateY(1px) scale(0.985);
 }
 
+.ios-sticky-start {
+  position: -webkit-sticky;
+  position: sticky;
+  inset-inline-start: 0;
+  transform: translate3d(0, 0, 0);
+  -webkit-transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.star-social-fb {
+  background: color-mix(in srgb, #1877f2 12%, var(--color-white));
+  color: #1877f2;
+  border: 1px solid color-mix(in srgb, #1877f2 28%, transparent);
+}
+.star-social-fb:hover {
+  background: #1877f2;
+  color: var(--color-white);
+  border-color: #1877f2;
+}
+
+.star-social-ig {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, #f58529 14%, var(--color-white)),
+    color-mix(in srgb, #dd2a7b 14%, var(--color-white))
+  );
+  color: #dd2a7b;
+  border: 1px solid color-mix(in srgb, #dd2a7b 28%, transparent);
+}
+.star-social-ig:hover {
+  background: linear-gradient(135deg, #f58529, #dd2a7b, #8134af);
+  color: var(--color-white);
+  border-color: transparent;
+}
+
+.star-social-tt {
+  background: color-mix(in srgb, var(--color-navy-deep) 8%, var(--color-white));
+  color: var(--color-navy-deep);
+  border: 1px solid color-mix(in srgb, var(--color-navy-deep) 20%, transparent);
+}
+.star-social-tt:hover {
+  background: var(--color-navy-deep);
+  color: var(--color-white);
+  border-color: var(--color-navy-deep);
+}
+
+.star-social-hero-fb:hover {
+  background: #1877f2;
+  border-color: #1877f2;
+  color: var(--color-white);
+}
+
+.star-social-hero-ig:hover {
+  background: linear-gradient(135deg, #f58529, #dd2a7b, #8134af);
+  border-color: transparent;
+  color: var(--color-white);
+}
+
+.star-social-hero-tt:hover {
+  background: var(--color-white);
+  border-color: var(--color-white);
+  color: var(--color-navy-deep);
+}
+
 .fdr-sticky-shadow {
   box-shadow: 4px 0 10px -4px rgba(7, 19, 43, 0.09);
 }

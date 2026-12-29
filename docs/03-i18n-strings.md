@@ -994,8 +994,10 @@ numeral systems inside one table destroys column scanning.
 |---|---|---|
 | `metadata.siteName` | DoctorFPL | دكتور فانتازي |
 | `metadata.alternateBrand` | Doctor Fantasy | Doctor Fantasy |
-| `metadata.title` | DoctorFPL — Fantasy Premier League Hub | دكتور فانتازي (DoctorFPL) — منصتك الشاملة لفانتازي الدوري الإنجليزي |
-| `metadata.description` | DoctorFPL: Real-time FPL live rank & bonus points, multi-gameweek team planner, price change tracker, expected data (xG/CS%), and player scouting. | دكتور فانتازي (DoctorFPL): الترتيب المباشر لحظة بلحظة، مخطط التشكيلة، توقعات الأسعار، البيانات المتوقعة (xG)، كشّاف اللاعبين والديفرينشال. |
+| `metadata.brandAliases` | DoctorFPL,Doctor FPL,Doctor Fantasy,DoctorFPL.com |  |
+| `metadata.keywords` | DoctorFPL,Doctor Fantasy,Doctor FPL,Fantasy Premier League,FPL Live Rank,FPL Team Planner,FPL Price Changes,FPL Expected Data,FPL Fixture Difficulty,دكتور فانتازي,دكتور فانتزي |  |
+| `metadata.title` | DoctorFPL (Doctor Fantasy) — Official Fantasy Premier League Hub | دكتور فانتازي (DoctorFPL) — الموقع الرسمي لفانتازي الدوري الإنجليزي |
+| `metadata.description` | Official DoctorFPL (Doctor Fantasy) platform: real-time FPL live rank & bonus points, multi-gameweek team planner, Doctor Suggest, price change tracker, expected data (xG/CS%), and player scouting. | الموقع الرسمي لـ دكتور فانتازي (دكتور فانتزي / DoctorFPL): الترتيب المباشر لحظة بلحظة، مخطط التشكيلة واقتراح الدكتور، توقعات الأسعار، البيانات المتوقعة (xG)، كشّاف اللاعبين والديفرينشال. |
 
 #### metadata.titles
 
@@ -5171,6 +5173,9 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `exclusiveTeams.saveImageBtn` | Save Image | حفظ كصورة |
 | `exclusiveTeams.saveImageTitle` | Save Exclusive Team Image | حفظ صورة التشكيلة |
 | `exclusiveTeams.downloadReady` | Squad image downloaded! | تم حفظ صورة التشكيلة بنجاح! |
+| `exclusiveTeams.socialFacebook` | Facebook | فيسبوك |
+| `exclusiveTeams.socialInstagram` | Instagram | إنستجرام |
+| `exclusiveTeams.socialTiktok` | TikTok | تيك توك |
 | `exclusiveTeams.allTimeRankBadge` | All-Time #{rank} | المصنف #{rank} تاريخياً |
 | `exclusiveTeams.noSyncedGwsTitle` | No Gameweek lineups synced yet | لا توجد جولات متزامنة بعد |
 | `exclusiveTeams.noSyncedGwsDesc` | This squad will appear automatically right after the upcoming Gameweek deadline. | ستظهر التشكيلة تلقائياً هنا فور انتهاء ديدلاين الجولة القادمة. |
@@ -6032,4 +6037,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6466 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6471 keys, generated from `src/i18n/dictionaries/en.ts`._

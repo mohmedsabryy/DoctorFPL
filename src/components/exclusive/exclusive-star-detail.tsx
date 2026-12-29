@@ -23,6 +23,11 @@ import { ExclusiveStarPitch } from "@/components/exclusive/exclusive-star-pitch"
 import { SaveExclusiveTeamDialog } from "@/components/exclusive/save-exclusive-team-dialog";
 import { useActiveLocale } from "@/components/locale-provider";
 import { PlayerImage } from "@/components/player-image";
+import {
+  FacebookSocialIcon,
+  InstagramSocialIcon,
+  TikTokSocialIcon,
+} from "@/components/social-icons";
 import { TeamBadge } from "@/components/team-badge";
 import {
   Dialog,
@@ -37,12 +42,14 @@ import { format, getDictionary } from "@/i18n/dictionaries";
 import {
   formatExclusiveCompactDelta,
   formatExclusiveCompactRank,
+  getExclusiveStarSocialLinks,
   type ExclusiveCategoryKey,
   type ExclusiveChipCode,
   type ExclusivePitchPlayer,
   type ExclusiveSparkPoint,
   type ExclusiveStarDetailData,
   type ExclusiveStarGwView,
+  type ExclusiveStarSocialPlatform,
 } from "@/lib/exclusive-teams-types";
 import { getChipImageSrc, type FplChipCode } from "@/lib/profile";
 import { cn } from "@/lib/utils";
@@ -60,6 +67,45 @@ function categoryLabelFor(
       return copy.categories.arabCreators;
     case "FPL_CREATORS":
       return copy.categories.fplCreators;
+  }
+}
+
+function renderHeroSocialIcon(
+  platform: ExclusiveStarSocialPlatform,
+  className: string
+) {
+  switch (platform) {
+    case "facebook":
+      return <FacebookSocialIcon className={className} />;
+    case "instagram":
+      return <InstagramSocialIcon className={className} />;
+    case "tiktok":
+      return <TikTokSocialIcon className={className} />;
+  }
+}
+
+function heroSocialHoverClass(platform: ExclusiveStarSocialPlatform): string {
+  switch (platform) {
+    case "facebook":
+      return "star-social-hero-fb";
+    case "instagram":
+      return "star-social-hero-ig";
+    case "tiktok":
+      return "star-social-hero-tt";
+  }
+}
+
+function heroSocialLabel(
+  platform: ExclusiveStarSocialPlatform,
+  copy: ReturnType<typeof getDictionary>["exclusiveTeams"]
+): string {
+  switch (platform) {
+    case "facebook":
+      return copy.socialFacebook;
+    case "instagram":
+      return copy.socialInstagram;
+    case "tiktok":
+      return copy.socialTiktok;
   }
 }
 
@@ -376,6 +422,37 @@ export function ExclusiveStarDetail({
                     {displayClubLabel}
                   </p>
                 ) : null}
+
+                {(() => {
+                  const socialLinks = getExclusiveStarSocialLinks(star.slug);
+                  if (!socialLinks) return null;
+                  return (
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                      {socialLinks.map((item) => {
+                        const label = heroSocialLabel(item.platform, copy);
+                        return (
+                          <a
+                            key={item.platform}
+                            href={item.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`${displayName} — ${label}`}
+                            className={cn(
+                              "inline-flex h-7 items-center gap-1.5 rounded-lg border border-white/18 bg-white/10 px-2.5 text-chip-gw font-bold text-white/95 transition-all duration-150 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none",
+                              heroSocialHoverClass(item.platform)
+                            )}
+                          >
+                            {renderHeroSocialIcon(
+                              item.platform,
+                              "size-3.5 shrink-0"
+                            )}
+                            <span>{label}</span>
+                          </a>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
 
