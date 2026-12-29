@@ -485,6 +485,44 @@ function buildTeamFixtureStatusMap(
   return out;
 }
 
+type FixtureDifficultyPair = {
+  homeDifficulty: number;
+  awayDifficulty: number;
+  homeShort: string;
+  awayShort: string;
+};
+
+async function queryGwFixtureDifficulties(
+  gwId: number
+): Promise<Record<number, FixtureDifficultyPair>> {
+  const rows = await prisma.fixture.findMany({
+    where: { gameweekId: gwId },
+    select: {
+      id: true,
+      teamHDifficulty: true,
+      teamADifficulty: true,
+      homeTeam: { select: { shortName: true } },
+      awayTeam: { select: { shortName: true } },
+    },
+  });
+  const map: Record<number, FixtureDifficultyPair> = {};
+  for (const r of rows) {
+    map[r.id] = {
+      homeDifficulty: r.teamHDifficulty ?? 3,
+      awayDifficulty: r.teamADifficulty ?? 3,
+      homeShort: r.homeTeam.shortName ?? "",
+      awayShort: r.awayTeam.shortName ?? "",
+    };
+  }
+  return map;
+}
+
+const getCachedGwFixtureDifficulties = cachedRead(
+  queryGwFixtureDifficulties,
+  ["exclusive-gw-fdr-v1"],
+  { revalidate: 3600, tags: [TAGS.fixtures] }
+);
+
 async function loadGwTeamFixtureStateMap(
   gwId: number,
   playerLookup: Record<number, PlayerLookupEntry>
@@ -502,10 +540,12 @@ async function loadGwTeamFixtureStateMap(
 
   let rawList: RawGwFixtureLite[] = [];
 
-  // 1. Prefer 30s-fresh Redis live bundle fixtures (includes `finished_provisional`)
-  const liveBundle = await cacheGet<{ fixtures?: FplFixture[] }>(
-    CACHE_KEYS.liveBundle(gwId)
-  );
+  // 1. Prefer 30s-fresh Redis live bundle fixtures (includes `finished_provisional`),
+  //    joined with cached official FDR difficulties (since ProjectedFixture omits FDR).
+  const [liveBundle, fdrByFixtureId] = await Promise.all([
+    cacheGet<{ fixtures?: FplFixture[] }>(CACHE_KEYS.liveBundle(gwId)),
+    getCachedGwFixtureDifficulties(gwId),
+  ]);
   const bundleFixtures = Array.isArray(liveBundle?.value?.fixtures)
     ? liveBundle.value.fixtures
     : null;
@@ -521,15 +561,24 @@ async function loadGwTeamFixtureStateMap(
     : [];
 
   if (gwFplFixtures.length > 0) {
-    rawList = gwFplFixtures.map((f) => ({
-      homeTeamId: f.team_h,
-      awayTeamId: f.team_a,
-      started: Boolean(f.started),
-      finished: Boolean(f.finished || f.finished_provisional),
-      teamHDifficulty: f.team_h_difficulty ?? 3,
-      teamADifficulty: f.team_a_difficulty ?? 3,
-      kickoffMs: f.kickoff_time ? Date.parse(f.kickoff_time) || 0 : 0,
-    }));
+    rawList = gwFplFixtures.map((f) => {
+      const dbFdr = fdrByFixtureId[f.id];
+      if (dbFdr?.homeShort && !teamShortById.has(f.team_h)) {
+        teamShortById.set(f.team_h, dbFdr.homeShort);
+      }
+      if (dbFdr?.awayShort && !teamShortById.has(f.team_a)) {
+        teamShortById.set(f.team_a, dbFdr.awayShort);
+      }
+      return {
+        homeTeamId: f.team_h,
+        awayTeamId: f.team_a,
+        started: Boolean(f.started),
+        finished: Boolean(f.finished || f.finished_provisional),
+        teamHDifficulty: f.team_h_difficulty ?? dbFdr?.homeDifficulty ?? 3,
+        teamADifficulty: f.team_a_difficulty ?? dbFdr?.awayDifficulty ?? 3,
+        kickoffMs: f.kickoff_time ? Date.parse(f.kickoff_time) || 0 : 0,
+      };
+    });
   } else {
     // 2. Fetch official FPL fixtures once, filter to this GW, and cache briefly in Redis
     const fetched = await fetchFixtures();
