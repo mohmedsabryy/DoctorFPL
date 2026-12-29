@@ -5062,6 +5062,13 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
     0 0 0 1px rgba(0, 255, 135, 0.4);
 }
 
+.dream-team-pitch-card[data-live="true"] {
+  border-color: var(--color-studio-pl-pink);
+  box-shadow:
+    0 12px 26px -10px color-mix(in srgb, var(--color-fpl-banner-magenta) 52%, transparent),
+    0 0 0 1.5px color-mix(in srgb, var(--color-studio-pl-orange) 72%, transparent);
+}
+
 .dream-team-pts-bar {
   background: linear-gradient(
     90deg,
@@ -5334,6 +5341,25 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
 
 .dream-team-card-pts-navy {
   background: linear-gradient(90deg, var(--color-navy-deep) 0%, var(--color-navy) 55%, var(--color-navy-light) 100%);
+}
+
+.exclusive-pitch-pts-live {
+  background: linear-gradient(
+    90deg,
+    var(--color-fpl-banner-magenta) 0%,
+    var(--color-studio-pl-pink) 52%,
+    var(--color-studio-pl-orange) 100%
+  );
+}
+
+.exclusive-pitch-fixture-text {
+  font-size: clamp(0.46rem, 1.72cqw, 0.74rem);
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+.exclusive-pitch-fixture-text[data-dense="true"] {
+  font-size: clamp(0.42rem, 1.48cqw, 0.66rem);
 }
 
 .dream-team-card-name-dense {

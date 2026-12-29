@@ -30,6 +30,7 @@ import {
 } from "@/lib/studio-team-layout";
 import {
   readStudioTokens,
+  resolveFdrColors,
   tokenWithAlpha,
   type ResolvedStudioTokens,
 } from "@/lib/studio-tokens";
@@ -852,9 +853,38 @@ export async function exportExclusiveTeamGraphic(params: {
       latinBodyFont
     );
 
-    // Bottom Points Bar (Generous height & vertically centered digits)
+    // Bottom 3-State Strip: Live (Magenta-Orange) | Upcoming (Official FDR Opponent) | Finished (Captain Emerald / Navy)
+    const matchState = player.matchState ?? "finished";
+    const isLiveNow = matchState === "live";
+    const isUpcoming = matchState === "upcoming";
     const subY = nameY + nameH;
-    if (player.isCaptain) {
+    let bottomTextColor = tokens.white;
+    const bottomText = isUpcoming
+      ? (player.fixtureLabel ?? "—")
+      : String(player.displayPoints);
+
+    if (isLiveNow) {
+      const liveGrad = ctx.createLinearGradient(
+        rect.x,
+        subY,
+        rect.x + rect.width,
+        subY
+      );
+      liveGrad.addColorStop(0, tokens.fplMagenta);
+      liveGrad.addColorStop(0.52, tokens.plPink);
+      liveGrad.addColorStop(1, tokens.plOrange);
+      ctx.fillStyle = liveGrad;
+      bottomTextColor = tokens.white;
+    } else if (isUpcoming) {
+      if (player.fixtureDifficulty !== null && player.fixtureDifficulty !== undefined) {
+        const fdr = resolveFdrColors(player.fixtureDifficulty, tokens);
+        ctx.fillStyle = fdr.bg;
+        bottomTextColor = fdr.ink;
+      } else {
+        ctx.fillStyle = tokens.slate700;
+        bottomTextColor = tokens.white;
+      }
+    } else if (player.isCaptain) {
       const capGrad = ctx.createLinearGradient(
         rect.x,
         subY,
@@ -864,34 +894,50 @@ export async function exportExclusiveTeamGraphic(params: {
       capGrad.addColorStop(0, tokens.pitch);
       capGrad.addColorStop(1, tokens.dreamStarFill);
       ctx.fillStyle = capGrad;
+      bottomTextColor = tokens.navyDeep;
     } else {
       ctx.fillStyle = isBench && gw.activeChip !== "BB" ? tokens.navyDeep : tokens.navy;
+      bottomTextColor = tokens.white;
     }
     ctx.fillRect(rect.x, subY, rect.width, subH);
 
-    ctx.fillStyle = player.isCaptain ? tokens.navyDeep : tokens.white;
+    ctx.fillStyle = bottomTextColor;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     drawShrinkToFitText(
       ctx,
-      String(player.displayPoints),
+      bottomText,
       rect.x + rect.width / 2,
       subY + subH / 2 + 1,
-      rect.width - 12,
-      Math.round(subH * 0.62),
-      11,
-      900,
-      latinHeadingFont
+      rect.width - 10,
+      isUpcoming ? Math.round(subH * 0.52) : Math.round(subH * 0.62),
+      10,
+      isUpcoming ? 800 : 900,
+      isUpcoming ? latinBodyFont : latinHeadingFont
     );
 
     ctx.restore();
 
-    // Card Border
+    // Card Border (Live magenta-orange glow > Captain emerald > standard glass)
     drawRoundedRect(ctx, rect.x, rect.y, rect.width, rect.height, rect.radius);
-    ctx.strokeStyle = player.isCaptain
-      ? tokens.pitch
-      : tokenWithAlpha(tokens.white, 0.32);
-    ctx.lineWidth = player.isCaptain ? 2.6 : 1.5;
+    if (isLiveNow) {
+      const borderGrad = ctx.createLinearGradient(
+        rect.x,
+        rect.y,
+        rect.x + rect.width,
+        rect.y + rect.height
+      );
+      borderGrad.addColorStop(0, tokens.fplMagenta);
+      borderGrad.addColorStop(1, tokens.plOrange);
+      ctx.strokeStyle = borderGrad;
+      ctx.lineWidth = 2.6;
+    } else if (player.isCaptain) {
+      ctx.strokeStyle = tokens.pitch;
+      ctx.lineWidth = 2.6;
+    } else {
+      ctx.strokeStyle = tokenWithAlpha(tokens.white, 0.32);
+      ctx.lineWidth = 1.5;
+    }
     ctx.stroke();
 
     // Captain / Vice Circle Badge

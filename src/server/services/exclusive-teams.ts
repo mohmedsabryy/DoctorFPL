@@ -24,6 +24,7 @@ import {
   type ExclusiveCompactTransfer,
   type ExclusiveGwHistoryChip,
   type ExclusiveGwTransferItem,
+  type ExclusivePitchMatchState,
   type ExclusivePitchPlayer,
   type ExclusiveSparkPoint,
   type ExclusiveStarCardItem,
@@ -32,14 +33,14 @@ import {
   type ExclusiveStarPublicProfile,
   type ExclusiveStatPlayerEntry,
 } from "@/lib/exclusive-teams-types";
-import { fetchEventLive } from "@/lib/fpl-api";
+import { fetchEventLive, fetchFixtures } from "@/lib/fpl-api";
 import {
   CACHE_KEYS,
   CACHE_TTL_SECONDS,
   cacheGet,
   cacheSet,
 } from "@/lib/fpl-cache";
-import type { FplEventLive } from "@/lib/fpl-types";
+import type { FplEventLive, FplFixture } from "@/lib/fpl-types";
 import { MemoryLruCache } from "@/lib/memory-cache";
 import { prisma } from "@/lib/prisma";
 import { cachedRead, TAGS } from "@/server/services/cache";
@@ -96,9 +97,27 @@ type LiveElementPoint = {
   minutes: number;
 };
 
+type TeamGwFixtureEntry = {
+  opponentShort: string;
+  isHome: boolean;
+  difficulty: number;
+  started: boolean;
+  finished: boolean;
+};
+
+type TeamGwFixtureStatus = {
+  matchState: ExclusivePitchMatchState;
+  fixtureLabel: string | null;
+  fixtureDifficulty: number | null;
+};
+
 const LIVE_OVERLAY_L1_TTL_MS = 35_000;
 const liveOverlayL1 = new MemoryLruCache<Map<number, LiveElementPoint>>(
   "exclusive-live-overlay-v1",
+  4
+);
+const gwFixtureStateL1 = new MemoryLruCache<Map<number, TeamGwFixtureStatus>>(
+  "exclusive-gw-fixture-state-v1",
   4
 );
 
@@ -384,6 +403,190 @@ async function loadLiveOverlayMap(
   return map;
 }
 
+type RawGwFixtureLite = {
+  homeTeamId: number;
+  awayTeamId: number;
+  started: boolean;
+  finished: boolean;
+  teamHDifficulty: number;
+  teamADifficulty: number;
+  kickoffMs: number;
+};
+
+function buildTeamFixtureStatusMap(
+  fixtures: readonly RawGwFixtureLite[],
+  teamShortById: ReadonlyMap<number, string>
+): Map<number, TeamGwFixtureStatus> {
+  const byTeam = new Map<number, TeamGwFixtureEntry[]>();
+  const sorted = [...fixtures].sort((a, b) => a.kickoffMs - b.kickoffMs);
+
+  for (const fx of sorted) {
+    const homeShort = teamShortById.get(fx.homeTeamId) ?? "";
+    const awayShort = teamShortById.get(fx.awayTeamId) ?? "";
+
+    const homeList = byTeam.get(fx.homeTeamId) ?? [];
+    homeList.push({
+      opponentShort: awayShort,
+      isHome: true,
+      difficulty: fx.teamHDifficulty,
+      started: fx.started,
+      finished: fx.finished,
+    });
+    byTeam.set(fx.homeTeamId, homeList);
+
+    const awayList = byTeam.get(fx.awayTeamId) ?? [];
+    awayList.push({
+      opponentShort: homeShort,
+      isHome: false,
+      difficulty: fx.teamADifficulty,
+      started: fx.started,
+      finished: fx.finished,
+    });
+    byTeam.set(fx.awayTeamId, awayList);
+  }
+
+  const out = new Map<number, TeamGwFixtureStatus>();
+  for (const [teamId, list] of byTeam.entries()) {
+    const hasLive = list.some((f) => f.started && !f.finished);
+    const hasFinished = list.some((f) => f.finished);
+    const upcoming = list.filter((f) => !f.started && !f.finished);
+
+    if (hasLive) {
+      out.set(teamId, {
+        matchState: "live",
+        fixtureLabel: null,
+        fixtureDifficulty: null,
+      });
+    } else if (!hasFinished && upcoming.length > 0) {
+      const label =
+        upcoming.length === 1
+          ? upcoming[0]!.opponentShort
+            ? `${upcoming[0]!.opponentShort} (${upcoming[0]!.isHome ? "H" : "A"})`
+            : null
+          : upcoming
+              .filter((f) => f.opponentShort)
+              .slice(0, 2)
+              .map((f) => `${f.opponentShort}(${f.isHome ? "H" : "A"})`)
+              .join(" ") || null;
+      out.set(teamId, {
+        matchState: "upcoming",
+        fixtureLabel: label,
+        fixtureDifficulty: upcoming[0]!.difficulty,
+      });
+    } else {
+      out.set(teamId, {
+        matchState: "finished",
+        fixtureLabel: null,
+        fixtureDifficulty: null,
+      });
+    }
+  }
+
+  return out;
+}
+
+async function loadGwTeamFixtureStateMap(
+  gwId: number,
+  playerLookup: Record<number, PlayerLookupEntry>
+): Promise<Map<number, TeamGwFixtureStatus> | null> {
+  const key = String(gwId);
+  const mem = gwFixtureStateL1.get(key);
+  if (mem) return mem;
+
+  const teamShortById = new Map<number, string>();
+  for (const p of Object.values(playerLookup)) {
+    if (p.teamId > 0 && p.teamShortName && !teamShortById.has(p.teamId)) {
+      teamShortById.set(p.teamId, p.teamShortName);
+    }
+  }
+
+  let rawList: RawGwFixtureLite[] = [];
+
+  // 1. Prefer 30s-fresh Redis live bundle fixtures (includes `finished_provisional`)
+  const liveBundle = await cacheGet<{ fixtures?: FplFixture[] }>(
+    CACHE_KEYS.liveBundle(gwId)
+  );
+  const bundleFixtures = Array.isArray(liveBundle?.value?.fixtures)
+    ? liveBundle.value.fixtures
+    : null;
+
+  const fplFixtures =
+    bundleFixtures && bundleFixtures.length > 0
+      ? bundleFixtures
+      : ((await cacheGet<FplFixture[]>(CACHE_KEYS.fixtures(gwId)))?.value ??
+        null);
+
+  const gwFplFixtures = Array.isArray(fplFixtures)
+    ? fplFixtures.filter((f) => f.event === gwId)
+    : [];
+
+  if (gwFplFixtures.length > 0) {
+    rawList = gwFplFixtures.map((f) => ({
+      homeTeamId: f.team_h,
+      awayTeamId: f.team_a,
+      started: Boolean(f.started),
+      finished: Boolean(f.finished || f.finished_provisional),
+      teamHDifficulty: f.team_h_difficulty ?? 3,
+      teamADifficulty: f.team_a_difficulty ?? 3,
+      kickoffMs: f.kickoff_time ? Date.parse(f.kickoff_time) || 0 : 0,
+    }));
+  } else {
+    // 2. Fetch official FPL fixtures once, filter to this GW, and cache briefly in Redis
+    const fetched = await fetchFixtures();
+    const fetchedGw = fetched.ok
+      ? fetched.data.filter((f) => f.event === gwId)
+      : [];
+    if (fetchedGw.length > 0) {
+      await cacheSet(CACHE_KEYS.fixtures(gwId), fetchedGw, 60);
+      rawList = fetchedGw.map((f) => ({
+        homeTeamId: f.team_h,
+        awayTeamId: f.team_a,
+        started: Boolean(f.started),
+        finished: Boolean(f.finished || f.finished_provisional),
+        teamHDifficulty: f.team_h_difficulty ?? 3,
+        teamADifficulty: f.team_a_difficulty ?? 3,
+        kickoffMs: f.kickoff_time ? Date.parse(f.kickoff_time) || 0 : 0,
+      }));
+    } else {
+      // 3. Fallback to Postgres fixtures table
+      const dbFixtures = await prisma.fixture.findMany({
+        where: { gameweekId: gwId },
+        select: {
+          homeTeamId: true,
+          awayTeamId: true,
+          started: true,
+          finished: true,
+          teamHDifficulty: true,
+          teamADifficulty: true,
+          kickoffTime: true,
+          homeTeam: { select: { shortName: true } },
+          awayTeam: { select: { shortName: true } },
+        },
+        orderBy: { kickoffTime: "asc" },
+      });
+      for (const f of dbFixtures) {
+        if (f.homeTeam.shortName) teamShortById.set(f.homeTeamId, f.homeTeam.shortName);
+        if (f.awayTeam.shortName) teamShortById.set(f.awayTeamId, f.awayTeam.shortName);
+      }
+      rawList = dbFixtures.map((f) => ({
+        homeTeamId: f.homeTeamId,
+        awayTeamId: f.awayTeamId,
+        started: Boolean(f.started),
+        finished: Boolean(f.finished),
+        teamHDifficulty: f.teamHDifficulty ?? 3,
+        teamADifficulty: f.teamADifficulty ?? 3,
+        kickoffMs: f.kickoffTime ? f.kickoffTime.getTime() : 0,
+      }));
+    }
+  }
+
+  if (rawList.length === 0) return null;
+
+  const statusMap = buildTeamFixtureStatusMap(rawList, teamShortById);
+  gwFixtureStateL1.set(key, statusMap, LIVE_OVERLAY_L1_TTL_MS);
+  return statusMap;
+}
+
 /**
  * Lightweight live-matchday points overlay context shared with the Homepage
  * Exclusive Teams showcase (`35s` L1 RAM cache + Redis SWR, zero DB bloat).
@@ -429,6 +632,7 @@ export function buildPublicStarGwView(params: {
   isLiveGw: boolean;
   playerLookup: Record<number, PlayerLookupEntry>;
   liveMap: Map<number, LiveElementPoint> | null;
+  teamFixtureMap?: Map<number, TeamGwFixtureStatus> | null;
 }): ExclusiveStarGwView {
   const {
     gwRow,
@@ -437,6 +641,7 @@ export function buildPublicStarGwView(params: {
     isLiveGw,
     playerLookup,
     liveMap,
+    teamFixtureMap = null,
   } = params;
   const compactPicks = parseCompactPicks(gwRow.picks);
   const compactTransfers = parseCompactTransfers(gwRow.transfers);
@@ -491,11 +696,31 @@ export function buildPublicStarGwView(params: {
         ? "out"
         : null;
 
+    const teamId = meta?.teamId ?? 0;
+    const teamFixtureStatus =
+      isLiveGw && !gwRow.isFinalized && teamFixtureMap
+        ? teamFixtureMap.get(teamId)
+        : undefined;
+    const matchState: ExclusivePitchMatchState =
+      isLiveGw && !gwRow.isFinalized && teamFixtureMap
+        ? teamFixtureStatus
+          ? teamFixtureStatus.matchState
+          : "upcoming"
+        : "finished";
+    const fixtureLabel =
+      matchState === "upcoming"
+        ? (teamFixtureStatus?.fixtureLabel ?? "—")
+        : null;
+    const fixtureDifficulty =
+      matchState === "upcoming"
+        ? (teamFixtureStatus?.fixtureDifficulty ?? null)
+        : null;
+
     const pitchPlayer: ExclusivePitchPlayer = {
       id: pk.e,
       code: meta?.code ?? 0,
       webName: meta?.webName ?? `#${pk.e}`,
-      teamId: meta?.teamId ?? 0,
+      teamId,
       teamCode: meta?.teamCode ?? 0,
       teamShortName: meta?.teamShortName ?? "",
       positionId: posId,
@@ -508,7 +733,12 @@ export function buildPublicStarGwView(params: {
       autoSubState,
       status: meta?.status ?? "a",
       chanceOfPlaying: meta?.chanceOfPlaying ?? null,
-      isPlayingNow: Boolean(liveEntry && liveEntry.minutes > 0),
+      isPlayingNow:
+        matchState === "live" ||
+        (matchState !== "upcoming" && Boolean(liveEntry && liveEntry.minutes > 0)),
+      matchState,
+      fixtureLabel,
+      fixtureDifficulty,
     };
 
     if (pk.c) captain = pitchPlayer;
@@ -1209,9 +1439,12 @@ export async function getExclusiveStarDetail(
           gwRow.gameweekId === activeGwState.currentGwId &&
           !gwRow.isFinalized
       );
-      const liveMap = isRowLive
-        ? await loadLiveOverlayMap(gwRow.gameweekId)
-        : null;
+      const [liveMap, teamFixtureMap] = isRowLive
+        ? await Promise.all([
+            loadLiveOverlayMap(gwRow.gameweekId),
+            loadGwTeamFixtureStateMap(gwRow.gameweekId, playerLookup),
+          ])
+        : [null, null];
       activeGw = buildPublicStarGwView({
         gwRow: {
           ...gwRow,
@@ -1222,6 +1455,7 @@ export async function getExclusiveStarDetail(
         isLiveGw: isRowLive,
         playerLookup,
         liveMap,
+        teamFixtureMap,
       });
       if (isRowLive) {
         liveActivePoints = activeGw.gwPoints;
@@ -1281,7 +1515,12 @@ export async function getExclusiveStarGwView(
       gwRow.gameweekId === activeGwState.currentGwId &&
       !gwRow.isFinalized
   );
-  const liveMap = isRowLive ? await loadLiveOverlayMap(gwRow.gameweekId) : null;
+  const [liveMap, teamFixtureMap] = isRowLive
+    ? await Promise.all([
+        loadLiveOverlayMap(gwRow.gameweekId),
+        loadGwTeamFixtureStateMap(gwRow.gameweekId, playerLookup),
+      ])
+    : [null, null];
 
   return buildPublicStarGwView({
     gwRow: {
@@ -1293,6 +1532,7 @@ export async function getExclusiveStarGwView(
     isLiveGw: isRowLive,
     playerLookup,
     liveMap,
+    teamFixtureMap,
   });
 }
 

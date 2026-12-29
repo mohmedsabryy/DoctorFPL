@@ -69,6 +69,23 @@ const BENCH_POSITION_CODES = [
   "3", // i18n-exempt: universal bench slot number
 ] as const;
 
+function upcomingFdrBarClasses(difficulty: number | null | undefined): string {
+  switch (difficulty) {
+    case 1:
+      return "bg-fdr-1 text-white";
+    case 2:
+      return "bg-fdr-2 text-navy-deep";
+    case 4:
+      return "bg-fdr-4 text-white";
+    case 5:
+      return "bg-fdr-5 text-white";
+    case 3:
+      return "bg-fdr-3 text-navy-deep";
+    default:
+      return "bg-slate-700 text-white";
+  }
+}
+
 /**
  * Interactive 15-Player 3D Broadcast Stadium Pitch (`11 Starters + 4 Bench Dugout`)
  * for Exclusive Teams:
@@ -189,12 +206,19 @@ export const ExclusiveStarPitch = memo(function ExclusiveStarPitch({
           const widthPct = `${(rect.width / viewBox.width) * 100}%`;
           const heightPct = `${(rect.height / viewBox.height) * 100}%`;
           const isTripleCaptain = player.isCaptain && isTripleCapChip;
+          const matchState = player.matchState ?? "finished";
+          const isLiveNow = matchState === "live";
+          const isUpcoming = matchState === "upcoming";
+          const bottomText = isUpcoming
+            ? (player.fixtureLabel ?? "—")
+            : String(player.displayPoints);
 
           return (
             <button
               key={`${uid}-${player.id}`}
               type="button"
-              data-star={player.isCaptain ? "true" : "false"}
+              data-star={player.isCaptain && !isLiveNow ? "true" : "false"}
+              data-live={isLiveNow ? "true" : "false"}
               onClick={() => onSelectPlayer(player)}
               style={{
                 left: leftPct,
@@ -281,24 +305,33 @@ export const ExclusiveStarPitch = memo(function ExclusiveStarPitch({
                 </span>
               </div>
 
-              {/* Bottom Official GW Points Strip (Generous height & dead-center digits) */}
+              {/* Bottom 3-State Strip: Upcoming (FDR Opponent) | Live (Magenta-Orange Gradient) | Finished (Navy / Captain Emerald) */}
               <div
                 data-dense={isDense || isBench ? "true" : "false"}
                 className={cn(
-                  "exclusive-pitch-pts-row flex w-full shrink-0 items-center justify-center px-0.5 font-heading font-black tabular-nums",
-                  player.isCaptain
-                    ? "dream-team-card-pts-star text-navy-deep"
-                    : isBench && !isBenchBoost
-                      ? "bg-navy-deep/90 text-white/90"
-                      : "dream-team-card-pts-navy text-white"
+                  "exclusive-pitch-pts-row flex w-full shrink-0 items-center justify-center px-0.5 font-heading font-black",
+                  isLiveNow
+                    ? "exclusive-pitch-pts-live text-white tabular-nums"
+                    : isUpcoming
+                      ? upcomingFdrBarClasses(player.fixtureDifficulty)
+                      : player.isCaptain
+                        ? "dream-team-card-pts-star text-navy-deep tabular-nums"
+                        : isBench && !isBenchBoost
+                          ? "bg-navy-deep/90 text-white/90 tabular-nums"
+                          : "dream-team-card-pts-navy text-white tabular-nums"
                 )}
               >
                 <span
                   dir="ltr"
                   data-dense={isDense || isBench ? "true" : "false"}
-                  className="exclusive-pitch-pts-text leading-none"
+                  className={cn(
+                    "block max-w-full truncate leading-none",
+                    isUpcoming
+                      ? "exclusive-pitch-fixture-text font-extrabold"
+                      : "exclusive-pitch-pts-text"
+                  )}
                 >
-                  {player.displayPoints}
+                  {bottomText}
                 </span>
               </div>
             </button>

@@ -227,6 +227,8 @@ export type ExclusiveCategoryBoard = {
   allTimeStats: ExclusiveAllTimeStatsBundle | null;
 };
 
+export type ExclusivePitchMatchState = "upcoming" | "live" | "finished";
+
 export type ExclusivePitchPlayer = {
   id: number;
   code: number;
@@ -245,6 +247,9 @@ export type ExclusivePitchPlayer = {
   status: string;
   chanceOfPlaying: number | null;
   isPlayingNow: boolean;
+  matchState?: ExclusivePitchMatchState;
+  fixtureLabel?: string | null;
+  fixtureDifficulty?: number | null;
 };
 
 export type ExclusiveGwTransferPlayer = {
