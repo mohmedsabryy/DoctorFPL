@@ -2432,6 +2432,7 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `admin.navHomepage` | Homepage Control | الصفحة الرئيسية |
 | `admin.navSocial` | Social & Telegram | السوشيال والتليجرام |
 | `admin.navShareCards` | X Share Cards | بطاقات روابط X |
+| `admin.navThumbnails` | Thumbnail Studio | مصمم الثامبنيل |
 | `admin.navStaff` | Staff & Permissions | المشرفون والصلاحيات |
 | `admin.menuToggleAria` | Open admin menu | فتح قائمة لوحة التحكم |
 | `admin.sidebarSectionsLabel` | Sections | أقسام المحتوى |
@@ -2746,6 +2747,93 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `admin.homepageStudio.toggleAsk` | Ask Doctor | اسأل الدكتور |
 | `admin.homepageStudio.toggleTelegram` | Telegram Hub | تليجرام |
 | `admin.homepageStudio.askPromptsLabel` | Quick Ask Doctor Prompts (Arabic / English) | الأسئلة السريعة المقترحة (عربي / إنجليزي) |
+
+#### admin.thumbnails
+
+| Key | English | العربية |
+|---|---|---|
+| `admin.thumbnails.title` | Thumbnail & Poster Studio | مصمم الثامبنيل والبوسترات |
+| `admin.thumbnails.subtitle` | Create Premier League podcast-grade YouTube thumbnails, article covers, and social posters using 600+ PL cutouts or your own photos with 1-click AI background removal. | اصنع صور يوتيوب ومقالات وسوشيال احترافية بهوية البريميرليج ودكتور فانتازي — اختر من قاعدة بيانات اللاعبين أو ارفع أي صورة وفرّغها بضغطة زر. |
+| `admin.thumbnails.resetBtn` | Reset | إعادة الضبط |
+| `admin.thumbnails.copyImageBtn` | Copy Image | نسخ الصورة |
+| `admin.thumbnails.downloadPngBtn` | Download 2x PNG | تحميل PNG 2x |
+| `admin.thumbnails.tplPodcastCards` | Hero + Cards | نجم + كروت |
+| `admin.thumbnails.tplVsDuel` | VS Showdown | مواجهة VS |
+| `admin.thumbnails.tplSoloSpotlight` | Solo Spotlight | نجم واحد / عاجل |
+| `admin.thumbnails.langAr` | Arabic | عربي |
+| `admin.thumbnails.flipSideBtn` | Flip Side | عكس الجهة |
+| `admin.thumbnails.renderingPreview` | Updating... | جارٍ التحديث... |
+| `admin.thumbnails.dragHeroHint` | Drag the main hero directly on the canvas to reposition | اسحب صورة النجم مباشرة على المعاينة لتغيير مكانها |
+| `admin.thumbnails.tabPlayers` | Players & Photos | اللاعبون والصور |
+| `admin.thumbnails.tabText` | Headlines | النصوص |
+| `admin.thumbnails.tabBackdrop` | Backdrop & Brand | الخلفية والهوية |
+| `admin.thumbnails.heroMainLabel` | Main Hero (White Sticker) | النجم الرئيسي (بإطار أبيض) |
+| `admin.thumbnails.heroSecondLabel` | Second Hero (VS Showdown) | النجم الثاني (مواجهة VS) |
+| `admin.thumbnails.customPhotoActive` | Custom Uploaded Photo | صورة مرفوعة مخصصة |
+| `admin.thumbnails.noPlayerSelected` | Pick a player or upload photo | اختر لاعباً أو ارفع صورة |
+| `admin.thumbnails.flipHorizontal` | Flip Horizontal | عكس اتجاه الصورة |
+| `admin.thumbnails.pickPlayerBtn` | Pick from DB | اختر من الداتا |
+| `admin.thumbnails.uploadPhotoBtn` | Upload Photo | رفع صورة |
+| `admin.thumbnails.autoRemoveBgBtn` | Auto Remove BG (AI) | تفريغ الخلفية تلقائياً (AI) |
+| `admin.thumbnails.removingBgProgress` | Removing BG... | جارٍ التفريغ... |
+| `admin.thumbnails.clearCustomPhoto` | Remove uploaded photo | حذف الصورة المرفوعة |
+| `admin.thumbnails.zoomLabel` | Scale | حجم الصورة |
+| `admin.thumbnails.posXLabel` | Horizontal Offset | إزاحة أفقية |
+| `admin.thumbnails.posYLabel` | Vertical Offset | إزاحة عمودية |
+| `admin.thumbnails.stickerOutlineLabel` | White Sticker Outline | الإطار الأبيض البارز (Sticker) |
+| `admin.thumbnails.outlineWidthLabel` | Outline Thickness | سُمك الإطار الأبيض |
+| `admin.thumbnails.cardsSectionLabel` | FPL Player Cards (1–3) | كروت اللاعبين (1 إلى 3) |
+| `admin.thumbnails.cardThemeFplGreen` | FPL Green | أخضر فانتازي |
+| `admin.thumbnails.cardThemeDoctorMint` | Doctor Mint | دكتور مينت |
+| `admin.thumbnails.cardThemePlViolet` | PL Violet | بنفسجي PL |
+| `admin.thumbnails.cardItemLabel` | Card | كارت |
+| `admin.thumbnails.changePlayerShort` | Change | تغيير |
+| `admin.thumbnails.cardNamePlaceholder` | Player name | اسم اللاعب |
+| `admin.thumbnails.cardSubtextPlaceholder` | Bottom bar (optional) | نص سفلي (اختياري) |
+| `admin.thumbnails.headlineLine1Label` | Line 1 (Lead-in) | السطر الأول (التمهيد) |
+| `admin.thumbnails.headlineLine1Placeholder` | e.g. WORTH | مثال: يستاهل أو WORTH |
+| `admin.thumbnails.headlineLine2Label` | Line 2 (Big Punchline) | السطر الثاني (العنوان الضخم) |
+| `admin.thumbnails.headlineLine2Placeholder` | e.g. THE RISK?! | مثال: المخاطرة؟! أو THE RISK?! |
+| `admin.thumbnails.headlineStyleLabel` | Headline Style | ستايل ولون النص |
+| `admin.thumbnails.headlineSizeLabel` | Headline Size | حجم العنوان |
+| `admin.thumbnails.headlineTiltLabel` | Tilt Angle | زاوية الميلان |
+| `admin.thumbnails.headlinePosYLabel` | Vertical Position | الارتفاع العمودي |
+| `admin.thumbnails.kickerToggleLabel` | Top Kicker Pill (Breaking / GW) | شارة علوية (عاجل / الجولة) |
+| `admin.thumbnails.kickerPlaceholder` | e.g. BREAKING or GW18 | مثال: عاجل أو GW18 |
+| `admin.thumbnails.vsBadgeLabel` | Center VS Badge Text | نص شارة المنتصف (VS) |
+| `admin.thumbnails.backdropPresetsLabel` | Pro Backdrops | الخلفيات الاحترافية |
+| `admin.thumbnails.bgFplPodcast` | FPL Podcast Blur | فانتازي بودكاست |
+| `admin.thumbnails.bgDoctorArena` | Doctor Arena Blur | أرينا الدكتور |
+| `admin.thumbnails.customBgLabel` | Custom Background Photo | خلفية مخصصة من جهازك |
+| `admin.thumbnails.uploadBgBtn` | Upload Background | رفع صورة خلفية |
+| `admin.thumbnails.changeBgBtn` | Change Background | تغيير الخلفية |
+| `admin.thumbnails.customBgBlurLabel` | Background Blur | درجة التمويه (Blur) |
+| `admin.thumbnails.brandBadgeToggle` | Show DOCTOR FPL Badge | إظهار شارة DOCTOR FPL |
+| `admin.thumbnails.cornerTopLeft` | Top Left | أعلى اليسار |
+| `admin.thumbnails.cornerTopRight` | Top Right | أعلى اليمين |
+| `admin.thumbnails.pickerModalTitle` | Select Premier League Player | اختر لاعباً من الدوري الإنجليزي |
+| `admin.thumbnails.pickerSearchPlaceholder` | Search player or club... | ابحث باسم اللاعب أو النادي... |
+| `admin.thumbnails.photoUploadedToast` | Photo uploaded — click Auto Remove BG for an instant cutout! | تم رفع الصورة — يمكنك تفريغ خلفيتها بضغطة زر! |
+| `admin.thumbnails.photoUploadFailedToast` | Could not read image file. Please try another. | تعذّر قراءة الصورة، جرّب ملفاً آخر. |
+| `admin.thumbnails.bgRemovedToast` | Background removed and white sticker outline applied! | تم تفريغ الخلفية وتفعيل الإطار الأبيض بنجاح! |
+| `admin.thumbnails.bgRemoveFailedToast` | Background removal failed. Check your connection and try again. | تعذّر تفريغ الخلفية، تأكد من اتصال الإنترنت وحاول مجدداً. |
+| `admin.thumbnails.downloadReadyToast` | 2x Retina PNG thumbnail downloaded! | تم تحميل صورة الثامبنيل بجودة 2x بنجاح! |
+| `admin.thumbnails.exportFailedToast` | Export failed. Please try again. | تعذّر تصدير الصورة، حاول مجدداً. |
+| `admin.thumbnails.copyReadyToast` | Image copied to clipboard — paste it anywhere! | تم نسخ الصورة إلى الحافظة — الصقها مباشرة في أي منصة! |
+| `admin.thumbnails.copyFailedToast` | Direct image copy isn't supported in this browser — use Download. | متصفحك لا يدعم نسخ الصور مباشرة، استخدم زر التحميل. |
+| `admin.thumbnails.resetToast` | Studio reset to defaults. | تمت إعادة الضبط للوضع الافتراضي. |
+| `admin.thumbnails.presetPodcastLine1Ar` | يستاهل | يستاهل |
+| `admin.thumbnails.presetPodcastLine2Ar` | المخاطرة؟! | المخاطرة؟! |
+| `admin.thumbnails.presetPodcastLine1En` | WORTH | WORTH |
+| `admin.thumbnails.presetPodcastLine2En` | THE RISK?! | THE RISK?! |
+| `admin.thumbnails.presetVsLine1Ar` | مين الأفضل | مين الأفضل |
+| `admin.thumbnails.presetVsLine2Ar` | للكابتنة؟! | للكابتنة؟! |
+| `admin.thumbnails.presetVsLine1En` | WHO TO | WHO TO |
+| `admin.thumbnails.presetVsLine2En` | CAPTAIN?! | CAPTAIN?! |
+| `admin.thumbnails.presetSoloLine1Ar` | هاتريك | هاتريك |
+| `admin.thumbnails.presetSoloLine2Ar` | لازم تجيبه! | لازم تجيبه! |
+| `admin.thumbnails.presetSoloLine1En` | ESSENTIAL | ESSENTIAL |
+| `admin.thumbnails.presetSoloLine2En` | NOW?! | NOW?! |
 
 #### admin.shareCards
 
@@ -6042,4 +6130,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6476 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6559 keys, generated from `src/i18n/dictionaries/en.ts`._

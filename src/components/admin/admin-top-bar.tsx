@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   Bot,
   CalendarClock,
+  Clapperboard,
   ExternalLink,
   FilePlus2,
   LayoutDashboard,
@@ -65,6 +66,7 @@ export function AdminTopBar({
   const homepageHref = localePath("ar", "/admin/homepage");
   const socialHref = localePath("ar", "/admin/social");
   const shareCardsHref = localePath("ar", "/admin/share-cards");
+  const thumbnailsHref = localePath("ar", "/admin/thumbnails");
   const staffHref = localePath("ar", "/admin/staff");
   const liveSiteHref = localePath("ar", "/news");
 
@@ -87,6 +89,8 @@ export function AdminTopBar({
   const isSocialActive = pathname === socialHref;
   const isShareCardsActive =
     pathname === shareCardsHref || pathname.startsWith(`${shareCardsHref}/`);
+  const isThumbnailsActive =
+    pathname === thumbnailsHref || pathname.startsWith(`${thumbnailsHref}/`);
   const isStaffActive = pathname === staffHref;
   const isAdminRole = actor.role === "ADMIN";
   const actorRoleLabel = isAdminRole ? copy.roleAdmin : copy.roleEditor;
@@ -201,6 +205,21 @@ export function AdminTopBar({
             >
               <CalendarClock aria-hidden="true" className="size-4 shrink-0" />
               <span>{copy.navPlannerIntel}</span>
+            </Link>
+
+            <Link
+              href={thumbnailsHref}
+              onClick={onNavigate}
+              aria-current={isThumbnailsActive ? "page" : undefined}
+              className={cn(
+                "flex h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-bold transition-colors",
+                isThumbnailsActive
+                  ? "bg-white/14 text-pitch"
+                  : "text-white/80 hover:bg-white/8 hover:text-white"
+              )}
+            >
+              <Clapperboard aria-hidden="true" className="size-4 shrink-0" />
+              <span>{copy.navThumbnails}</span>
             </Link>
 
             {isAdminRole ? (
