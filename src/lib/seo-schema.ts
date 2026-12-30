@@ -73,8 +73,8 @@ export function buildRootStructuredData(locale: Locale, baseUrl: string) {
       },
       {
         "@type": "WebSite",
-        "@id": `${origin}/#website`,
-        url: `${origin}/`,
+        "@id": `${origin}${localePath(locale, "/")}#website`,
+        url: `${origin}${localePath(locale, "/")}`,
         name: siteName,
         alternateName,
         description: dict.metadata.description,
@@ -199,5 +199,142 @@ export function computeFixtureEndDate(kickoffTime: string | null): string | null
   const parsed = Date.parse(kickoffTime);
   if (!Number.isFinite(parsed)) return null;
   return new Date(parsed + MATCH_DURATION_MS).toISOString();
+}
+
+/**
+ * Reusable JSON-LD graph (`WebApplication` + `BreadcrumbList`) for flagship
+ * public FPL tool pages (`/live`, `/planner`, `/fdr`, `/expected-data`,
+ * `/price-changes`, `/lineups`, `/press-conferences`, `/studio`, `/injuries`,
+ * `/players`, `/exclusive-teams`), reinforcing Google Search rich context and
+ * AI Overview citations across both Arabic and English.
+ */
+export function buildToolPageStructuredData(params: {
+  locale: Locale;
+  baseUrl: string;
+  path: string;
+  name: string;
+  description: string;
+  breadcrumbName: string;
+}) {
+  const origin = normalizeOrigin(params.baseUrl);
+  const dict = getDictionary(params.locale);
+  const homeUrl = `${origin}${localePath(params.locale, "/")}`;
+  const pageUrl = `${origin}${localePath(params.locale, params.path)}`;
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "@id": `${pageUrl}#app`,
+        name: params.name,
+        description: params.description,
+        url: pageUrl,
+        applicationCategory: "SportsApplication", // i18n-exempt: Schema.org WebApplication enum
+        operatingSystem: "Any", // i18n-exempt: Schema.org WebApplication enum
+        inLanguage: params.locale === "ar" ? "ar" : "en",
+        isAccessibleForFree: true,
+        offers: {
+          "@type": "Offer",
+          price: "0",
+          priceCurrency: "USD",
+        },
+        publisher: { "@id": `${origin}/#organization` },
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": `${pageUrl}#breadcrumb`,
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: dict.nav.home,
+            item: homeUrl,
+          },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: params.breadcrumbName,
+            item: pageUrl,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+/**
+ * JSON-LD graph (`ProfilePage` + `Person` + 4-level `BreadcrumbList`) for
+ * Exclusive Teams star pages (`/exclusive-teams/[category]/[slug]`).
+ */
+export function buildExclusiveStarStructuredData(params: {
+  locale: Locale;
+  baseUrl: string;
+  categorySlug: string;
+  categoryLabel: string;
+  starSlug: string;
+  starName: string;
+  description: string;
+  photoUrl: string | null;
+}) {
+  const origin = normalizeOrigin(params.baseUrl);
+  const dict = getDictionary(params.locale);
+  const homeUrl = `${origin}${localePath(params.locale, "/")}`;
+  const hubUrl = `${origin}${localePath(params.locale, "/exclusive-teams")}`;
+  const categoryUrl = `${origin}${localePath(params.locale, `/exclusive-teams/${params.categorySlug}`)}`;
+  const starUrl = `${origin}${localePath(params.locale, `/exclusive-teams/${params.categorySlug}/${params.starSlug}`)}`;
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "ProfilePage",
+        "@id": `${starUrl}#profile`,
+        url: starUrl,
+        name: params.starName,
+        description: params.description,
+        inLanguage: params.locale === "ar" ? "ar" : "en",
+        isPartOf: { "@id": `${homeUrl}#website` },
+        mainEntity: {
+          "@type": "Person",
+          "@id": `${starUrl}#person`,
+          name: params.starName,
+          description: params.description,
+          url: starUrl,
+          ...(params.photoUrl ? { image: params.photoUrl } : {}),
+        },
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": `${starUrl}#breadcrumb`,
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: dict.nav.home,
+            item: homeUrl,
+          },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: dict.nav.exclusiveTeams,
+            item: hubUrl,
+          },
+          {
+            "@type": "ListItem",
+            position: 3,
+            name: params.categoryLabel,
+            item: categoryUrl,
+          },
+          {
+            "@type": "ListItem",
+            position: 4,
+            name: params.starName,
+            item: starUrl,
+          },
+        ],
+      },
+    ],
+  };
 }
 

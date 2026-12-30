@@ -1,6 +1,5 @@
 import "server-only";
 
-import { revalidateTag } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import {
@@ -58,7 +57,7 @@ import type { PlayerBoardItem } from "@/lib/player-types";
 import { prisma } from "@/lib/prisma";
 import { resolveTelegramChannelJoinUrl } from "@/lib/social-settings";
 import { getTelegramBotInfo } from "@/lib/telegram";
-import { cachedRead, TAGS } from "./cache";
+import { cachedRead, revalidateTagAllWorkers, TAGS } from "./cache";
 import {
   getPublicEditorialFeed,
   queryPublicEditorialFeed,
@@ -116,7 +115,7 @@ const homepagePayloadL1 = new MemoryLruCache<unknown>(
 );
 const homepagePayloadInflight = new Map<HomepageL1Key, Promise<unknown>>();
 
-function clearHomepagePayloadL1(): void {
+export function clearHomepagePayloadL1(): void {
   for (const key of HOMEPAGE_L1_KEYS) {
     homepagePayloadL1.delete(key);
   }
@@ -189,12 +188,7 @@ export async function saveHomepageConfig(
   });
 
   clearHomepagePayloadL1();
-
-  try {
-    revalidateTag(TAGS.homepage);
-  } catch {
-    // Safe outside Next request context.
-  }
+  revalidateTagAllWorkers(TAGS.homepage);
 
   return normalized;
 }

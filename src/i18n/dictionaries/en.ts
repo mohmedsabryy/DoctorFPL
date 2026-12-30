@@ -1263,10 +1263,10 @@ export const en = {
       profile: "Manager Profile — DoctorFPL",
       error: "Sign-in issue — DoctorFPL",
       fixtures: "Premier League Fixtures · GW {gw} — DoctorFPL",
-      players: "FPL Player Scout & Stats — DoctorFPL",
+      players: "FPL Player Scout, Stats & Differentials — DoctorFPL",
       fdr: "FPL Fixture Difficulty Matrix (FDR) — DoctorFPL",
-      expectedData: "FPL Expected Data · Clean Sheet, xG & Goalscorer Odds — DoctorFPL",
-      planner: "FPL Multi-Gameweek Team Planner — DoctorFPL",
+      expectedData: "FPL Expected Data · xG, Clean Sheet % & Goalscorer Odds — DoctorFPL",
+      planner: "FPL Team Planner, Transfer Optimizer & Chip Strategy — DoctorFPL",
       privacy: "Privacy Policy & Data Deletion — DoctorFPL",
       terms: "Terms of Service — DoctorFPL",
       about: "About DoctorFPL — Independent Fantasy Premier League Hub",
@@ -3034,7 +3034,7 @@ export const en = {
   },
 
   lineups: {
-    metaTitle: "Predicted Premier League Lineups — DoctorFPL",
+    metaTitle: "FPL Predicted Lineups & Premier League Starting XIs — DoctorFPL",
     metaDescription:
       "Predicted Premier League starting XIs, real tactical formations, and live FPL injury and doubt flags for every match ahead of the deadline.",
     title: "Predicted Lineups",
@@ -4093,7 +4093,7 @@ export const en = {
     },
   },
   live: {
-    metaTitle: "Live Rank, Points & Mini-Leagues | DoctorFPL",
+    metaTitle: "FPL Live Rank, Points, Bonus & Mini-Leagues | DoctorFPL",
     metaDescription:
       "Track your real-time FPL Gameweek points, provisional bonus, auto-subs, Live Overall Rank arrow, Effective Ownership (EO), and live Mini-League standings.",
     pageTitle: "Live Rank",
@@ -5666,7 +5666,7 @@ export const en = {
     replacementSame: "Same price",
   },
   studio: {
-    metaTitle: "Doctor Studio — FPL Graphics Creator | DoctorFPL",
+    metaTitle: "FPL Graphics & Squad Card Creator — Doctor Studio | DoctorFPL",
     metaDescription:
       "Design clean Fantasy Premier League player and manager cards with official photos, 3D club kits, live fixtures, and crisp PNG export.",
     title: "Doctor Studio",
@@ -6069,6 +6069,9 @@ export const en = {
     metaTitle: "Exclusive Teams — Footballers, Top of All Time & Creators | DoctorFPL",
     metaDescription:
       "Track exclusive post-deadline FPL squads, transfers, captaincy, and chips from real Footballers, Top of All Time managers, Arab Creators, and global FPL Creators.",
+    starMetaTitle: "{name} FPL Team, Transfers, Captain & Rank | DoctorFPL",
+    starMetaDescription:
+      "Track {name}'s Fantasy Premier League squad, captaincy, transfers, chips, and overall rank every gameweek on DoctorFPL.",
     title: "Exclusive Teams",
     exclusiveBadge: "Exclusive to DoctorFPL",
     fourCategoriesPill: "4 Categories",

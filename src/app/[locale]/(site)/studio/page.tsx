@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { Container } from "@/components/container";
 import { EmptyState } from "@/components/empty-state";
 import { StudioHub } from "@/components/studio/studio-hub";
+import { ToolJsonLd } from "@/components/seo/tool-json-ld";
 import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -70,10 +71,20 @@ export default async function StudioPage({ params }: PageProps) {
   if (!isLocale(raw)) {
     notFound();
   }
+  const dictionary = getDictionary(raw);
 
   return (
-    <Suspense fallback={<DoctorFplPageLoader locale={raw} scene="studio" />}>
-      <StudioStreamedContent locale={raw} />
-    </Suspense>
+    <>
+      <ToolJsonLd
+        locale={raw}
+        path="/studio"
+        name={dictionary.studio.metaTitle}
+        description={dictionary.studio.metaDescription}
+        breadcrumbName={dictionary.nav.doctorStudio}
+      />
+      <Suspense fallback={<DoctorFplPageLoader locale={raw} scene="studio" />}>
+        <StudioStreamedContent locale={raw} />
+      </Suspense>
+    </>
   );
 }

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Container } from "@/components/container";
 import { EmptyState } from "@/components/empty-state";
 import { ExpectedDataHub } from "@/components/expected-data/expected-data-hub";
+import { ToolJsonLd } from "@/components/seo/tool-json-ld";
 import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -103,15 +104,25 @@ export default async function ExpectedDataPage({
   const { locale: raw } = await params;
   if (!isLocale(raw)) notFound();
   const locale = raw;
+  const dictionary = getDictionary(locale);
 
   return (
-    <Suspense
-      fallback={<DoctorFplPageLoader locale={locale} scene="expectedData" />}
-    >
-      <ExpectedDataStreamedContent
+    <>
+      <ToolJsonLd
         locale={locale}
-        searchParams={searchParams}
+        path="/expected-data"
+        name={dictionary.metadata.titles.expectedData}
+        description={dictionary.metadata.descriptions.expectedData}
+        breadcrumbName={dictionary.nav.expectedData}
       />
-    </Suspense>
+      <Suspense
+        fallback={<DoctorFplPageLoader locale={locale} scene="expectedData" />}
+      >
+        <ExpectedDataStreamedContent
+          locale={locale}
+          searchParams={searchParams}
+        />
+      </Suspense>
+    </>
   );
 }

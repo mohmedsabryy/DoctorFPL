@@ -86,6 +86,8 @@ export const CACHE_KEYS = {
   dreamTeamGw: (gameweekId: number) => `dream-team:v1:gw:${gameweekId}`,
   dreamTeamOverall: () => "dream-team:v1:overall",
   exclusiveSyncLock: () => "lock:exclusive-teams:sync:v1",
+  exclusivePostDeadlineThrottle: () =>
+    "lock:exclusive-teams:post-deadline-check:v1",
   exclusiveAutoSyncGw: (gameweekId: number, phase: string) =>
     `exclusive-teams:auto-sync:v1:gw:${gameweekId}:${phase}`,
 } as const;

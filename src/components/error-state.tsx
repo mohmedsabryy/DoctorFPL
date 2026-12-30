@@ -1,11 +1,13 @@
 "use client";
 
+import { useEffect, useMemo } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { RefreshCw, ArrowRight } from "lucide-react";
 import { DoctorFplLogoMark } from "@/components/brand-icons";
 import { useActiveLocale } from "@/components/locale-provider";
 import { Button } from "@/components/ui/button";
+import { DoctorFplSectionLoader } from "@/components/ui/doctor-fpl-loader";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 
@@ -14,7 +16,22 @@ import { getDictionary } from "@/i18n/dictionaries";
  * boundaries so every failure stays branded, calm, and actionable in <3s.
  */
 const STALE_DEPLOY_ERROR_RE =
-  /Failed to find Server Action|ChunkLoadError|Loading chunk|Importing a module script failed/i;
+  /Failed to find Server Action|ChunkLoadError|Loading chunk|Loading CSS chunk|Importing a module script failed|Failed to fetch dynamically imported module|error loading dynamically imported module|Unable to preload CSS/i;
+
+const STALE_RELOAD_STORAGE_KEY = "doctorfpl:stale-deploy-reload-at";
+const STALE_RELOAD_COOLDOWN_MS = 30_000;
+
+function canAttemptSilentStaleReload(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const raw = window.sessionStorage.getItem(STALE_RELOAD_STORAGE_KEY);
+    if (!raw) return true;
+    const prevTs = Number(raw);
+    return !Number.isFinite(prevTs) || Date.now() - prevTs > STALE_RELOAD_COOLDOWN_MS;
+  } catch {
+    return false;
+  }
+}
 
 export function ErrorState({
   digest,
@@ -31,17 +48,42 @@ export function ErrorState({
   const locale = useActiveLocale(pathLocale);
   const dictionary = getDictionary(locale);
 
+  const isStaleDeployError = Boolean(
+    errorMessage && STALE_DEPLOY_ERROR_RE.test(errorMessage)
+  );
+  const willAutoReload = useMemo(
+    () => isStaleDeployError && canAttemptSilentStaleReload(),
+    [isStaleDeployError]
+  );
+
+  useEffect(() => {
+    if (!willAutoReload) return;
+    try {
+      window.sessionStorage.setItem(
+        STALE_RELOAD_STORAGE_KEY,
+        String(Date.now())
+      );
+    } catch {
+      // Ignore private-mode storage failures
+    }
+    window.location.reload();
+  }, [willAutoReload]);
+
   const handleRetry = () => {
-    if (
-      typeof window !== "undefined" &&
-      errorMessage &&
-      STALE_DEPLOY_ERROR_RE.test(errorMessage)
-    ) {
+    if (typeof window !== "undefined" && isStaleDeployError) {
       window.location.reload();
       return;
     }
     onRetry();
   };
+
+  if (willAutoReload) {
+    return (
+      <section className="flex min-h-[65dvh] w-full flex-1 items-center justify-center bg-slate-50 px-4 py-12">
+        <DoctorFplSectionLoader compact />
+      </section>
+    );
+  }
 
   return (
     <section className="flex min-h-[65dvh] w-full flex-1 items-center justify-center bg-slate-50 px-4 py-12 md:px-6 md:py-16">

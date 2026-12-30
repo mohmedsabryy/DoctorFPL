@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { Container } from "@/components/container";
 import { PriceChangesHub } from "@/components/price-changes/price-changes-hub";
 import { TelegramChannelBanner } from "@/components/social/telegram-channel-banner";
+import { ToolJsonLd } from "@/components/seo/tool-json-ld";
 import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -138,10 +139,20 @@ async function PriceChangesStreamedContent({ locale }: { locale: Locale }) {
 export default async function PriceChangesPage({ params }: PageProps) {
   const { locale: raw } = await params;
   if (!isLocale(raw)) notFound();
+  const dictionary = getDictionary(raw);
 
   return (
-    <Suspense fallback={<DoctorFplPageLoader scene="priceChanges" />}>
-      <PriceChangesStreamedContent locale={raw} />
-    </Suspense>
+    <>
+      <ToolJsonLd
+        locale={raw}
+        path="/price-changes"
+        name={dictionary.priceChanges.metaTitle}
+        description={dictionary.priceChanges.metaDescription}
+        breadcrumbName={dictionary.nav.priceChangesFull}
+      />
+      <Suspense fallback={<DoctorFplPageLoader scene="priceChanges" />}>
+        <PriceChangesStreamedContent locale={raw} />
+      </Suspense>
+    </>
   );
 }

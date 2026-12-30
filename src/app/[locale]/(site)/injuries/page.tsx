@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { InjuriesHub } from "@/components/injuries/injuries-hub";
+import { ToolJsonLd } from "@/components/seo/tool-json-ld";
 import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -91,10 +92,20 @@ async function InjuriesStreamedContent({ locale }: { locale: Locale }) {
 export default async function InjuriesPage({ params }: PageProps) {
   const { locale: raw } = await params;
   if (!isLocale(raw)) notFound();
+  const dictionary = getDictionary(raw);
 
   return (
-    <Suspense fallback={<DoctorFplPageLoader scene="injuries" />}>
-      <InjuriesStreamedContent locale={raw} />
-    </Suspense>
+    <>
+      <ToolJsonLd
+        locale={raw}
+        path="/injuries"
+        name={dictionary.injuries.metaTitle}
+        description={dictionary.injuries.metaDescription}
+        breadcrumbName={dictionary.nav.injuriesFull}
+      />
+      <Suspense fallback={<DoctorFplPageLoader scene="injuries" />}>
+        <InjuriesStreamedContent locale={raw} />
+      </Suspense>
+    </>
   );
 }

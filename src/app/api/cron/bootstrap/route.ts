@@ -1,6 +1,5 @@
-import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
-import { TAGS } from "@/server/services/cache";
+import { revalidateTagAllWorkers, TAGS } from "@/server/services/cache";
 import { pruneExpiredAskThreads } from "@/server/services/ask-threads";
 import { checkAndDispatchDoctorNotes } from "@/server/services/doctor-notes-dispatch";
 import { syncBootstrap } from "@/server/sync/bootstrap";
@@ -23,7 +22,9 @@ export async function GET(request: Request) {
 
   try {
     const summary = await runSyncJob("bootstrap", syncBootstrap);
-    if (summary.status === "SUCCESS") revalidateTag(TAGS.bootstrap);
+    if (summary.status === "SUCCESS") {
+      revalidateTagAllWorkers([TAGS.bootstrap, TAGS.homepage]);
+    }
     const notesSummary = await checkAndDispatchDoctorNotes().catch((err) => ({
       ok: false,
       error: err instanceof Error ? err.message : "notes_error",

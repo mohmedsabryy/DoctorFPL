@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { Container } from "@/components/container";
 import { EmptyState } from "@/components/empty-state";
 import { PlayersHub } from "@/components/players/players-hub";
+import { ToolJsonLd } from "@/components/seo/tool-json-ld";
 import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -113,10 +114,20 @@ export default async function PlayersPage({
   const { locale: raw } = await params;
   if (!isLocale(raw)) notFound();
   const locale = raw;
+  const dictionary = getDictionary(locale);
 
   return (
-    <Suspense fallback={<DoctorFplPageLoader locale={locale} scene="players" />}>
-      <PlayersStreamedContent locale={locale} searchParams={searchParams} />
-    </Suspense>
+    <>
+      <ToolJsonLd
+        locale={locale}
+        path="/players"
+        name={dictionary.metadata.titles.players}
+        description={dictionary.metadata.descriptions.players}
+        breadcrumbName={dictionary.nav.players}
+      />
+      <Suspense fallback={<DoctorFplPageLoader locale={locale} scene="players" />}>
+        <PlayersStreamedContent locale={locale} searchParams={searchParams} />
+      </Suspense>
+    </>
   );
 }

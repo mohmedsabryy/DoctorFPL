@@ -1009,11 +1009,11 @@ numeral systems inside one table destroys column scanning.
 | `metadata.titles.resetPassword` | Set a new password — DoctorFPL | تعيين كلمة مرور جديدة — DoctorFPL |
 | `metadata.titles.profile` | Manager Profile — DoctorFPL | حسابي وفريقي — DoctorFPL |
 | `metadata.titles.error` | Sign-in issue — DoctorFPL | تعذر إكمال الدخول — DoctorFPL |
-| `metadata.titles.fixtures` | Premier League Fixtures · GW {gw} — DoctorFPL | مباريات الدوري الإنجليزي · الجولة {gw} — DoctorFPL |
-| `metadata.titles.players` | FPL Player Scout & Stats — DoctorFPL | كشّاف وإحصائيات لاعبي الفانتازي — DoctorFPL |
-| `metadata.titles.fdr` | FPL Fixture Difficulty Matrix (FDR) — DoctorFPL | مصفوفة صعوبة جدول المباريات (FDR) — DoctorFPL |
-| `metadata.titles.expectedData` | FPL Expected Data · Clean Sheet, xG & Goalscorer Odds — DoctorFPL | البيانات المتوقعة · نسب الكلين شيت والـ xG واحتمالات التسجيل — DoctorFPL |
-| `metadata.titles.planner` | FPL Multi-Gameweek Team Planner — DoctorFPL | تشكيلتي والتخطيط للجولات — DoctorFPL |
+| `metadata.titles.fixtures` | Premier League Fixtures · GW {gw} — DoctorFPL | مباريات الدوري الإنجليزي · الجولة {gw} — دكتور فانتازي |
+| `metadata.titles.players` | FPL Player Scout, Stats & Differentials — DoctorFPL | كشّاف وإحصائيات لاعبي الفانتازي والديفرينشال — دكتور فانتازي |
+| `metadata.titles.fdr` | FPL Fixture Difficulty Matrix (FDR) — DoctorFPL | جدول صعوبة مباريات الدوري الإنجليزي (FDR) — دكتور فانتازي |
+| `metadata.titles.expectedData` | FPL Expected Data · xG, Clean Sheet % & Goalscorer Odds — DoctorFPL | البيانات المتوقعة للفانتازي · xG ونسب الكلين شيت والتسجيل — دكتور فانتازي |
+| `metadata.titles.planner` | FPL Team Planner, Transfer Optimizer & Chip Strategy — DoctorFPL | مخطط فريق الفانتازي (FPL Planner) ومقترح التبديلات — دكتور فانتازي |
 | `metadata.titles.privacy` | Privacy Policy & Data Deletion — DoctorFPL | سياسة الخصوصية وحذف البيانات — DoctorFPL |
 | `metadata.titles.terms` | Terms of Service — DoctorFPL | شروط الاستخدام — DoctorFPL |
 | `metadata.titles.about` | About DoctorFPL — Independent Fantasy Premier League Hub | من نحن — DoctorFPL منصة فانتازي الدوري الإنجليزي |
@@ -2359,7 +2359,7 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 
 | Key | English | العربية |
 |---|---|---|
-| `lineups.metaTitle` | Predicted Premier League Lineups — DoctorFPL | التشكيلات المتوقعة لأندية الدوري الإنجليزي — DoctorFPL |
+| `lineups.metaTitle` | FPL Predicted Lineups & Premier League Starting XIs — DoctorFPL | التشكيلات المتوقعة للدوري الإنجليزي والفانتازي — دكتور فانتازي |
 | `lineups.metaDescription` | Predicted Premier League starting XIs, real tactical formations, and live FPL injury and doubt flags for every match ahead of the deadline. | التشكيلات المتوقعة لجميع مباريات الدوري الإنجليزي بالخطط التكتيكية الحقيقية مع شارات الإصابات والشكوك الرسمية من الفانتازي قبل الديدلاين. |
 | `lineups.title` | Predicted Lineups | التشكيلات المتوقعة |
 | `lineups.titleWithGw` | GW {gw} Predicted Lineups | التشكيلات المتوقعة للجولة {gw} |
@@ -3250,7 +3250,7 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 
 | Key | English | العربية |
 |---|---|---|
-| `live.metaTitle` | Live Rank, Points & Mini-Leagues | DoctorFPL | الترتيب والنقاط المباشرة والدوريات | DoctorFPL |
+| `live.metaTitle` | FPL Live Rank, Points, Bonus & Mini-Leagues | DoctorFPL | لايف رانك فانتازي والترتيب المباشر لحظة بلحظة | دكتور فانتازي |
 | `live.metaDescription` | Track your real-time FPL Gameweek points, provisional bonus, auto-subs, Live Overall Rank arrow, Effective Ownership (EO), and live Mini-League standings. | تابع نقاط فريقك المباشرة لحظة بلحظة، البونص المؤقت، التبديلات التلقائية، الترتيب العالمي المباشر والسهم الأخضر، تأثير الملكية، وترتيب دورياتك المصغرة. |
 | `live.pageTitle` | Live Rank | الترتيب المباشر |
 | `live.liveBadge` | LIVE | مباشر الآن |
@@ -4756,7 +4756,7 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 
 | Key | English | العربية |
 |---|---|---|
-| `studio.metaTitle` | Doctor Studio — FPL Graphics Creator | DoctorFPL | دكتور ستوديو — تصميم جرافيكس الفانتازي | دكتور فانتازي |
+| `studio.metaTitle` | FPL Graphics & Squad Card Creator — Doctor Studio | DoctorFPL | تصميم جرافيكس الفانتازي وبطاقات اللاعبين — دكتور ستوديو | دكتور فانتازي |
 | `studio.metaDescription` | Design clean Fantasy Premier League player and manager cards with official photos, 3D club kits, live fixtures, and crisp PNG export. | صمّم بطاقات وجرافيكس لاعبي ومدربي فانتازي الدوري الإنجليزي بالصور الرسمية أو تيشيرتات الأندية 3D وبيانات حية مع حفظ مباشر بجودة عالية. |
 | `studio.title` | Doctor Studio | دكتور ستوديو |
 | `studio.toolPlayerCard` | Player & Manager Card | بطاقة لاعب ومدرب |
@@ -5141,6 +5141,8 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 |---|---|---|
 | `exclusiveTeams.metaTitle` | Exclusive Teams — Footballers, Top of All Time & Creators | DoctorFPL | تشكيلات حصرية — لاعبو الكرة والمصنفون تاريخياً وصناع المحتوى | دكتور فانتازي |
 | `exclusiveTeams.metaDescription` | Track exclusive post-deadline FPL squads, transfers, captaincy, and chips from real Footballers, Top of All Time managers, Arab Creators, and global FPL Creators. | تابع حصرياً تشكيلات لاعبي كرة القدم، المصنفين تاريخياً، وصناع محتوى الفانتازي بعد كل ديدلاين مع الانتقالات والكابتنة والخواص تلقائياً. |
+| `exclusiveTeams.starMetaTitle` | {name} FPL Team, Transfers, Captain & Rank | DoctorFPL | تشكيلة {name} في الفانتازي — الانتقالات والكابتن والترتيب | دكتور فانتازي |
+| `exclusiveTeams.starMetaDescription` | Track {name}'s Fantasy Premier League squad, captaincy, transfers, chips, and overall rank every gameweek on DoctorFPL. | شاهد تشكيلة {name} في فانتازي الدوري الإنجليزي كل جولة مع التبديلات، الكابتن، الخواص، والترتيب العام على دكتور فانتازي. |
 | `exclusiveTeams.title` | Exclusive Teams | تشكيلات حصرية |
 | `exclusiveTeams.exclusiveBadge` | Exclusive to DoctorFPL | حصري لـ دكتور فانتازي |
 | `exclusiveTeams.fourCategoriesPill` | 4 Categories | 4 فئات حصرية |
@@ -6037,4 +6039,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6471 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6473 keys, generated from `src/i18n/dictionaries/en.ts`._

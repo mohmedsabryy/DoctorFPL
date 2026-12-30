@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
 import { getStaffActor } from "@/lib/admin-auth";
 import {
   isValidExclusiveAvatarKey,
@@ -16,7 +15,7 @@ import {
 import { fetchManagerEntry } from "@/lib/fpl-api";
 import { prisma } from "@/lib/prisma";
 import { parseFplManagerInput } from "@/lib/profile";
-import { TAGS } from "@/server/services/cache";
+import { revalidateTagAllWorkers, TAGS } from "@/server/services/cache";
 import {
   syncAllExclusiveStars,
   syncExclusiveStarById,
@@ -126,10 +125,13 @@ async function allocateUniqueSlug(
 }
 
 function revalidateExclusivePaths() {
-  revalidateTag(TAGS.exclusiveTeams);
-  revalidatePath("/ar/admin/exclusive-teams");
-  revalidatePath("/ar/exclusive-teams");
-  revalidatePath("/en/exclusive-teams");
+  revalidateTagAllWorkers([TAGS.exclusiveTeams, TAGS.homepage], {
+    paths: [
+      "/ar/admin/exclusive-teams",
+      "/ar/exclusive-teams",
+      "/en/exclusive-teams",
+    ],
+  });
 }
 
 function toAdminRow(

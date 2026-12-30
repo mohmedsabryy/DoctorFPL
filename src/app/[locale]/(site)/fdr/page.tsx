@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { Container } from "@/components/container";
 import { EmptyState } from "@/components/empty-state";
 import { FdrHub } from "@/components/fdr/fdr-hub";
+import { ToolJsonLd } from "@/components/seo/tool-json-ld";
 import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -106,10 +107,20 @@ export default async function FdrPage({ params, searchParams }: PageProps) {
   const { locale: raw } = await params;
   if (!isLocale(raw)) notFound();
   const locale = raw;
+  const dictionary = getDictionary(locale);
 
   return (
-    <Suspense fallback={<DoctorFplPageLoader locale={locale} scene="fdr" />}>
-      <FdrStreamedContent locale={locale} searchParams={searchParams} />
-    </Suspense>
+    <>
+      <ToolJsonLd
+        locale={locale}
+        path="/fdr"
+        name={dictionary.metadata.titles.fdr}
+        description={dictionary.metadata.descriptions.fdr}
+        breadcrumbName={dictionary.nav.fdrCard}
+      />
+      <Suspense fallback={<DoctorFplPageLoader locale={locale} scene="fdr" />}>
+        <FdrStreamedContent locale={locale} searchParams={searchParams} />
+      </Suspense>
+    </>
   );
 }

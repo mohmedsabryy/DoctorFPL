@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { LiveHub } from "@/components/live/live-hub";
 import { LivePageSkeleton } from "@/components/live/live-loading-skeleton";
+import { ToolJsonLd } from "@/components/seo/tool-json-ld";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { alternatesFor } from "@/i18n/metadata";
@@ -198,10 +199,20 @@ export default async function LiveRankPage({
   const { locale: raw } = await params;
   if (!isLocale(raw)) notFound();
   const locale = raw;
+  const dictionary = getDictionary(locale);
 
   return (
-    <Suspense fallback={<LivePageSkeleton locale={locale} />}>
-      <LiveRankStreamedContent locale={locale} searchParams={searchParams} />
-    </Suspense>
+    <>
+      <ToolJsonLd
+        locale={locale}
+        path="/live"
+        name={dictionary.live.metaTitle}
+        description={dictionary.live.metaDescription}
+        breadcrumbName={dictionary.nav.live}
+      />
+      <Suspense fallback={<LivePageSkeleton locale={locale} />}>
+        <LiveRankStreamedContent locale={locale} searchParams={searchParams} />
+      </Suspense>
+    </>
   );
 }

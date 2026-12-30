@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { DEFAULT_LOCALE, LOCALES, localePath } from "@/i18n/config";
+import { LOCALES, localePath } from "@/i18n/config";
 import {
   EXCLUSIVE_CATEGORIES,
   slugFromCategory,
@@ -43,7 +43,7 @@ function buildAlternates(baseUrl: string, routePath: string) {
   for (const loc of LOCALES) {
     languages[loc] = `${baseUrl}${localePath(loc, routePath)}`;
   }
-  languages["x-default"] = `${baseUrl}${localePath(DEFAULT_LOCALE, routePath)}`;
+  languages["x-default"] = `${baseUrl}${localePath("en", routePath)}`;
   return { languages };
 }
 

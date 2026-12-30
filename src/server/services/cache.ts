@@ -1,4 +1,4 @@
-import { unstable_cache } from "next/cache";
+import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
 
 /**
  * The caching wrapper every Phase 2 read service goes through.
@@ -35,6 +35,64 @@ export const TAGS = {
   /** Written by Homepage Studio admin configuration mutations. */
   homepage: "homepage",
 } as const;
+
+export type CacheTag = (typeof TAGS)[keyof typeof TAGS];
+
+const MULTI_WORKER_PORTS = [3000, 3001, 3002, 3003] as const;
+
+/**
+ * Invalidates Next.js `unstable_cache` tags (and optional paths) on BOTH the
+ * current Node worker AND every sibling loopback worker (`3000..3003`) in
+ * production multi-worker Hetzner deployments, preventing split-brain stale
+ * caches after crons or Admin mutations.
+ */
+export function revalidateTagAllWorkers(
+  tagOrTags: CacheTag | readonly CacheTag[],
+  options?: { paths?: readonly string[] }
+): void {
+  const tags = Array.isArray(tagOrTags) ? [...tagOrTags] : [tagOrTags];
+  const paths = options?.paths ? [...options.paths] : [];
+
+  for (const tag of tags) {
+    try {
+      revalidateTag(tag);
+    } catch {
+      // Non-request contexts (CLI scripts) safely ignore revalidateTag.
+    }
+  }
+  for (const path of paths) {
+    try {
+      revalidatePath(path);
+    } catch {
+      // Safe outside request context.
+    }
+  }
+
+  if (process.env.NODE_ENV !== "production") return;
+  const secret = process.env.CRON_SECRET?.trim();
+  if (!secret) return;
+
+  const selfPort = Number.parseInt(process.env.PORT ?? "", 10);
+  const siblingPorts = MULTI_WORKER_PORTS.filter((p) => p !== selfPort);
+  if (siblingPorts.length === 0) return;
+
+  const body = JSON.stringify({ tags, paths });
+  void Promise.allSettled(
+    siblingPorts.map((port) =>
+      fetch(`http://127.0.0.1:${port}/api/internal/revalidate`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          // i18n-exempt: internal loopback auth header
+          Authorization: `Bearer ${secret}`,
+        },
+        body,
+        signal: AbortSignal.timeout(1500),
+        cache: "no-store",
+      }).catch(() => null)
+    )
+  );
+}
 
 export function cachedRead<TArgs extends unknown[], TResult>(
   read: (...args: TArgs) => Promise<TResult>,

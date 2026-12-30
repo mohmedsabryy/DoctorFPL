@@ -337,7 +337,7 @@ async function loadActiveGwState(): Promise<{
     where: {
       OR: [{ isCurrent: true }, { deadlineTime: { lte: now } }],
     },
-    orderBy: [{ isCurrent: "desc" }, { id: "desc" }],
+    orderBy: [{ id: "desc" }],
     select: {
       id: true,
       finished: true,
@@ -347,9 +347,7 @@ async function loadActiveGwState(): Promise<{
   });
 
   if (!current) return { currentGwId: null, isLiveGw: false };
-  const isLiveGw = Boolean(
-    current.isCurrent && !(current.finished && current.dataChecked)
-  );
+  const isLiveGw = !(current.finished && current.dataChecked);
   return { currentGwId: current.id, isLiveGw };
 }
 

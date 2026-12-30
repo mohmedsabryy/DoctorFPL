@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import { canPublishContent, getStaffActor } from "@/lib/admin-auth";
 import type { EditorialStatus } from "@/lib/content-types";
@@ -11,7 +10,7 @@ import {
 import type { RealFormationId } from "@/lib/lineups-types";
 import { prisma } from "@/lib/prisma";
 import { actionLocale } from "@/lib/session";
-import { TAGS } from "@/server/services/cache";
+import { revalidateTagAllWorkers, TAGS } from "@/server/services/cache";
 import { computeBatchAutoDraftForGw } from "@/server/services/lineups";
 
 export type SavePredictedLineupInput = {
@@ -32,13 +31,16 @@ function normalizeLineupNote(raw: string | null | undefined): string | null {
 }
 
 function revalidateLineupsPaths() {
-  revalidateTag(TAGS.content);
-  revalidatePath("/ar/lineups");
-  revalidatePath("/en/lineups");
-  revalidatePath("/ar/fixtures");
-  revalidatePath("/en/fixtures");
-  revalidatePath("/ar/admin/lineups");
-  revalidatePath("/en/admin/lineups");
+  revalidateTagAllWorkers([TAGS.content, TAGS.homepage], {
+    paths: [
+      "/ar/lineups",
+      "/en/lineups",
+      "/ar/fixtures",
+      "/en/fixtures",
+      "/ar/admin/lineups",
+      "/en/admin/lineups",
+    ],
+  });
 }
 
 export async function savePredictedLineupAction(

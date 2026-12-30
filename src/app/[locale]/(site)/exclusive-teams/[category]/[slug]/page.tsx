@@ -4,12 +4,36 @@ import { notFound, redirect } from "next/navigation";
 import { ExclusiveStarDetail } from "@/components/exclusive/exclusive-star-detail";
 import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
 import { DEFAULT_LOCALE, isLocale, localePath, type Locale } from "@/i18n/config";
-import { getDictionary } from "@/i18n/dictionaries";
+import { format, getDictionary } from "@/i18n/dictionaries";
 import { alternatesFor } from "@/i18n/metadata";
-import { categoryFromSlug } from "@/lib/exclusive-teams-types";
+import {
+  categoryFromSlug,
+  type ExclusiveCategoryKey,
+} from "@/lib/exclusive-teams-types";
+import {
+  buildExclusiveStarStructuredData,
+  serializeJsonLd,
+} from "@/lib/seo-schema";
+import { resolvePublicSiteBaseUrl } from "@/lib/telegram-formatters";
 import { getExclusiveStarDetail } from "@/server/services/exclusive-teams";
 
 export const dynamic = "force-dynamic";
+
+function resolveCategoryLabel(
+  category: ExclusiveCategoryKey,
+  copy: ReturnType<typeof getDictionary>["exclusiveTeams"]
+): string {
+  switch (category) {
+    case "FOOTBALLERS":
+      return copy.categories.footballers;
+    case "ALL_TIME":
+      return copy.categories.allTime;
+    case "ARAB_CREATORS":
+      return copy.categories.arabCreators;
+    case "FPL_CREATORS":
+      return copy.categories.fplCreators;
+  }
+}
 
 export async function generateMetadata({
   params,
@@ -28,10 +52,14 @@ export async function generateMetadata({
 
   const starName = locale === "ar" ? detail.star.nameAr : detail.star.nameEn;
   const starBio = locale === "ar" ? detail.star.bioAr : detail.star.bioEn;
+  const description =
+    starBio && starBio.trim().length > 20
+      ? `${starBio.trim()} — ${format(copy.starMetaDescription, { name: starName })}`
+      : format(copy.starMetaDescription, { name: starName });
 
   return {
-    title: `${starName} — ${copy.title} | ${dict.common.siteName}`,
-    description: starBio ?? copy.metaDescription,
+    title: format(copy.starMetaTitle, { name: starName }),
+    description,
     alternates: alternatesFor(
       `/exclusive-teams/${detail.star.categorySlug}/${detail.star.slug}`,
       locale
@@ -63,7 +91,35 @@ async function ExclusiveStarStream({
     );
   }
 
-  return <ExclusiveStarDetail initialLocale={locale} detail={detail} />;
+  const dict = getDictionary(locale);
+  const starName = locale === "ar" ? detail.star.nameAr : detail.star.nameEn;
+  const starBio = locale === "ar" ? detail.star.bioAr : detail.star.bioEn;
+  const jsonLd = serializeJsonLd(
+    buildExclusiveStarStructuredData({
+      locale,
+      baseUrl: resolvePublicSiteBaseUrl(),
+      categorySlug: detail.star.categorySlug,
+      categoryLabel: resolveCategoryLabel(
+        detail.star.category,
+        dict.exclusiveTeams
+      ),
+      starSlug: detail.star.slug,
+      starName,
+      description:
+        starBio ?? format(dict.exclusiveTeams.starMetaDescription, { name: starName }),
+      photoUrl: detail.star.photoUrl,
+    })
+  );
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLd }}
+      />
+      <ExclusiveStarDetail initialLocale={locale} detail={detail} />
+    </>
+  );
 }
 
 export default async function ExclusiveStarPage({

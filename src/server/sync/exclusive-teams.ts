@@ -1,6 +1,5 @@
 import "server-only";
 
-import { revalidateTag } from "next/cache";
 import {
   mapFplChipToEnum,
   resolveSafeFormation,
@@ -25,7 +24,7 @@ import {
 } from "@/lib/fpl-cache";
 import type { FplEventLive } from "@/lib/fpl-types";
 import { prisma } from "@/lib/prisma";
-import { TAGS } from "@/server/services/cache";
+import { revalidateTagAllWorkers, TAGS } from "@/server/services/cache";
 
 /**
  * SERVER-ONLY Exclusive Teams Sync Engine.
@@ -143,11 +142,9 @@ async function loadStartedGameweeks(): Promise<SyncGwMeta[]> {
 }
 
 function safeRevalidateExclusiveTeams() {
-  try {
-    revalidateTag(TAGS.exclusiveTeams);
-  } catch {
-    // Non-request contexts (e.g. standalone CLI scripts) safely ignore revalidateTag.
-  }
+  revalidateTagAllWorkers([TAGS.exclusiveTeams, TAGS.homepage], {
+    paths: ["/ar/exclusive-teams", "/en/exclusive-teams"],
+  });
 }
 
 /**
@@ -512,8 +509,9 @@ export async function syncAllExclusiveStars(options?: {
     };
   }
 
-  const latestGw =
-    startedGws.find((g) => g.isCurrent) ?? startedGws[startedGws.length - 1]!;
+  // Always target the newest started GW (highest id with deadlineTime <= now),
+  // even before hourly bootstrap flips `isCurrent = true` right after deadline.
+  const latestGw = startedGws[startedGws.length - 1]!;
   const phase =
     latestGw.finished && latestGw.dataChecked ? "finalized" : "locked";
 
@@ -620,6 +618,117 @@ export async function syncAllExclusiveStars(options?: {
     totalStars: stars.length,
     syncedStars,
     failedStars,
+    targetGwId: latestGw.id,
+  };
+}
+
+const POST_DEADLINE_MIN_DELAY_MS = 8 * 60 * 1000; // Wait 8m for FPL "Game is being updated"
+const POST_DEADLINE_WINDOW_MS = 6 * 60 * 60 * 1000; // Auto-poll for up to 6h post-deadline
+const POST_DEADLINE_CHECK_THROTTLE_SECONDS = 180; // Max 1 check per 3 min (0 DB queries otherwise)
+
+/**
+ * Lightweight Redis-throttled post-deadline trigger invoked from `/api/cron/live`:
+ * - Costs 0 DB queries outside the 3-minute throttle.
+ * - Between `deadline + 8m` and `deadline + 6h`, probes 1 single star against FPL's
+ *   picks endpoint; the exact minute FPL unlocks the new GW (typically 10-15m after
+ *   deadline), runs `syncAllExclusiveStars()` and broadcasts cache revalidation across
+ *   all 4 web workers immediately instead of waiting for the hourly bootstrap cron.
+ */
+export async function checkAndTriggerPostDeadlineExclusiveSync(): Promise<{
+  ok: boolean;
+  skipped: boolean;
+  reason?: string;
+  targetGwId?: number;
+}> {
+  const canCheck = await tryAcquireLock(
+    CACHE_KEYS.exclusivePostDeadlineThrottle(),
+    POST_DEADLINE_CHECK_THROTTLE_SECONDS
+  );
+  if (!canCheck) {
+    return { ok: true, skipped: true, reason: "throttled" };
+  }
+
+  const now = new Date();
+  const latestGw = await prisma.gameweek.findFirst({
+    where: {
+      OR: [{ isCurrent: true }, { deadlineTime: { lte: now } }],
+    },
+    orderBy: { id: "desc" },
+    select: {
+      id: true,
+      deadlineTime: true,
+      finished: true,
+      dataChecked: true,
+    },
+  });
+
+  if (!latestGw) {
+    return { ok: true, skipped: true, reason: "no_started_gw" };
+  }
+
+  if (latestGw.finished && latestGw.dataChecked) {
+    return {
+      ok: true,
+      skipped: true,
+      reason: "gw_finalized",
+      targetGwId: latestGw.id,
+    };
+  }
+
+  const elapsedMs = now.getTime() - latestGw.deadlineTime.getTime();
+  if (
+    elapsedMs < POST_DEADLINE_MIN_DELAY_MS ||
+    elapsedMs > POST_DEADLINE_WINDOW_MS
+  ) {
+    return {
+      ok: true,
+      skipped: true,
+      reason: "outside_post_deadline_window",
+      targetGwId: latestGw.id,
+    };
+  }
+
+  const alreadySynced = await cacheGet<boolean>(
+    CACHE_KEYS.exclusiveAutoSyncGw(latestGw.id, "locked")
+  );
+  if (alreadySynced?.value === true) {
+    return {
+      ok: true,
+      skipped: true,
+      reason: "already_synced_phase",
+      targetGwId: latestGw.id,
+    };
+  }
+
+  // Probe ONE active star first so we never burn 155 calls while FPL is still updating
+  const probeStar = await prisma.exclusiveStar.findFirst({
+    where: { active: true },
+    select: { fplManagerId: true },
+    orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+  });
+  if (!probeStar) {
+    return { ok: true, skipped: true, reason: "no_active_stars" };
+  }
+
+  const probeRes = await fetchManagerPicks(probeStar.fplManagerId, latestGw.id);
+  if (
+    !probeRes.ok ||
+    !Array.isArray(probeRes.picks.picks) ||
+    probeRes.picks.picks.length === 0
+  ) {
+    return {
+      ok: true,
+      skipped: true,
+      reason: "fpl_picks_not_ready",
+      targetGwId: latestGw.id,
+    };
+  }
+
+  const outcome = await syncAllExclusiveStars();
+  return {
+    ok: outcome.ok,
+    skipped: outcome.skipped,
+    reason: outcome.reason,
     targetGwId: latestGw.id,
   };
 }

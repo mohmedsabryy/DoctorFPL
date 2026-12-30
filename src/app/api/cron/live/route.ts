@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkAndDispatchDeadlineReminders } from "@/server/services/social-notifications";
+import { checkAndTriggerPostDeadlineExclusiveSync } from "@/server/sync/exclusive-teams";
 import { runLiveJob } from "@/server/sync/live";
 import { isCronAuthorized } from "../auth";
 
@@ -30,10 +31,17 @@ export async function GET(request: Request) {
       throttleSeconds: 55,
     }).catch(() => null);
 
+    // Fast post-deadline Exclusive Teams auto-sync (Redis-throttled every 3 min,
+    // probes 1 star >=8m after deadline and syncs all 155 stars within 10-15m
+    // of deadline with multi-worker cache invalidation).
+    const exclusiveSyncPromise = checkAndTriggerPostDeadlineExclusiveSync().catch(
+      () => null
+    );
+
     const first = await runLiveJob();
 
     if (first.status === "SKIPPED") {
-      await deadlinePromise;
+      await Promise.all([deadlinePromise, exclusiveSyncPromise]);
       return NextResponse.json({ ok: true, polls: 1, summary: first });
     }
 
@@ -42,7 +50,7 @@ export async function GET(request: Request) {
     // polls fail does the trigger report an error.
     await sleep(SECOND_POLL_DELAY_MS);
     const second = await runLiveJob();
-    await deadlinePromise;
+    await Promise.all([deadlinePromise, exclusiveSyncPromise]);
 
     return NextResponse.json(
       { ok: second.status !== "FAILED", polls: 2, summary: second },

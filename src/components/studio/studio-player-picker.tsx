@@ -1,6 +1,13 @@
 "use client";
 
-import { memo, useDeferredValue, useEffect, useMemo, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { Briefcase, Check, ChevronDown, Plus, Search, Users, X } from "lucide-react";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import { TeamBadge } from "@/components/team-badge";
@@ -200,6 +207,21 @@ export const StudioPlayerPicker = memo(function StudioPlayerPicker({
   const [visibleLimit, setVisibleLimit] = useState(BATCH_SIZE);
   const [clubOpen, setClubOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
+  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(
+    null
+  );
+
+  // When rendered inside a mobile Radix Dialog, portal dropdowns into the
+  // DialogContent subtree so Radix's scroll-lock never blocks touch/wheel scrolling.
+  const pickerRootRef = useCallback((node: HTMLDivElement | null) => {
+    if (!node) {
+      setPortalContainer(null);
+      return;
+    }
+    setPortalContainer(
+      node.closest<HTMLElement>('[data-slot="dialog-content"]')
+    );
+  }, []);
 
   useEffect(() => {
     if (hideManagers && entityTab === "manager") {
@@ -330,7 +352,7 @@ export const StudioPlayerPicker = memo(function StudioPlayerPicker({
     sortOptions.find((s) => s.id === sortMetric)?.label ?? copy.sortPoints;
 
   return (
-    <div className={cn("flex min-h-0 flex-col", className)}>
+    <div ref={pickerRootRef} className={cn("flex min-h-0 flex-col", className)}>
       {/* Swap or Targeted Slot Mode Notice */}
       {isSwapping || targetPrompt ? (
         <div className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-pitch/40 bg-pitch-soft px-3 py-2 text-xs font-bold text-navy-deep">
@@ -488,12 +510,15 @@ export const StudioPlayerPicker = memo(function StudioPlayerPicker({
                   <ChevronDown className="size-3.5 shrink-0 opacity-60" />
                 </button>
               </PopoverPrimitive.Trigger>
-              <PopoverPrimitive.Portal>
+              <PopoverPrimitive.Portal container={portalContainer ?? undefined}>
                 <PopoverPrimitive.Content
                   dir={dirFor(locale)}
                   sideOffset={6}
+                  collisionPadding={12}
                   align="start"
-                  className="z-50 max-h-72 w-56 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl"
+                  onWheel={(e) => e.stopPropagation()}
+                  onTouchMove={(e) => e.stopPropagation()}
+                  className="z-50 max-h-64 w-56 overflow-y-auto overscroll-contain touch-pan-y rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl"
                 >
                   <button
                     type="button"
@@ -562,12 +587,15 @@ export const StudioPlayerPicker = memo(function StudioPlayerPicker({
                   <ChevronDown className="size-3.5 shrink-0 opacity-60" />
                 </button>
               </PopoverPrimitive.Trigger>
-              <PopoverPrimitive.Portal>
+              <PopoverPrimitive.Portal container={portalContainer ?? undefined}>
                 <PopoverPrimitive.Content
                   dir={dirFor(locale)}
                   sideOffset={6}
+                  collisionPadding={12}
                   align="end"
-                  className="z-50 w-44 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl"
+                  onWheel={(e) => e.stopPropagation()}
+                  onTouchMove={(e) => e.stopPropagation()}
+                  className="z-50 max-h-64 w-44 overflow-y-auto overscroll-contain touch-pan-y rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl"
                 >
                   {sortOptions.map((opt) => {
                     const selected = sortMetric === opt.id;

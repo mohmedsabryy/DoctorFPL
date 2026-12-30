@@ -6,6 +6,7 @@ import { after } from "next/server";
 import { Container } from "@/components/container";
 import { EmptyState } from "@/components/empty-state";
 import { PlannerHub } from "@/components/planner/planner-hub";
+import { ToolJsonLd } from "@/components/seo/tool-json-ld";
 import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -242,10 +243,20 @@ export default async function PlannerPage({
   const { locale: raw } = await params;
   if (!isLocale(raw)) notFound();
   const locale = raw;
+  const dictionary = getDictionary(locale);
 
   return (
-    <Suspense fallback={<DoctorFplPageLoader locale={locale} scene="planner" />}>
-      <PlannerStreamedContent locale={locale} searchParams={searchParams} />
-    </Suspense>
+    <>
+      <ToolJsonLd
+        locale={locale}
+        path="/planner"
+        name={dictionary.metadata.titles.planner}
+        description={dictionary.metadata.descriptions.planner}
+        breadcrumbName={dictionary.nav.planner}
+      />
+      <Suspense fallback={<DoctorFplPageLoader locale={locale} scene="planner" />}>
+        <PlannerStreamedContent locale={locale} searchParams={searchParams} />
+      </Suspense>
+    </>
   );
 }

@@ -21,6 +21,7 @@ fi
 BRANCH="${DEPLOY_BRANCH:-main}"
 ENV_FILE="/etc/doctorfpl/web.env"
 UPLOADS_DIR="/var/lib/doctorfpl-uploads"
+STATIC_CHUNK_ARCHIVE="/var/lib/doctorfpl-static-chunks"
 ENGINE_DIR="/opt/doctorfpl"
 SLOT_A="/opt/doctorfpl-web-a"
 SLOT_B="/opt/doctorfpl-web-b"
@@ -91,6 +92,33 @@ sudo -u doctorfpl bash -lc "cd '$TARGET_SLOT' && npx prisma generate"
 echo "[deploy] Running next build for commit $NEW_SHA..."
 sudo -u doctorfpl bash -lc "cd '$TARGET_SLOT' && NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS='--max-old-space-size=2560' npm run build"
 
+# Preserve content-hashed .next/static/{chunks,css} for 48 hours across deploys so
+# open browser tabs from earlier builds NEVER hit 404 ChunkLoadError during navigation.
+mkdir -p "$STATIC_CHUNK_ARCHIVE/chunks" "$STATIC_CHUNK_ARCHIVE/css"
+if [[ -n "$PREV_SLOT" && -d "$PREV_SLOT/.next/static/chunks" ]]; then
+  cp -rn "$PREV_SLOT/.next/static/chunks/." "$STATIC_CHUNK_ARCHIVE/chunks/" 2>/dev/null || true
+fi
+if [[ -n "$PREV_SLOT" && -d "$PREV_SLOT/.next/static/css" ]]; then
+  cp -rn "$PREV_SLOT/.next/static/css/." "$STATIC_CHUNK_ARCHIVE/css/" 2>/dev/null || true
+fi
+# Prune archived hashed assets older than 48 hours so disk usage stays bounded
+find "$STATIC_CHUNK_ARCHIVE" -type f -mmin +2880 -delete 2>/dev/null || true
+# Merge archived hashed files into the new build WITHOUT overwriting fresh files
+if [[ -d "$TARGET_SLOT/.next/static/chunks" ]]; then
+  cp -rn "$STATIC_CHUNK_ARCHIVE/chunks/." "$TARGET_SLOT/.next/static/chunks/" 2>/dev/null || true
+fi
+if [[ -d "$TARGET_SLOT/.next/static/css" ]]; then
+  cp -rn "$STATIC_CHUNK_ARCHIVE/css/." "$TARGET_SLOT/.next/static/css/" 2>/dev/null || true
+fi
+# Save current build's hashed assets into the archive for the NEXT deploy
+if [[ -d "$TARGET_SLOT/.next/static/chunks" ]]; then
+  cp -rn "$TARGET_SLOT/.next/static/chunks/." "$STATIC_CHUNK_ARCHIVE/chunks/" 2>/dev/null || true
+fi
+if [[ -d "$TARGET_SLOT/.next/static/css" ]]; then
+  cp -rn "$TARGET_SLOT/.next/static/css/." "$STATIC_CHUNK_ARCHIVE/css/" 2>/dev/null || true
+fi
+chown -R doctorfpl:doctorfpl "$STATIC_CHUNK_ARCHIVE" "$TARGET_SLOT/.next/static"
+
 # Sync /opt/doctorfpl & restart Python optimizer BEFORE restarting web so Next.js never caches pre-restart solver responses!
 ENGINE_OLD_SHA="$(sudo -u doctorfpl git -C "$ENGINE_DIR" rev-parse HEAD)"
 if [[ "$ENGINE_OLD_SHA" != "$NEW_SHA" ]]; then
@@ -156,13 +184,20 @@ done
 HEALTH_OK=1
 if [[ "${#MULTI_PORTS[@]}" -gt 0 ]]; then
   echo "[deploy] Rolling restart across multi-instance web workers: ${MULTI_PORTS[*]}..."
-  for p in "${MULTI_PORTS[@]}"; do
+  LAST_IDX=$((${#MULTI_PORTS[@]} - 1))
+  for idx in "${!MULTI_PORTS[@]}"; do
+    p="${MULTI_PORTS[$idx]}"
     echo "[deploy] Restarting doctorfpl-web@${p}.service..."
     systemctl restart "doctorfpl-web@${p}.service"
     if ! wait_for_port "$p"; then
       echo "[deploy] ERROR: Health check failed on port ${p}!" >&2
       HEALTH_OK=0
       break
+    fi
+    # Give Caddy (health_interval=3s, fail_duration=4s) time to mark this worker UP
+    # before touching the next worker so >=3/4 upstreams stay healthy at every millisecond.
+    if [[ "$idx" -lt "$LAST_IDX" ]]; then
+      sleep 5
     fi
   done
 else

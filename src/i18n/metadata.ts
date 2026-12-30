@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { DEFAULT_LOCALE, LOCALES, localePath, type Locale } from "@/i18n/config";
+import { LOCALES, localePath, type Locale } from "@/i18n/config";
 
 /**
  * Canonical + hreflang for a page, given the page's locale-free path.
@@ -12,8 +12,9 @@ import { DEFAULT_LOCALE, LOCALES, localePath, type Locale } from "@/i18n/config"
  * page at a time, silently. Each page declares its own, and Phase 2 pages call
  * this with their own path.
  *
- * `x-default` points at Arabic, because that is the fallback the middleware
- * uses and the audience the site launches to.
+ * `hreflang="ar"` targets Arabic speakers across MENA, while `hreflang="en"` and
+ * `x-default` target English and global non-Arabic searchers so Google cleanly
+ * separates Arabic and English Sitelinks & titles by searcher language/region.
  */
 export function alternatesFor(path: string, locale: Locale): Metadata["alternates"] {
   return {
@@ -22,7 +23,7 @@ export function alternatesFor(path: string, locale: Locale): Metadata["alternate
       ...Object.fromEntries(
         LOCALES.map((candidate) => [candidate, localePath(candidate, path)])
       ),
-      "x-default": localePath(DEFAULT_LOCALE, path),
+      "x-default": localePath("en", path),
     },
   };
 }

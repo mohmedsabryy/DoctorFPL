@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import { canPublishContent, getStaffActor } from "@/lib/admin-auth";
@@ -11,7 +11,7 @@ import {
 import type { EditorialStatus } from "@/lib/content-types";
 import { prisma } from "@/lib/prisma";
 import { actionLocale } from "@/lib/session";
-import { TAGS } from "@/server/services/cache";
+import { revalidateTagAllWorkers, TAGS } from "@/server/services/cache";
 import { dispatchPressConferenceTelegramNotification } from "@/server/services/press-conferences";
 
 export type SavePressConferenceInput = {
@@ -25,11 +25,14 @@ export type SavePressConferenceInput = {
 };
 
 function revalidatePressPaths() {
-  revalidateTag(TAGS.content);
-  revalidatePath("/ar/press-conferences");
-  revalidatePath("/en/press-conferences");
-  revalidatePath("/ar/admin/press-conferences");
-  revalidatePath("/en/admin/press-conferences");
+  revalidateTagAllWorkers([TAGS.content, TAGS.homepage], {
+    paths: [
+      "/ar/press-conferences",
+      "/en/press-conferences",
+      "/ar/admin/press-conferences",
+      "/en/admin/press-conferences",
+    ],
+  });
 }
 
 export async function savePressConferenceAction(

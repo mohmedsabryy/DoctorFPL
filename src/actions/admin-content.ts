@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import { canPublishContent, getStaffActor } from "@/lib/admin-auth";
@@ -17,7 +17,7 @@ import type {
 } from "@/lib/content-types";
 import { prisma } from "@/lib/prisma";
 import { actionLocale } from "@/lib/session";
-import { TAGS } from "@/server/services/cache";
+import { revalidateTagAllWorkers, TAGS } from "@/server/services/cache";
 import {
   dispatchEditorialTelegramNotification,
   isValidEditorialKind,
@@ -276,17 +276,20 @@ export async function saveEditorialPostAction(
     return article;
   });
 
-  revalidateTag(TAGS.content);
-  revalidatePath("/ar/news");
-  revalidatePath("/en/news");
-  revalidatePath("/ar/press-conferences");
-  revalidatePath("/en/press-conferences");
-  revalidatePath(`/ar/news/${saved.slug}`);
-  revalidatePath(`/en/news/${saved.slug}`);
-  revalidatePath("/ar/admin");
-  revalidatePath("/en/admin");
-  revalidatePath("/ar/admin/quick-posts");
-  revalidatePath("/en/admin/quick-posts");
+  revalidateTagAllWorkers([TAGS.content, TAGS.homepage], {
+    paths: [
+      "/ar/news",
+      "/en/news",
+      "/ar/press-conferences",
+      "/en/press-conferences",
+      `/ar/news/${saved.slug}`,
+      `/en/news/${saved.slug}`,
+      "/ar/admin",
+      "/en/admin",
+      "/ar/admin/quick-posts",
+      "/en/admin/quick-posts",
+    ],
+  });
 
   if (
     nextStatus === "PUBLISHED" &&
@@ -339,13 +342,16 @@ export async function deleteEditorialPostAction(
 
   await prisma.article.delete({ where: { id: postId } });
 
-  revalidateTag(TAGS.content);
-  revalidatePath("/ar/news");
-  revalidatePath("/en/news");
-  revalidatePath("/ar/admin");
-  revalidatePath("/en/admin");
-  revalidatePath("/ar/admin/quick-posts");
-  revalidatePath("/en/admin/quick-posts");
+  revalidateTagAllWorkers([TAGS.content, TAGS.homepage], {
+    paths: [
+      "/ar/news",
+      "/en/news",
+      "/ar/admin",
+      "/en/admin",
+      "/ar/admin/quick-posts",
+      "/en/admin/quick-posts",
+    ],
+  });
 
   return { ok: true, message: dict.admin.dashboard.deletedToast };
 }
