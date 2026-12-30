@@ -1,7 +1,11 @@
 import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import type { FplPositionId } from "./fpl-rules";
-import type { LivePlayerRuntime, LiveSquadSlot } from "./live-scoring";
+import {
+  lookupWhatIfCurveRank,
+  type LivePlayerRuntime,
+  type LiveSquadSlot,
+} from "./live-scoring";
 import {
   escapeTelegramHtml,
   resolvePublicSiteBaseUrl,
@@ -514,14 +518,23 @@ export function buildLiveAlertCardData({
   const primary = events[0] ?? null;
   const safetyScore = dashboard.rank.safetyScore;
   const safetyDelta = dashboard.rank.safetyDelta;
-  const rankDelta = dashboard.rank.rankDelta;
+  const overallRankDelta = dashboard.rank.rankDelta;
 
   const verdictTone: "up" | "down" | "neutral" =
-    safetyDelta > 0 || (safetyDelta === 0 && (rankDelta ?? 0) > 0)
+    safetyDelta > 0 || (safetyDelta === 0 && (overallRankDelta ?? 0) > 0)
       ? "up"
-      : safetyDelta < 0 || (safetyDelta === 0 && (rankDelta ?? 0) < 0)
+      : safetyDelta < 0 || (safetyDelta === 0 && (overallRankDelta ?? 0) < 0)
         ? "down"
         : "neutral";
+
+  const eventRankImpact =
+    events.length > 0 ? computeEventsRankImpact(events, dashboard) : null;
+  const displayRankDelta = eventRankImpact
+    ? eventRankImpact.rankDelta
+    : overallRankDelta;
+  const displayRankDeltaPercent = eventRankImpact
+    ? eventRankImpact.rankDeltaPercent
+    : dashboard.rank.rankDeltaPercent;
 
   const hasLiveFixture = dashboard.fixtures.some((f) => f.started && !f.finished);
   const isLive = hasLiveFixture || !dashboard.allMatchesFinished;
@@ -602,8 +615,8 @@ export function buildLiveAlertCardData({
     playedCount: dashboard.squad.playedScoringSlots,
     totalCount: dashboard.squad.totalScoringSlots,
     remainingCount: dashboard.squad.toPlayScoringSlots,
-    rankDelta,
-    rankDeltaPercent: dashboard.rank.rankDeltaPercent,
+    rankDelta: displayRankDelta,
+    rankDeltaPercent: displayRankDeltaPercent,
     overallAverage:
       dashboard.rank.displayOverallAverage ??
       dashboard.rank.overallAverageGross ??
@@ -630,6 +643,74 @@ export function computeEventNetImpactPoints(
   }
   const eoFraction = eoPercent / 100;
   return ev.rawPointsDelta * (ev.multiplier - eoFraction);
+}
+
+/**
+ * Computes the exact EO-adjusted rank impact attributable specifically to the
+ * triggering squad event(s) (NOT the cumulative Gameweek rank swing since
+ * pre-GW), using the live `whatIfCurve` around the manager's current score.
+ *
+ * Sign convention matches `rankDelta`:
+ *  - Positive (`> 0`): the event pushed the manager UP in rank (green arrow).
+ *  - Negative (`< 0`): the event dropped the manager DOWN in rank (red arrow).
+ */
+export function computeEventsRankImpact(
+  events: ReadonlyArray<ManagerSquadLiveEvent>,
+  dashboard: LiveManagerDashboardData
+): { rankDelta: number; rankDeltaPercent: number | null } | null {
+  if (events.length === 0) return null;
+
+  let totalNetPoints = 0;
+  for (const ev of events) {
+    const eoNet = computeEventNetImpactPoints(ev, dashboard);
+    totalNetPoints += eoNet ?? ev.effectivePointsDelta;
+  }
+
+  if (Math.abs(totalNetPoints) < 1e-6) {
+    return { rankDelta: 0, rankDeltaPercent: 0 };
+  }
+
+  const liveRank = Math.max(
+    1,
+    Math.round(
+      dashboard.rank.postSubsRank || dashboard.rank.estimatedLiveRank || 1
+    )
+  );
+  const totalManagers = Math.max(
+    1,
+    Math.round(dashboard.rank.totalManagers || 1)
+  );
+  const curve = dashboard.rank.whatIfCurve;
+
+  let rankBeforeEvent: number;
+  if (curve && curve.length >= 2) {
+    const centerScore = dashboard.squad.liveTotalPoints;
+    rankBeforeEvent = lookupWhatIfCurveRank(
+      centerScore - totalNetPoints,
+      curve,
+      liveRank,
+      totalManagers
+    );
+  } else {
+    const rpp = Math.max(1, dashboard.rank.ranksPerPoint || 1);
+    rankBeforeEvent = Math.max(
+      1,
+      Math.min(totalManagers, Math.round(liveRank + totalNetPoints * rpp))
+    );
+  }
+
+  const eventRankDelta = Math.round(rankBeforeEvent - liveRank);
+  const rawPct =
+    rankBeforeEvent > 0 ? (eventRankDelta / rankBeforeEvent) * 100 : null;
+  const roundedPct =
+    rawPct !== null && Number.isFinite(rawPct)
+      ? Number(rawPct.toFixed(1)) || 0
+      : null;
+
+  return {
+    rankDelta: eventRankDelta,
+    rankDeltaPercent: roundedPct,
+  };
 }
 
 const RANK_DROP_EO_THRESHOLD = -0.1;
@@ -808,7 +889,10 @@ export function formatLiveMatchAlertTelegram({
   const liveUrl = `${baseUrl}${localePath(locale, `/live?id=${dashboard.manager.id}`)}`;
   const card = buildLiveAlertCardData({ locale, dashboard, events });
   const isOverallRankDown =
-    card.verdictTone === "down" || (card.rankDelta !== null && card.rankDelta < 0);
+    events.length > 0 && card.rankDelta !== null
+      ? card.rankDelta < 0
+      : card.verdictTone === "down" ||
+        (dashboard.rank.rankDelta !== null && dashboard.rank.rankDelta < 0);
 
   const blocks: string[] = [];
 

@@ -906,9 +906,13 @@ export async function renderLiveAlertCardResponse(
       : rankDelta !== null && rankDelta < 0
         ? palette.alertRed
         : palette.white;
-  const rankPctDisplay =
+  const safeRankPct =
     data.rankDeltaPercent !== null
-      ? `(${data.rankDeltaPercent > 0 ? "+" : ""}${data.rankDeltaPercent.toFixed(1)}%)`
+      ? Number(data.rankDeltaPercent.toFixed(1)) || 0
+      : null;
+  const rankPctDisplay =
+    safeRankPct !== null
+      ? `(${safeRankPct > 0 ? "+" : ""}${safeRankPct.toFixed(1)}%)`
       : null;
 
   const safetyHeader = satoriText(data.locale, tgCopy.liveAlertCardSafety);
