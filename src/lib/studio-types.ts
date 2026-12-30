@@ -68,7 +68,8 @@ export type StudioBackgroundId =
   | "pl_split_cyan"
   | "pl_split_coral"
   | "pl_split_lime"
-  // Group 2: FPL Neon & Energy Waves (5)
+  // Group 2: FPL Neon & Energy Waves (6)
+  | "fpl_festive_frost"
   | "fpl_cyber_wave"
   | "fpl_aurora"
   | "fpl_magenta_pulse"
@@ -78,8 +79,10 @@ export type StudioBackgroundId =
   | "pitch_stripes"
   | "pitch_diagonal"
   | "pitch_circle"
-  // Group 4: DoctorFPL Signature Broadcast Backdrops (7)
+  // Group 4: DoctorFPL Signature Broadcast Backdrops (9)
   | "doctor_navy"
+  | "doctor_silk_teal"
+  | "doctor_lion_shadow"
   | "doctor_navy_bold_curve"
   | "doctor_navy_plum"
   | "doctor_mint_wave"
@@ -292,7 +295,8 @@ export const STUDIO_BACKGROUND_PRESETS: readonly StudioBackgroundPreset[] = [
   { id: "pl_split_coral", category: "pl", isLightSurface: true },
   { id: "pl_split_lime", category: "pl", isLightSurface: true },
 
-  // Group 2: FPL Neon & Energy Waves (5)
+  // Group 2: FPL Neon & Energy Waves (6)
+  { id: "fpl_festive_frost", category: "fpl", isLightSurface: false },
   { id: "fpl_cyber_wave", category: "fpl", isLightSurface: false },
   { id: "fpl_aurora", category: "fpl", isLightSurface: false },
   { id: "fpl_magenta_pulse", category: "fpl", isLightSurface: false },
@@ -304,8 +308,10 @@ export const STUDIO_BACKGROUND_PRESETS: readonly StudioBackgroundPreset[] = [
   { id: "pitch_diagonal", category: "pitch", isLightSurface: false },
   { id: "pitch_circle", category: "pitch", isLightSurface: false },
 
-  // Group 4: DoctorFPL Signature Broadcast Backdrops (7)
+  // Group 4: DoctorFPL Signature Broadcast Backdrops (9)
   { id: "doctor_navy", category: "doctor", isLightSurface: false },
+  { id: "doctor_silk_teal", category: "doctor", isLightSurface: false },
+  { id: "doctor_lion_shadow", category: "doctor", isLightSurface: false },
   { id: "doctor_navy_bold_curve", category: "doctor", isLightSurface: false },
   { id: "doctor_navy_plum", category: "doctor", isLightSurface: false },
   { id: "doctor_mint_wave", category: "doctor", isLightSurface: false },
@@ -313,6 +319,22 @@ export const STUDIO_BACKGROUND_PRESETS: readonly StudioBackgroundPreset[] = [
   { id: "doctor_carbon_gold", category: "doctor", isLightSurface: false },
   { id: "doctor_light", category: "doctor", isLightSurface: true },
 ] as const;
+
+export const STUDIO_IMAGE_BACKGROUND_URLS: Partial<
+  Record<StudioBackgroundId, string>
+> = {
+  doctor_silk_teal: "/images/studio-bgs/doctor-silk-teal.webp",
+  doctor_lion_shadow: "/images/studio-bgs/doctor-lion-shadow.webp",
+  fpl_festive_frost: "/images/studio-bgs/fpl-festive-frost.webp",
+};
+
+export function resolveStudioBackgroundImageUrl(
+  bgId: StudioBackgroundId,
+  customBgUrl?: string | null
+): string | null {
+  if (bgId === "custom") return customBgUrl ?? null;
+  return STUDIO_IMAGE_BACKGROUND_URLS[bgId] ?? null;
+}
 
 export function isLightStudioBackground(id: StudioBackgroundId): boolean {
   return (

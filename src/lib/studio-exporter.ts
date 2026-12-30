@@ -30,8 +30,10 @@ import {
   type ResolvedStudioTokens,
 } from "@/lib/studio-tokens";
 import {
+  STUDIO_IMAGE_BACKGROUND_URLS,
   isLightStudioBackground,
   resolveEffectiveAvailability,
+  resolveStudioBackgroundImageUrl,
   type StudioBackgroundId,
   type StudioCardSlot,
   type StudioEffectiveAvailability,
@@ -441,7 +443,10 @@ export function drawStudioBackground(
   tokens: ResolvedStudioTokens,
   customBgImg: HTMLImageElement | null
 ) {
-  if (bgId === "custom" && customBgImg) {
+  if (
+    (bgId === "custom" || Boolean(STUDIO_IMAGE_BACKGROUND_URLS[bgId])) &&
+    customBgImg
+  ) {
     drawCoverImage(ctx, customBgImg, w, h);
     return;
   }
@@ -1194,10 +1199,12 @@ export async function exportPlayerCardGraphic(params: {
     cardScale: state.cardScale,
   });
 
+  const bgImgUrl = resolveStudioBackgroundImageUrl(
+    state.backgroundId,
+    state.customBgUrl
+  );
   const [customBgImg, loadedCards] = await Promise.all([
-    state.backgroundId === "custom" && state.customBgUrl
-      ? loadImage(state.customBgUrl, false)
-      : Promise.resolve(null),
+    bgImgUrl ? loadImage(bgImgUrl, false) : Promise.resolve(null),
     Promise.all(
       resolvedInputs.map(async (entry): Promise<ResolvedExportCard> => {
         const [visual, badgeImg] = await Promise.all([
@@ -1555,6 +1562,66 @@ export async function exportPlayerCardGraphic(params: {
         : 0;
       const ty = rect.y + topInset + roleOffset;
       drawAvailabilityTriangleBadge(ctx, tx, ty, triSize, availability, tokens);
+    }
+
+    // Subtle Top-Corner Micro Watermark (Uncroppable Brand Signature — mirrors StudioStage 1:1)
+    {
+      const hasTopLeftBadge = Boolean(state.showClubBadge && badgeImg);
+      const hasTopRightBadge =
+        Boolean(activeBadgeLabel) || availability !== "none";
+      const placement = !hasTopLeftBadge
+        ? "left"
+        : !hasTopRightBadge
+          ? "right"
+          : "center";
+      const wmScale = placement === "center" ? 0.88 : 1;
+      const wmPadX = Math.round(rect.width * 0.048);
+      const wmPadY =
+        placement === "center"
+          ? Math.max(6, Math.round(rect.width * 0.028))
+          : Math.round(rect.width * 0.042);
+      const wmIconSize = Math.max(10, Math.round(rect.width * 0.04 * wmScale));
+      const wmFontSize = Math.max(9, Math.round(rect.width * 0.03 * wmScale));
+      const wmGap = Math.max(3, Math.round(rect.width * 0.013 * wmScale));
+      const wmDomainText = "doctorfpl.com"; // i18n-exempt: domain watermark
+      const wmInk = isLightBg
+        ? tokenWithAlpha(tokens.navyDeep, 0.4)
+        : tokenWithAlpha(tokens.white, 0.5);
+
+      ctx.save();
+      ctx.direction = "ltr";
+      ctx.font = fontSpec(700, wmFontSize, latinFont);
+      const textW = ctx.measureText(wmDomainText).width;
+      const totalW = wmIconSize + wmGap + textW;
+      const startX =
+        placement === "left"
+          ? rect.x + wmPadX
+          : placement === "right"
+            ? rect.x + rect.width - wmPadX - totalW
+            : rect.x + (rect.width - totalW) / 2;
+      const topY = rect.y + wmPadY;
+      const centerY = topY + wmIconSize / 2;
+
+      if (!isLightBg) {
+        ctx.shadowColor = tokenWithAlpha(tokens.navyDeep, 0.25);
+        ctx.shadowBlur = 3;
+        ctx.shadowOffsetY = 1;
+      }
+
+      ctx.save();
+      ctx.translate(startX, topY);
+      const ls = wmIconSize / 256;
+      ctx.scale(ls, ls);
+      ctx.fillStyle = wmInk;
+      ctx.fill(new Path2D(LION_HEX_BODY_D), "evenodd");
+      ctx.fill(new Path2D(LION_CROWN_D), "evenodd");
+      ctx.restore();
+
+      ctx.fillStyle = wmInk;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(wmDomainText, startX + wmIconSize + wmGap, centerY + 0.5);
+      ctx.restore();
     }
 
     // Optional Upcoming Fixtures FDR Strip (ALL-CAPS + optional GW number, zero truncation even at 5 GWs)

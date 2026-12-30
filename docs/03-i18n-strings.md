@@ -4857,6 +4857,7 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `studio.bgPlGoldPlumSweep` | PL Gold Sweep | ذهبي وبنفسجي منحني |
 | `studio.bgPlTealLime` | PL Teal-Lime | تركواز وليموني |
 | `studio.bgPlSplitLime` | PL Split Lime | مقسّم أبيض وليموني |
+| `studio.bgFplFestiveFrost` | FPL Festive Frost | أورورا الفانتازي |
 | `studio.bgFplCyberWave` | FPL Cyber Wave | موجة فانتازي نيون |
 | `studio.bgFplAurora` | FPL Aurora | موجة الفانتازي |
 | `studio.bgFplMagentaPulse` | Magenta Pulse | ماجنتا وبنفسجي |
@@ -4866,6 +4867,8 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `studio.bgPitchDiagonal` | Diagonal Turf | عشب مائل |
 | `studio.bgPitchCircle` | Center Pitch | دائرة المنتصف |
 | `studio.bgDoctorNavy` | Doctor Navy | دكتور كحلي |
+| `studio.bgDoctorSilkTeal` | Doctor Silk Teal | دكتور حرير فيروزي |
+| `studio.bgDoctorLionShadow` | Doctor Lion Shadow | ظل أسد الدكتور |
 | `studio.bgDoctorNavyBoldCurve` | Doctor Bold Curve | دكتور كحلي منحني |
 | `studio.bgDoctorNavyPlum` | Navy Plum | كحلي وبنفسجي |
 | `studio.bgDoctorMintWave` | Mint Wave | موجة دكتور فانتازي |
@@ -6039,4 +6042,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6473 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6476 keys, generated from `src/i18n/dictionaries/en.ts`._

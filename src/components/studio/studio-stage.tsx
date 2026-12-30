@@ -18,7 +18,11 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { DoctorFplLogoMark } from "@/components/brand-icons";
+import {
+  DoctorFplLogoMark,
+  LION_CROWN_D,
+  LION_HEX_BODY_D,
+} from "@/components/brand-icons";
 import { StudioBackgroundSvg } from "@/components/studio/studio-background-svg";
 import { dirFor, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -738,6 +742,84 @@ export const StudioStage = memo(function StudioStage({
                       cardWidth={rect.width}
                     />
                   </div>
+
+                  {/* Subtle Top-Corner Micro Watermark (Uncroppable Brand Signature) */}
+                  {(() => {
+                    const hasTopLeftBadge = Boolean(badgeUrl);
+                    const hasTopRightBadge =
+                      Boolean(cornerBadgeLabel) || availability !== "none";
+                    const placement = !hasTopLeftBadge
+                      ? "left"
+                      : !hasTopRightBadge
+                        ? "right"
+                        : "center";
+                    const wmScale = placement === "center" ? 0.88 : 1;
+                    const wmPadX = Math.round(rect.width * 0.048);
+                    const wmPadY =
+                      placement === "center"
+                        ? Math.max(6, Math.round(rect.width * 0.028))
+                        : Math.round(rect.width * 0.042);
+                    const wmIconSize = Math.max(
+                      10,
+                      Math.round(rect.width * 0.04 * wmScale)
+                    );
+                    const wmFontSize = Math.max(
+                      9,
+                      Math.round(rect.width * 0.03 * wmScale)
+                    );
+                    const wmGap = Math.max(
+                      3,
+                      Math.round(rect.width * 0.013 * wmScale)
+                    );
+
+                    return (
+                      <span
+                        dir="ltr"
+                        aria-hidden="true"
+                        style={{
+                          top: wmPadY,
+                          gap: wmGap,
+                          ...(placement === "left"
+                            ? { left: wmPadX }
+                            : placement === "right"
+                              ? { right: wmPadX }
+                              : { left: "50%" }),
+                        }}
+                        className={cn(
+                          "pointer-events-none absolute z-20 inline-flex items-center whitespace-nowrap select-none leading-none",
+                          placement === "center" && "-translate-x-1/2",
+                          isLightBg
+                            ? "text-navy-deep/40"
+                            : "text-white/50 drop-shadow-xs"
+                        )}
+                      >
+                        <svg
+                          viewBox="0 0 256 256"
+                          width={wmIconSize}
+                          height={wmIconSize}
+                          aria-hidden="true"
+                          className="shrink-0"
+                        >
+                          <path
+                            d={LION_HEX_BODY_D}
+                            fill="currentColor"
+                            fillRule="evenodd"
+                          />
+                          <path
+                            d={LION_CROWN_D}
+                            fill="currentColor"
+                            fillRule="evenodd"
+                          />
+                        </svg>
+                        <span
+                          style={{ fontSize: wmFontSize }}
+                          className="font-bold tracking-tight"
+                        >
+                          {"doctorfpl.com" /* i18n-exempt: domain watermark */}
+                        </span>
+                      </span>
+                    );
+                  })()}
 
                   {/* Optional Club Crest (Top-Left) */}
                   {badgeUrl ? (

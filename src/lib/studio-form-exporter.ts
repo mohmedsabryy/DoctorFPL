@@ -29,7 +29,10 @@ import {
   tokenWithAlpha,
   type ResolvedStudioTokens,
 } from "@/lib/studio-tokens";
-import type { StudioPlayerItem } from "@/lib/studio-types";
+import {
+  resolveStudioBackgroundImageUrl,
+  type StudioPlayerItem,
+} from "@/lib/studio-types";
 
 export type FormExportResult = {
   blob: Blob;
@@ -708,10 +711,13 @@ export async function exportPlayerFormGraphic(params: {
     ] as const)
   );
 
-  const customBgPromise =
-    state.backgroundId === "custom" && state.customBgUrl
-      ? loadImage(state.customBgUrl, false)
-      : Promise.resolve(null);
+  const bgImgUrl = resolveStudioBackgroundImageUrl(
+    state.backgroundId,
+    state.customBgUrl
+  );
+  const customBgPromise = bgImgUrl
+    ? loadImage(bgImgUrl, false)
+    : Promise.resolve(null);
 
   const slotAssetsPromise = Promise.all(
     activeSlots.map(async ({ slot, player }) => {

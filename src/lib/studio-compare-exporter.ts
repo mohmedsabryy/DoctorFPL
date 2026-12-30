@@ -41,6 +41,7 @@ import {
 } from "@/lib/studio-tokens";
 import {
   isLightStudioBackground,
+  resolveStudioBackgroundImageUrl,
   type StudioNextFixture,
   type StudioPlayerItem,
 } from "@/lib/studio-types";
@@ -1028,10 +1029,12 @@ export async function exportPlayerCompareGraphic(params: {
     "IBM Plex Sans Arabic, system-ui, sans-serif"; // i18n-exempt: CSS font family fallback
   const uiFont = isRtl ? `${arFont}, ${latinFont}` : latinFont;
 
+  const bgImgUrl = resolveStudioBackgroundImageUrl(
+    state.backgroundId,
+    state.customBgUrl
+  );
   const [customBgImg, visualA, visualB, badgeA, badgeB] = await Promise.all([
-    state.backgroundId === "custom" && state.customBgUrl
-      ? loadImage(state.customBgUrl, false)
-      : Promise.resolve(null),
+    bgImgUrl ? loadImage(bgImgUrl, false) : Promise.resolve(null),
     loadPlayerVisual({ player: playerA, mode: state.visualMode }),
     loadPlayerVisual({ player: playerB, mode: state.visualMode }),
     loadTeamBadgeImg(playerA.team.code),

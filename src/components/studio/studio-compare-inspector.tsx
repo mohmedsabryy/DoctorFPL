@@ -110,6 +110,8 @@ function backgroundLabel(
       return copy.bgPlSplitCoral;
     case "pl_split_lime":
       return copy.bgPlSplitLime;
+    case "fpl_festive_frost":
+      return copy.bgFplFestiveFrost;
     case "fpl_cyber_wave":
       return copy.bgFplCyberWave;
     case "fpl_aurora":
@@ -128,6 +130,10 @@ function backgroundLabel(
       return copy.bgPitchCircle;
     case "doctor_navy":
       return copy.bgDoctorNavy;
+    case "doctor_silk_teal":
+      return copy.bgDoctorSilkTeal;
+    case "doctor_lion_shadow":
+      return copy.bgDoctorLionShadow;
     case "doctor_navy_bold_curve":
       return copy.bgDoctorNavyBoldCurve;
     case "doctor_navy_plum":

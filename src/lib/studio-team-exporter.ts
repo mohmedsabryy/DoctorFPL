@@ -39,6 +39,7 @@ import {
 } from "@/lib/studio-tokens";
 import {
   isLightStudioBackground,
+  resolveStudioBackgroundImageUrl,
   type StudioPlayerItem,
 } from "@/lib/studio-types";
 
@@ -1358,10 +1359,12 @@ export async function exportTeamRevealGraphic(params: {
     ? state.slots
     : state.slots.filter((s) => s.zone === "starter");
 
+  const bgImgUrl = resolveStudioBackgroundImageUrl(
+    state.backgroundId,
+    state.customBgUrl
+  );
   const [customBgImg, loadedSlots] = await Promise.all([
-    state.backgroundId === "custom" && state.customBgUrl
-      ? loadImage(state.customBgUrl, false)
-      : Promise.resolve(null),
+    bgImgUrl ? loadImage(bgImgUrl, false) : Promise.resolve(null),
     Promise.all(
       visibleSlots.map(async (slot) => {
         const player =

@@ -9,7 +9,10 @@ import {
   polygonToSvgPoints,
   segmentsToSvgPath,
 } from "@/lib/studio-patterns";
-import type { StudioBackgroundId } from "@/lib/studio-types";
+import {
+  resolveStudioBackgroundImageUrl,
+  type StudioBackgroundId,
+} from "@/lib/studio-types";
 
 type StudioBackgroundSvgProps = {
   backgroundId: StudioBackgroundId;
@@ -42,14 +45,21 @@ export const StudioBackgroundSvg = memo(function StudioBackgroundSvg({
   const rawId = useId();
   const uid = rawId.replace(/[^a-zA-Z0-9_-]/g, "");
 
-  if (backgroundId === "custom" && customBgUrl) {
+  const bgImgUrl = resolveStudioBackgroundImageUrl(backgroundId, customBgUrl);
+  if (bgImgUrl) {
     return (
-      <div className={className}>
+      <div
+        className={
+          className ?? "pointer-events-none absolute inset-0 size-full"
+        }
+      >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={customBgUrl}
+          src={bgImgUrl}
           alt=""
           aria-hidden="true"
+          draggable={false}
+          decoding="async"
           className="size-full object-cover"
         />
       </div>
