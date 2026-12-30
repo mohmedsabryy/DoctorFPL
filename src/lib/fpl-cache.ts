@@ -88,6 +88,8 @@ export const CACHE_KEYS = {
   exclusiveSyncLock: () => "lock:exclusive-teams:sync:v1",
   exclusivePostDeadlineThrottle: () =>
     "lock:exclusive-teams:post-deadline-check:v1",
+  exclusiveOfficialRankProbeThrottle: () =>
+    "lock:exclusive-teams:official-rank-probe:v1",
   exclusiveAutoSyncGw: (gameweekId: number, phase: string) =>
     `exclusive-teams:auto-sync:v1:gw:${gameweekId}:${phase}`,
 } as const;

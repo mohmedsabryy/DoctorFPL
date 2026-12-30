@@ -10,6 +10,7 @@ import type { EditorialCardItem } from "@/lib/content-types";
 import {
   resolveExclusiveAvatarKey,
 } from "@/lib/exclusive-avatars";
+import { resolveExclusiveLiveRanks } from "@/lib/exclusive-live-rank";
 import {
   slugFromCategory,
   type ExclusiveCategoryKey,
@@ -577,10 +578,12 @@ async function queryHomepageExclusiveRawStars() {
       privacyShield: true,
       gws: {
         orderBy: { gameweekId: "desc" },
-        take: 1,
+        take: 2,
         select: {
           gameweekId: true,
           gwPoints: true,
+          transferCost: true,
+          totalPoints: true,
           overallRank: true,
           activeChip: true,
           isFinalized: true,
@@ -594,7 +597,7 @@ async function queryHomepageExclusiveRawStars() {
 
 const getHomepageExclusiveRawStars = cachedRead(
   queryHomepageExclusiveRawStars,
-  ["homepage-exclusive-raw-stars-v1"],
+  ["homepage-exclusive-raw-stars-v2"],
   { revalidate: 120, tags: [TAGS.exclusiveTeams, TAGS.homepage] }
 );
 
@@ -612,6 +615,7 @@ async function loadHomepageExclusiveSpotlight(
         currentGwId: null,
         isLiveGw: false,
         liveMap: null,
+        liveRankCtx: null,
       })),
     ]);
 
@@ -665,8 +669,34 @@ async function loadHomepageExclusiveSpotlight(
 
     const toDto = (row: (typeof raw)[number]): HomeExclusiveStarItem => {
       const latest = row.gws[0] ?? null;
+      const prevGw = row.gws[1] ?? null;
       const cat = row.category as ExclusiveCategoryKey;
       const { gwPoints, isLivePoints } = computeLiveStarGwPoints(latest);
+      const liveTotalPoints =
+        latest !== null
+          ? isLivePoints && gwPoints !== null
+            ? prevGw !== null
+              ? prevGw.totalPoints + gwPoints - latest.transferCost
+              : latest.totalPoints + (gwPoints - latest.gwPoints)
+            : latest.totalPoints
+          : 0;
+      const resolvedRank =
+        latest !== null
+          ? resolveExclusiveLiveRanks({
+              isFinalized: latest.isFinalized,
+              useLive: isLivePoints,
+              storedGwPoints: latest.gwPoints,
+              storedTotalPoints: latest.totalPoints,
+              storedOverallRank: latest.overallRank,
+              storedGwRank: null,
+              liveGwGross: gwPoints ?? latest.gwPoints,
+              liveTotalPoints,
+              transferCost: latest.transferCost,
+              previousOverallRank: prevGw?.overallRank ?? null,
+              previousTotalPoints: prevGw?.totalPoints ?? null,
+              liveRankCtx: liveCtx.liveRankCtx,
+            }).overallRank
+          : null;
       return {
         slug: row.slug,
         category: cat,
@@ -681,7 +711,7 @@ async function loadHomepageExclusiveSpotlight(
         latestGwId: latest?.gameweekId ?? null,
         gwPoints,
         isLivePoints,
-        overallRank: row.privacyShield ? null : (latest?.overallRank ?? null),
+        overallRank: row.privacyShield ? null : resolvedRank,
         privacyShield: row.privacyShield,
       };
     };

@@ -2,6 +2,11 @@ import "server-only";
 
 import { resolveExclusiveAvatarKey } from "@/lib/exclusive-avatars";
 import {
+  buildExclusiveLiveRankContext,
+  resolveExclusiveLiveRanks,
+  type ExclusiveLiveRankContext,
+} from "@/lib/exclusive-live-rank";
+import {
   EXCLUSIVE_CATEGORIES,
   mapFplChipToEnum,
   maskFplManagerId,
@@ -41,8 +46,13 @@ import {
   cacheSet,
 } from "@/lib/fpl-cache";
 import type { FplEventLive, FplFixture } from "@/lib/fpl-types";
+import {
+  LIVE_TICK_SCHEMA_VERSION,
+  type LiveTickSnapshotV1,
+} from "@/lib/live-tick-types";
 import { MemoryLruCache } from "@/lib/memory-cache";
 import { prisma } from "@/lib/prisma";
+import { getR2Json, isR2Configured, R2_KEYS } from "@/lib/r2-storage";
 import { cachedRead, TAGS } from "@/server/services/cache";
 
 /**
@@ -114,6 +124,10 @@ type TeamGwFixtureStatus = {
 const LIVE_OVERLAY_L1_TTL_MS = 35_000;
 const liveOverlayL1 = new MemoryLruCache<Map<number, LiveElementPoint>>(
   "exclusive-live-overlay-v1",
+  4
+);
+const liveRankCtxL1 = new MemoryLruCache<ExclusiveLiveRankContext>(
+  "exclusive-live-rank-ctx-v1",
   4
 );
 const gwFixtureStateL1 = new MemoryLruCache<Map<number, TeamGwFixtureStatus>>(
@@ -401,6 +415,58 @@ async function loadLiveOverlayMap(
   return map;
 }
 
+/**
+ * Loads the globally cached Hetzner Engine (R2) or Redis fallback
+ * `LiveTickSnapshotV1` and pre-decodes its `scoreCdf` + `rankAnchors` once
+ * per 35s in L1 RAM so all 155 Exclusive Stars get real-time live overall
+ * rank & GW rank in `< 0.1ms` with zero extra FPL API or DB queries.
+ */
+async function loadLiveRankContext(
+  gwId: number
+): Promise<ExclusiveLiveRankContext | null> {
+  const key = String(gwId);
+  const mem = liveRankCtxL1.get(key);
+  if (mem) return mem;
+
+  let tick: LiveTickSnapshotV1 | null = null;
+
+  if (isR2Configured()) {
+    try {
+      const r2Tick = await getR2Json<LiveTickSnapshotV1>(
+        R2_KEYS.liveTick(gwId)
+      );
+      if (
+        r2Tick &&
+        r2Tick.v === LIVE_TICK_SCHEMA_VERSION &&
+        r2Tick.gw === gwId
+      ) {
+        tick = r2Tick;
+      }
+    } catch {
+      // Fall through cleanly to Redis tick cache
+    }
+  }
+
+  if (!tick) {
+    const cached = await cacheGet<LiveTickSnapshotV1>(
+      CACHE_KEYS.liveTickSnapshot(gwId)
+    );
+    if (
+      cached?.value &&
+      cached.value.v === LIVE_TICK_SCHEMA_VERSION &&
+      cached.value.gw === gwId
+    ) {
+      tick = cached.value;
+    }
+  }
+
+  const ctx = buildExclusiveLiveRankContext(tick);
+  if (ctx) {
+    liveRankCtxL1.set(key, ctx, LIVE_OVERLAY_L1_TTL_MS);
+  }
+  return ctx;
+}
+
 type RawGwFixtureLite = {
   homeTeamId: number;
   awayTeamId: number;
@@ -642,13 +708,17 @@ export async function loadExclusiveLivePointsContext(): Promise<{
   currentGwId: number | null;
   isLiveGw: boolean;
   liveMap: Map<number, LiveElementPoint> | null;
+  liveRankCtx: ExclusiveLiveRankContext | null;
 }> {
   const { currentGwId, isLiveGw } = await getCachedActiveGwState();
-  const liveMap =
-    isLiveGw && currentGwId !== null
-      ? await loadLiveOverlayMap(currentGwId)
-      : null;
-  return { currentGwId, isLiveGw, liveMap };
+  if (!isLiveGw || currentGwId === null) {
+    return { currentGwId, isLiveGw, liveMap: null, liveRankCtx: null };
+  }
+  const [liveMap, liveRankCtx] = await Promise.all([
+    loadLiveOverlayMap(currentGwId),
+    loadLiveRankContext(currentGwId),
+  ]);
+  return { currentGwId, isLiveGw, liveMap, liveRankCtx };
 }
 
 /**
@@ -675,19 +745,23 @@ export function buildPublicStarGwView(params: {
     isFinalized: boolean;
   };
   previousOverallRank: number | null;
+  previousTotalPoints?: number | null;
   privacyShield: boolean;
   isLiveGw: boolean;
   playerLookup: Record<number, PlayerLookupEntry>;
   liveMap: Map<number, LiveElementPoint> | null;
+  liveRankCtx?: ExclusiveLiveRankContext | null;
   teamFixtureMap?: Map<number, TeamGwFixtureStatus> | null;
 }): ExclusiveStarGwView {
   const {
     gwRow,
     previousOverallRank,
+    previousTotalPoints = null,
     privacyShield,
     isLiveGw,
     playerLookup,
     liveMap,
+    liveRankCtx = null,
     teamFixtureMap = null,
   } = params;
   const compactPicks = parseCompactPicks(gwRow.picks);
@@ -825,11 +899,29 @@ export function buildPublicStarGwView(params: {
   }
 
   const finalGwPoints = useLive ? liveGwGross : gwRow.gwPoints;
-  const liveDelta = useLive ? liveGwGross - gwRow.gwPoints : 0;
-  const finalTotalPoints = gwRow.totalPoints + liveDelta;
+  const finalTotalPoints = useLive
+    ? previousTotalPoints !== null
+      ? previousTotalPoints + liveGwGross - gwRow.transferCost
+      : gwRow.totalPoints + (liveGwGross - gwRow.gwPoints)
+    : gwRow.totalPoints;
   const finalBenchPoints = useLive ? liveBenchPoints : gwRow.pointsOnBench;
 
-  const exposedRank = privacyShield ? null : gwRow.overallRank;
+  const resolvedRanks = resolveExclusiveLiveRanks({
+    isFinalized: gwRow.isFinalized,
+    useLive,
+    storedGwPoints: gwRow.gwPoints,
+    storedTotalPoints: gwRow.totalPoints,
+    storedOverallRank: gwRow.overallRank,
+    storedGwRank: gwRow.gwRank,
+    liveGwGross: finalGwPoints,
+    liveTotalPoints: finalTotalPoints,
+    transferCost: gwRow.transferCost,
+    previousOverallRank,
+    previousTotalPoints,
+    liveRankCtx,
+  });
+
+  const exposedRank = privacyShield ? null : resolvedRanks.overallRank;
   const exposedPrevRank = privacyShield ? null : previousOverallRank;
 
   return {
@@ -846,7 +938,7 @@ export function buildPublicStarGwView(params: {
     overallRank: exposedRank,
     previousOverallRank: exposedPrevRank,
     rankDelta: computeRankDelta(exposedRank, exposedPrevRank, privacyShield),
-    gwRank: privacyShield ? null : gwRow.gwRank,
+    gwRank: privacyShield ? null : resolvedRanks.gwRank,
     isLive: useLive,
     isFinalized: gwRow.isFinalized,
     starters,
@@ -1163,10 +1255,13 @@ export async function getExclusiveCategoryBoard(
       isAllTimeCategory ? getCachedAllTimeAggregateRows() : Promise.resolve([]),
     ]);
 
-  const liveMap =
+  const [liveMap, liveRankCtx] =
     activeGwState.isLiveGw && activeGwState.currentGwId !== null
-      ? await loadLiveOverlayMap(activeGwState.currentGwId)
-      : null;
+      ? await Promise.all([
+          loadLiveOverlayMap(activeGwState.currentGwId),
+          loadLiveRankContext(activeGwState.currentGwId),
+        ])
+      : [null, null];
 
   let statsGwId: number | null = activeGwState.currentGwId;
   const maxStarGw = rawStars.reduce(
@@ -1208,9 +1303,11 @@ export async function getExclusiveCategoryBoard(
             captainPoints = pts * Math.max(2, pk.m > 0 ? pk.m : 2);
           }
         }
-        const delta = liveGross - latest.gwPoints;
         latestGwPoints = liveGross;
-        totalPoints = latest.totalPoints + delta;
+        totalPoints =
+          prevGw !== null
+            ? prevGw.totalPoints + liveGross - latest.transferCost
+            : latest.totalPoints + (liveGross - latest.gwPoints);
       } else if (latest.captainPlayerId !== null) {
         const capPick = compactPicks.find(
           (pk) => pk.e === latest.captainPlayerId
@@ -1221,6 +1318,23 @@ export async function getExclusiveCategoryBoard(
         }
       }
     }
+
+    const resolvedLatestRank = latest
+      ? resolveExclusiveLiveRanks({
+          isFinalized: latest.isFinalized,
+          useLive: isRowLive,
+          storedGwPoints: latest.gwPoints,
+          storedTotalPoints: latest.totalPoints,
+          storedOverallRank: latest.overallRank,
+          storedGwRank: null,
+          liveGwGross: latestGwPoints ?? latest.gwPoints,
+          liveTotalPoints: totalPoints ?? latest.totalPoints,
+          transferCost: latest.transferCost,
+          previousOverallRank: prevGw?.overallRank ?? null,
+          previousTotalPoints: prevGw?.totalPoints ?? null,
+          liveRankCtx,
+        }).overallRank
+      : null;
 
     const capMeta =
       latest?.captainPlayerId != null
@@ -1237,11 +1351,15 @@ export async function getExclusiveCategoryBoard(
             isLast && isRowLive && latestGwPoints !== null
               ? latestGwPoints
               : g.gwPoints,
-          rank: star.privacyShield ? null : g.overallRank,
+          rank: star.privacyShield
+            ? null
+            : isLast && isRowLive
+              ? resolvedLatestRank
+              : g.overallRank,
         };
       });
 
-    const exposedRank = star.privacyShield ? null : (latest?.overallRank ?? null);
+    const exposedRank = star.privacyShield ? null : resolvedLatestRank;
     const exposedPrevRank = star.privacyShield
       ? null
       : (prevGw?.overallRank ?? null);
@@ -1353,6 +1471,7 @@ async function queryPublicStarBySlug(slug: string) {
         select: {
           gameweekId: true,
           gwPoints: true,
+          totalPoints: true,
           transferCost: true,
           transfersCount: true,
           activeChip: true,
@@ -1366,7 +1485,7 @@ async function queryPublicStarBySlug(slug: string) {
 
 const getCachedPublicStarBySlug = cachedRead(
   queryPublicStarBySlug,
-  ["exclusive-star-profile-v2"],
+  ["exclusive-star-profile-v3"],
   { revalidate: 600, tags: [TAGS.exclusiveTeams] }
 );
 
@@ -1471,6 +1590,7 @@ export async function getExclusiveStarDetail(
 
   let activeGw: ExclusiveStarGwView | null = null;
   let liveActivePoints: number | null = null;
+  let liveActiveRank: number | null = null;
 
   if (chosenGwId !== null) {
     const gwRow = await getCachedStarGwSnapshot(starRow.id, chosenGwId);
@@ -1478,34 +1598,39 @@ export async function getExclusiveStarDetail(
       const chosenIdx = starRow.gws.findIndex(
         (g) => g.gameweekId === chosenGwId
       );
-      const prevRank =
-        chosenIdx > 0 ? (starRow.gws[chosenIdx - 1]?.overallRank ?? null) : null;
+      const prevGwRow = chosenIdx > 0 ? starRow.gws[chosenIdx - 1] : null;
+      const prevRank = prevGwRow?.overallRank ?? null;
+      const prevTotalPoints = prevGwRow?.totalPoints ?? null;
 
       const isRowLive = Boolean(
         activeGwState.isLiveGw &&
           gwRow.gameweekId === activeGwState.currentGwId &&
           !gwRow.isFinalized
       );
-      const [liveMap, teamFixtureMap] = isRowLive
+      const [liveMap, liveRankCtx, teamFixtureMap] = isRowLive
         ? await Promise.all([
             loadLiveOverlayMap(gwRow.gameweekId),
+            loadLiveRankContext(gwRow.gameweekId),
             loadGwTeamFixtureStateMap(gwRow.gameweekId, playerLookup),
           ])
-        : [null, null];
+        : [null, null, null];
       activeGw = buildPublicStarGwView({
         gwRow: {
           ...gwRow,
           activeChip: (gwRow.activeChip as ExclusiveChipCode | null) ?? null,
         },
         previousOverallRank: prevRank,
+        previousTotalPoints: prevTotalPoints,
         privacyShield: starRow.privacyShield,
         isLiveGw: isRowLive,
         playerLookup,
         liveMap,
+        liveRankCtx,
         teamFixtureMap,
       });
       if (isRowLive) {
         liveActivePoints = activeGw.gwPoints;
+        liveActiveRank = activeGw.overallRank;
       }
     }
   }
@@ -1522,7 +1647,11 @@ export async function getExclusiveStarDetail(
         isLive && liveActivePoints !== null ? liveActivePoints : g.gwPoints,
       transferCost: g.transferCost,
       activeChip: (g.activeChip as ExclusiveChipCode | null) ?? null,
-      overallRank: starRow.privacyShield ? null : g.overallRank,
+      overallRank: starRow.privacyShield
+        ? null
+        : isLive && liveActiveRank !== null
+          ? liveActiveRank
+          : g.overallRank,
       isLive,
     };
   });
@@ -1554,20 +1683,22 @@ export async function getExclusiveStarGwView(
   if (!gwRow) return null;
 
   const chosenIdx = starRow.gws.findIndex((g) => g.gameweekId === gwId);
-  const prevRank =
-    chosenIdx > 0 ? (starRow.gws[chosenIdx - 1]?.overallRank ?? null) : null;
+  const prevGwRow = chosenIdx > 0 ? starRow.gws[chosenIdx - 1] : null;
+  const prevRank = prevGwRow?.overallRank ?? null;
+  const prevTotalPoints = prevGwRow?.totalPoints ?? null;
 
   const isRowLive = Boolean(
     activeGwState.isLiveGw &&
       gwRow.gameweekId === activeGwState.currentGwId &&
       !gwRow.isFinalized
   );
-  const [liveMap, teamFixtureMap] = isRowLive
+  const [liveMap, liveRankCtx, teamFixtureMap] = isRowLive
     ? await Promise.all([
         loadLiveOverlayMap(gwRow.gameweekId),
+        loadLiveRankContext(gwRow.gameweekId),
         loadGwTeamFixtureStateMap(gwRow.gameweekId, playerLookup),
       ])
-    : [null, null];
+    : [null, null, null];
 
   return buildPublicStarGwView({
     gwRow: {
@@ -1575,10 +1706,12 @@ export async function getExclusiveStarGwView(
       activeChip: (gwRow.activeChip as ExclusiveChipCode | null) ?? null,
     },
     previousOverallRank: prevRank,
+    previousTotalPoints: prevTotalPoints,
     privacyShield: starRow.privacyShield,
     isLiveGw: isRowLive,
     playerLookup,
     liveMap,
+    liveRankCtx,
     teamFixtureMap,
   });
 }
