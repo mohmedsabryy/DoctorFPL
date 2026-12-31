@@ -172,6 +172,19 @@ export async function queryExpectedDataDataset(): Promise<
 
   const playersById = new Map<number, ExpectedPlayerInput>();
   for (const p of boardResult.data ?? []) {
+    const mf = p.xPtsBreakdown?.minutesForecast;
+    const hasMf = Boolean(mf && mf.length > 0);
+    const totalExpectedMins = hasMf
+      ? mf!.reduce((s, m) => s + m[4], 0)
+      : null;
+    const modelExpectedMinsPerMatch =
+      totalExpectedMins !== null && mf && mf.length > 0
+        ? totalExpectedMins / mf.length
+        : null;
+    const modelStartPct = hasMf
+      ? Math.max(...mf!.map((m) => m[0]))
+      : null;
+
     playersById.set(p.id, {
       id: p.id,
       code: p.code,
@@ -187,13 +200,12 @@ export async function queryExpectedDataDataset(): Promise<
       penaltiesOrder: p.penaltiesOrder ?? null,
       xaPer90: p.xaPer90 ?? 0,
       seasonMinutes: p.minutes,
+      seasonStarts: p.starts,
       nextGwId: p.xPtsBreakdown?.gameweekId ?? null,
       nextGwXpts: p.xPtsBreakdown?.total ?? null,
-      nextGwExpectedMins:
-        p.xPtsBreakdown?.minutesForecast &&
-        p.xPtsBreakdown.minutesForecast.length > 0
-          ? p.xPtsBreakdown.minutesForecast.reduce((s, m) => s + m[4], 0)
-          : null,
+      nextGwExpectedMins: totalExpectedMins,
+      modelExpectedMinsPerMatch,
+      modelStartPct,
     });
   }
 
@@ -468,7 +480,7 @@ export async function queryExpectedDataDataset(): Promise<
 
 export const getExpectedDataDataset = cachedRead(
   queryExpectedDataDataset,
-  ["expected-data-v6"],
+  ["expected-data-v7"],
   {
     revalidate: 300,
     tags: [TAGS.fixtures, TAGS.bootstrap, TAGS.content],

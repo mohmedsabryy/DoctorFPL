@@ -1,7 +1,6 @@
-import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { invalidateAskDatasetL1Cache } from "@/server/services/ask-tools";
-import { TAGS } from "@/server/services/cache";
+import { revalidateTagAllWorkers, TAGS } from "@/server/services/cache";
 import { syncMarketOddsAndElo } from "@/server/sync/odds";
 import { runSyncJob } from "@/server/sync/runner";
 import { isCronAuthorized } from "../auth";
@@ -39,8 +38,7 @@ export async function GET(request: Request) {
         (summary.counts.propPlayersUpdated ?? 0) > 0 ||
         (summary.counts.eloClubs ?? 0) > 0)
     ) {
-      revalidateTag(TAGS.fixtures);
-      revalidateTag(TAGS.bootstrap);
+      revalidateTagAllWorkers([TAGS.fixtures, TAGS.bootstrap, TAGS.homepage]);
       invalidateAskDatasetL1Cache();
     }
 

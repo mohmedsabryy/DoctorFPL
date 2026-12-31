@@ -699,11 +699,25 @@ export async function syncMarketOddsAndElo(options?: {
   const pacingAfterMatch = evaluateOddsPacingBudget(ledger, nowMs);
   ledger.lastMode = pacingAfterMatch.mode;
 
-  const targetPropGws: Array<{ gwId: number; slot: OddsSyncSlotId; forced: boolean }> = [];
+  const targetPropGws: Array<{
+    gwId: number;
+    slot: OddsSyncSlotId | null;
+    forced: boolean;
+  }> = [];
   if (options?.forcePropsGwId && pacingAfterMatch.remainingCredits >= 30) {
+    const forcedGwRow = upcomingGws.find((g) => g.id === options.forcePropsGwId);
+    const forcedHours = forcedGwRow
+      ? (forcedGwRow.deadlineTime.getTime() - nowMs) / 3_600_000
+      : 999;
+    // Only record a deadline slot if the forced run is genuinely inside that window,
+    // so early manual runs never burn/block the real pre-deadline `T12h` / `T90m` sweeps.
+    const naturalSlot = resolveDeadlinePropSlot(
+      forcedHours,
+      pacingAfterMatch.allowedPropSlots
+    );
     targetPropGws.push({
       gwId: options.forcePropsGwId,
-      slot: "T12h",
+      slot: naturalSlot,
       forced: true,
     });
   } else if (pacingAfterMatch.allowPropsSync) {
@@ -719,7 +733,7 @@ export async function syncMarketOddsAndElo(options?: {
   }
 
   for (const { gwId, slot, forced } of targetPropGws) {
-    const gwFixturesWithEvent = upcomingFixtures
+    const allGwFixturesWithEvent = upcomingFixtures
       .filter((f) => f.gameweekId === gwId && !f.started)
       .map((f) => ({ fx: f, odds: snapshot.fixturesById[f.id] }))
       .filter(
@@ -727,7 +741,23 @@ export async function syncMarketOddsAndElo(options?: {
           Boolean(row.odds?.oddsEventId)
       );
 
-    if (gwFixturesWithEvent.length === 0) continue;
+    if (allGwFixturesWithEvent.length === 0) continue;
+
+    // If a previous run in this same window already populated some fixtures (e.g. 6/10)
+    // and left others at 0 props because UK books opened later, only retry the missing
+    // fixtures to save credits instead of re-fetching already-fresh ones.
+    const lastPropsMs = ledger.lastPropsSyncAt ? Date.parse(ledger.lastPropsSyncAt) : 0;
+    const propsRecent = Number.isFinite(lastPropsMs) && nowMs - lastPropsMs < 6 * 3_600_000;
+    const missingPropsFixtures = allGwFixturesWithEvent.filter(
+      ({ odds }) => Object.keys(odds.playerProps).length === 0
+    );
+    const gwFixturesWithEvent =
+      !forced &&
+      propsRecent &&
+      missingPropsFixtures.length > 0 &&
+      missingPropsFixtures.length < allGwFixturesWithEvent.length
+        ? missingPropsFixtures
+        : allGwFixturesWithEvent;
 
     // Choose markets within strict budget
     const wantBtts =
@@ -894,10 +924,23 @@ export async function syncMarketOddsAndElo(options?: {
     }
 
     if (fetchedAnyEvent) {
-      const done = new Set(ledger.propsSyncedSlotsByGw[gwId] ?? []);
-      done.add(slot);
-      ledger.propsSyncedSlotsByGw[gwId] = [...done];
-      if (fetchedAssists && !ledger.assistsSyncedGwIds.includes(gwId)) {
+      const coveredCount = allGwFixturesWithEvent.filter(
+        ({ odds }) => Object.keys(odds.playerProps).length > 0
+      ).length;
+      const minCompleteFixtures = Math.ceil(allGwFixturesWithEvent.length * 0.8);
+      // Mark the deadline slot complete only once >= 80% of GW fixtures have player props
+      // (or on final T90m sweep), so early partial bookmaker openings automatically retry
+      // only the missing fixtures on the next 2h cron tick.
+      if (slot && (coveredCount >= minCompleteFixtures || slot === "T90m")) {
+        const done = new Set(ledger.propsSyncedSlotsByGw[gwId] ?? []);
+        done.add(slot);
+        ledger.propsSyncedSlotsByGw[gwId] = [...done];
+      }
+      if (
+        fetchedAssists &&
+        coveredCount >= minCompleteFixtures &&
+        !ledger.assistsSyncedGwIds.includes(gwId)
+      ) {
         ledger.assistsSyncedGwIds.push(gwId);
       }
       snapshot.propsUpdatedAt = nowIso;

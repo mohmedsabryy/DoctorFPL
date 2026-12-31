@@ -25,24 +25,30 @@ import type {
 export const DIFFERENTIAL_OWNERSHIP_CAP = 10;
 
 /**
- * Filters out sparse/incomplete Gameweeks (e.g. an early future GW where
- * bookmakers only priced 1/10 matches, or a finished legacy partial snapshot)
- * while ALWAYS preserving any actively-playing current GW (`isCurrent &&
- * unfinishedFixtureCount > 0`) and every GW with `>= 50%` fixture coverage
- * (natively supporting Blank Gameweeks like 4/4).
+ * Filters visible Gameweeks for the `/expected-data` upcoming switcher:
+ * 1. Suppresses sparse/incomplete Gameweeks (e.g. an early future GW where
+ *    bookmakers only priced 1/10 matches, or a finished legacy partial snapshot)
+ *    while ALWAYS preserving any actively-playing current GW (`isCurrent &&
+ *    unfinishedFixtureCount > 0`) and every GW with `>= 50%` fixture coverage
+ *    (natively supporting Blank Gameweeks like 4/4).
+ * 2. Drops fully finished Gameweeks (`unfinishedFixtureCount === 0`, already
+ *    covered by the dedicated `GW {n} Recap` pill) whenever at least one
+ *    upcoming/in-play Gameweek (`unfinishedFixtureCount > 0`) is available.
  */
 export function selectVisibleExpectedGameweeks(
   options: ReadonlyArray<ExpectedGameweekOption>
 ): ExpectedGameweekOption[] {
   if (options.length <= 1) return [...options];
-  const filtered = options.filter((gw) => {
+  const covered = options.filter((gw) => {
     const isLiveActiveGw = gw.isCurrent && gw.unfinishedFixtureCount > 0;
     if (isLiveActiveGw) return true;
     if (gw.totalScheduledFixtures <= 0) return gw.fixtureCount > 0;
     const minCoverage = Math.max(1, Math.ceil(gw.totalScheduledFixtures * 0.5));
     return gw.fixtureCount >= minCoverage;
   });
-  return filtered.length > 0 ? filtered : [...options];
+  const base = covered.length > 0 ? covered : [...options];
+  const activeOrUpcoming = base.filter((gw) => gw.unfinishedFixtureCount > 0);
+  return activeOrUpcoming.length > 0 ? activeOrUpcoming : base;
 }
 
 /**
@@ -176,10 +182,57 @@ export type ExpectedPlayerInput = {
   penaltiesOrder: number | null;
   xaPer90: number;
   seasonMinutes: number;
+  seasonStarts?: number;
   nextGwId: number | null;
   nextGwXpts: number | null;
   nextGwExpectedMins: number | null;
+  /** Per-fixture expected minutes from `xMins 2.0` (used for starter gating across ALL GWs). */
+  modelExpectedMinsPerMatch?: number | null;
+  /** Highest starting probability (`0..100`) from `xMins 2.0` (used for starter gating across ALL GWs). */
+  modelStartPct?: number | null;
 };
+
+/**
+ * Classifies whether a player is a genuine regular starter (`isLikelyStarter`),
+ * strictly preventing bench subs (like a 15-min cameo striker priced conditionally
+ * by bookmakers "if starting") from hijacking Top Scorer / Top Differential cards
+ * even when inspecting a Gameweek other than `nextGwId`.
+ */
+export function isPlayerLikelyStarter(
+  p: ExpectedPlayerInput,
+  minExpectedMins = 55,
+  minStartPct = 55
+): boolean {
+  const isAvailable =
+    p.status === "a" ||
+    (p.status === "d" && p.chanceOfPlaying !== null && p.chanceOfPlaying >= 75);
+  if (!isAvailable) return false;
+
+  const modelMins =
+    p.modelExpectedMinsPerMatch !== undefined &&
+    p.modelExpectedMinsPerMatch !== null
+      ? p.modelExpectedMinsPerMatch
+      : p.nextGwExpectedMins;
+
+  if (modelMins !== null && Number.isFinite(modelMins)) {
+    if (modelMins < minExpectedMins) return false;
+    if (
+      p.modelStartPct !== undefined &&
+      p.modelStartPct !== null &&
+      Number.isFinite(p.modelStartPct) &&
+      p.modelStartPct < minStartPct
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  // Fallback only when xMins 2.0 forecast is absent: require real starter volume
+  if (typeof p.seasonStarts === "number") {
+    return p.seasonMinutes >= 360 && p.seasonStarts >= 4;
+  }
+  return p.seasonMinutes >= 450;
+}
 
 /**
  * Builds Club Clean Sheet / xG / 2+ Goals rankings for a single Gameweek,
@@ -331,10 +384,7 @@ export function buildExpectedMatchCardsForGw(
     for (const [pIdStr, prop] of Object.entries(fx.playerProps)) {
       const p = playersById.get(Number(pIdStr));
       if (!p) continue;
-      if (p.status === "i" || p.status === "s" || p.status === "u") continue;
-      if (p.chanceOfPlaying !== null && p.chanceOfPlaying === 0) continue;
-      const expMins = p.nextGwId === gwId ? p.nextGwExpectedMins : null;
-      if (expMins !== null ? expMins < 45 : p.seasonMinutes < 90) continue;
+      if (!isPlayerLikelyStarter(p, 50, 50)) continue;
 
       const entry: ExpectedMatchScorerPreview = {
         playerId: p.id,
@@ -491,11 +541,7 @@ export function buildExpectedPlayerRowsForGw(
       p.nextGwId === gwId && p.nextGwExpectedMins !== null
         ? Math.round(p.nextGwExpectedMins)
         : null;
-    const isLikelyStarter =
-      isAvailableForDifferential &&
-      (expectedMins !== null
-        ? expectedMins >= 50
-        : p.seasonMinutes >= 90);
+    const isLikelyStarter = isPlayerLikelyStarter(p, 55, 55);
 
     rows.push({
       playerId: p.id,
@@ -541,15 +587,20 @@ export function selectDifferentialPicks(
   maxCount = 5,
   maxOwnership = DIFFERENTIAL_OWNERSHIP_CAP
 ): ExpectedPlayerRow[] {
-  return [...players]
-    .filter(
-      (p) =>
-        p.selectedByPercent < maxOwnership &&
-        p.isLikelyStarter &&
-        (p.xPts === null || p.xPts >= 2.5) &&
-        p.anytimeGoalProb >= 0.16 &&
-        p.positionShort !== "GKP"
-    )
+  const candidates = [...players].filter(
+    (p) =>
+      p.selectedByPercent < maxOwnership &&
+      p.isLikelyStarter &&
+      (p.xPts === null || p.xPts >= 2.5) &&
+      p.anytimeGoalProb >= 0.16 &&
+      p.positionShort !== "GKP"
+  );
+  // Prefer multi-bookmaker consensus (`>= 2` books) whenever enough candidates
+  // qualify so single-bookmaker outlier quotes don't hijack the Top Differential.
+  const multiBook = candidates.filter((p) => p.bookmakersCount >= 2);
+  const pool = multiBook.length >= maxCount ? multiBook : candidates;
+
+  return pool
     .sort((a, b) => {
       if (b.anytimeGoalProb !== a.anytimeGoalProb) {
         return b.anytimeGoalProb - a.anytimeGoalProb;

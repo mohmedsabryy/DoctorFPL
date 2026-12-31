@@ -2,14 +2,17 @@ import "dotenv/config";
 import {
   allocateThreeWayPercentages,
   buildExpectedClubRowsForGw,
+  buildExpectedPlayerRowsForGw,
   combineAtLeastOneProb,
   computeGoalOrAssistProb,
   DIFFERENTIAL_OWNERSHIP_CAP,
   estimateModelAssistProb,
   filterAndSortExpectedPlayers,
+  isPlayerLikelyStarter,
   resolveDefaultExpectedGameweek,
   selectDifferentialPicks,
   selectVisibleExpectedGameweeks,
+  type ExpectedPlayerInput,
 } from "../src/lib/expected-data-engine";
 import { evaluateDixonColesSummary } from "../src/lib/odds-math";
 import { prisma } from "../src/lib/prisma";
@@ -232,9 +235,96 @@ async function main() {
     Date.parse("2026-12-30T23:00:00.000Z")
   );
   check(
-    "End-of-GW auto-advances default to GW19 while keeping full 10/10 GW18 selectable",
-    visEnd.map((g) => g.id).join(",") === "18,19" && defEnd?.id === 19,
+    "End-of-GW hides finished GW18 from upcoming switcher and defaults to GW19",
+    visEnd.map((g) => g.id).join(",") === "19" && defEnd?.id === 19,
     `visible=${visEnd.map((g) => g.id).join(",")}, default=${defEnd?.id}`
+  );
+
+  // 3c. Bench Sub Filtering Across Non-nextGwId Gameweeks (Nmecha Regression Test)
+  const benchSubInput: ExpectedPlayerInput = {
+    id: 347,
+    code: 1001,
+    webName: "Nmecha",
+    webNameAr: "نميتشا",
+    teamId: 1,
+    positionId: 4,
+    positionShort: "FWD",
+    nowCost: 52,
+    selectedByPercent: 0.3,
+    status: "a",
+    chanceOfPlaying: 100,
+    penaltiesOrder: null,
+    xaPer90: 0.08,
+    seasonMinutes: 297,
+    seasonStarts: 1,
+    nextGwId: 19,
+    nextGwXpts: 1.4,
+    nextGwExpectedMins: 19,
+    modelExpectedMinsPerMatch: 19,
+    modelStartPct: 12,
+  };
+  const nailedDiffInput: ExpectedPlayerInput = {
+    id: 26,
+    code: 1002,
+    webName: "Havertz",
+    webNameAr: "هافيرتز",
+    teamId: 1,
+    positionId: 4,
+    positionShort: "FWD",
+    nowCost: 78,
+    selectedByPercent: 9.1,
+    status: "a",
+    chanceOfPlaying: 100,
+    penaltiesOrder: null,
+    xaPer90: 0.22,
+    seasonMinutes: 1308,
+    seasonStarts: 16,
+    nextGwId: 19,
+    nextGwXpts: 6.5,
+    nextGwExpectedMins: 75,
+    modelExpectedMinsPerMatch: 75,
+    modelStartPct: 88,
+  };
+  check(
+    "Bench sub (19 xMins, 12% start%) is NOT classified as likely starter",
+    !isPlayerLikelyStarter(benchSubInput) && isPlayerLikelyStarter(nailedDiffInput)
+  );
+  const crossGwFixtures: ExpectedDataRawFixture[] = [
+    {
+      ...mockDgwFixtures[0]!,
+      gameweekId: 20, // Deliberately != nextGwId (19)
+      playerProps: {
+        347: {
+          anytimeGoalProb: 0.38,
+          anytimeAssistProb: null,
+          impliedXgGivenStart: 0.48,
+          impliedXaGivenStart: null,
+          bookmakersCount: 5,
+        },
+        26: {
+          anytimeGoalProb: 0.35,
+          anytimeAssistProb: null,
+          impliedXgGivenStart: 0.43,
+          impliedXaGivenStart: null,
+          bookmakersCount: 5,
+        },
+      },
+    },
+  ];
+  const crossGwPlayers = buildExpectedPlayerRowsForGw(
+    crossGwFixtures,
+    mockTeams,
+    new Map([
+      [347, benchSubInput],
+      [26, nailedDiffInput],
+    ]),
+    20
+  );
+  const crossGwDiffs = selectDifferentialPicks(crossGwPlayers, 5);
+  check(
+    "Cross-GW (gwId !== nextGwId) differentials strictly exclude bench sub Nmecha and pick nailed starter Havertz",
+    crossGwDiffs.length === 1 && crossGwDiffs[0]?.playerId === 26,
+    `picked=${crossGwDiffs.map((p) => p.webName).join(",")}`
   );
 
   const mockBgwAndLegacyPartial: ExpectedGameweekOption[] = [
