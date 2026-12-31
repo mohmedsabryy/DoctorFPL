@@ -109,6 +109,7 @@ export function PlayerImage({
           loading={priority ? "eager" : "lazy"}
           fetchPriority={priority ? "high" : undefined}
           decoding="async"
+          draggable={false}
           onError={
             src ? () => setState({ code, step: step + 1 }) : undefined
           }
@@ -152,6 +153,7 @@ export function PlayerImage({
       loading={priority ? "eager" : "lazy"}
       fetchPriority={priority ? "high" : undefined}
       decoding="async"
+      draggable={false}
       onError={() => setState({ code, step: step + 1 })}
       className={cn(NATURAL_WIDTH[size], "h-auto max-w-full", className)}
     />

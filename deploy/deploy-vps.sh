@@ -22,6 +22,7 @@ BRANCH="${DEPLOY_BRANCH:-main}"
 ENV_FILE="/etc/doctorfpl/web.env"
 UPLOADS_DIR="/var/lib/doctorfpl-uploads"
 STATIC_CHUNK_ARCHIVE="/var/lib/doctorfpl-static-chunks"
+STATIC_MIRROR_DIR="/var/lib/doctorfpl-static-mirror"
 ENGINE_DIR="/opt/doctorfpl"
 SLOT_A="/opt/doctorfpl-web-a"
 SLOT_B="/opt/doctorfpl-web-b"
@@ -92,32 +93,43 @@ sudo -u doctorfpl bash -lc "cd '$TARGET_SLOT' && npx prisma generate"
 echo "[deploy] Running next build for commit $NEW_SHA..."
 sudo -u doctorfpl bash -lc "cd '$TARGET_SLOT' && NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS='--max-old-space-size=2560' npm run build"
 
-# Preserve content-hashed .next/static/{chunks,css} for 48 hours across deploys so
-# open browser tabs from earlier builds NEVER hit 404 ChunkLoadError during navigation.
-mkdir -p "$STATIC_CHUNK_ARCHIVE/chunks" "$STATIC_CHUNK_ARCHIVE/css"
-if [[ -n "$PREV_SLOT" && -d "$PREV_SLOT/.next/static/chunks" ]]; then
+# Preserve content-hashed .next/static/{chunks,css,media} for 48 hours across deploys AND
+# mirror the new build into STATIC_MIRROR_DIR BEFORE restarting worker 3000 so Caddy serves
+# every new & recent chunk directly from disk with 200 OK (zero 404/502 Cloudflare poisoning!).
+mkdir -p \
+  "$STATIC_CHUNK_ARCHIVE/chunks" "$STATIC_CHUNK_ARCHIVE/css" "$STATIC_CHUNK_ARCHIVE/media" \
+  "$STATIC_MIRROR_DIR/chunks" "$STATIC_MIRROR_DIR/css" "$STATIC_MIRROR_DIR/media"
+
+if [[ -n "$PREV_SLOT" && -d "$PREV_SLOT/.next/static" ]]; then
   cp -rn "$PREV_SLOT/.next/static/chunks/." "$STATIC_CHUNK_ARCHIVE/chunks/" 2>/dev/null || true
-fi
-if [[ -n "$PREV_SLOT" && -d "$PREV_SLOT/.next/static/css" ]]; then
   cp -rn "$PREV_SLOT/.next/static/css/." "$STATIC_CHUNK_ARCHIVE/css/" 2>/dev/null || true
+  cp -rn "$PREV_SLOT/.next/static/media/." "$STATIC_CHUNK_ARCHIVE/media/" 2>/dev/null || true
 fi
 # Prune archived hashed assets older than 48 hours so disk usage stays bounded
 find "$STATIC_CHUNK_ARCHIVE" -type f -mmin +2880 -delete 2>/dev/null || true
 # Merge archived hashed files into the new build WITHOUT overwriting fresh files
-if [[ -d "$TARGET_SLOT/.next/static/chunks" ]]; then
+if [[ -d "$TARGET_SLOT/.next/static" ]]; then
   cp -rn "$STATIC_CHUNK_ARCHIVE/chunks/." "$TARGET_SLOT/.next/static/chunks/" 2>/dev/null || true
-fi
-if [[ -d "$TARGET_SLOT/.next/static/css" ]]; then
   cp -rn "$STATIC_CHUNK_ARCHIVE/css/." "$TARGET_SLOT/.next/static/css/" 2>/dev/null || true
-fi
-# Save current build's hashed assets into the archive for the NEXT deploy
-if [[ -d "$TARGET_SLOT/.next/static/chunks" ]]; then
+  cp -rn "$STATIC_CHUNK_ARCHIVE/media/." "$TARGET_SLOT/.next/static/media/" 2>/dev/null || true
+  # Save current build's hashed assets into the archive for the NEXT deploy
   cp -rn "$TARGET_SLOT/.next/static/chunks/." "$STATIC_CHUNK_ARCHIVE/chunks/" 2>/dev/null || true
-fi
-if [[ -d "$TARGET_SLOT/.next/static/css" ]]; then
   cp -rn "$TARGET_SLOT/.next/static/css/." "$STATIC_CHUNK_ARCHIVE/css/" 2>/dev/null || true
+  cp -rn "$TARGET_SLOT/.next/static/media/." "$STATIC_CHUNK_ARCHIVE/media/" 2>/dev/null || true
+  # Belt-and-suspenders: also copy new chunks into PREV_SLOT before worker 3000 restarts
+  if [[ -n "$PREV_SLOT" && -d "$PREV_SLOT/.next/static" ]]; then
+    cp -rn "$TARGET_SLOT/.next/static/chunks/." "$PREV_SLOT/.next/static/chunks/" 2>/dev/null || true
+    cp -rn "$TARGET_SLOT/.next/static/css/." "$PREV_SLOT/.next/static/css/" 2>/dev/null || true
+    cp -rn "$TARGET_SLOT/.next/static/media/." "$PREV_SLOT/.next/static/media/" 2>/dev/null || true
+  fi
+  # Publish complete static tree to Caddy's direct disk mirror BEFORE touching any worker
+  cp -r "$TARGET_SLOT/.next/static/." "$STATIC_MIRROR_DIR/"
+  find "$STATIC_MIRROR_DIR" -type f -mmin +2880 -delete 2>/dev/null || true
+  # Re-copy fresh build files after prune to guarantee 100% current-build coverage
+  cp -r "$TARGET_SLOT/.next/static/." "$STATIC_MIRROR_DIR/"
 fi
-chown -R doctorfpl:doctorfpl "$STATIC_CHUNK_ARCHIVE" "$TARGET_SLOT/.next/static"
+chown -R doctorfpl:doctorfpl "$STATIC_CHUNK_ARCHIVE" "$STATIC_MIRROR_DIR" "$TARGET_SLOT/.next/static"
+chmod -R a+rX "$STATIC_MIRROR_DIR"
 
 # Sync /opt/doctorfpl & restart Python optimizer BEFORE restarting web so Next.js never caches pre-restart solver responses!
 ENGINE_OLD_SHA="$(sudo -u doctorfpl git -C "$ENGINE_DIR" rev-parse HEAD)"
