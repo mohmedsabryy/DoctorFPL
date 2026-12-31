@@ -1341,12 +1341,7 @@ export async function loadHomeDataPulsePayload(): Promise<HomeDataPulsePayload> 
       ? (expectedDataset.clubsByGw[expGwId] ?? [])
       : [];
 
-  const propsGwId =
-    expectedDataset &&
-    expGwId !== null &&
-    (expectedDataset.playersByGw[expGwId]?.length ?? 0) > 0
-      ? expGwId
-      : (expectedDataset?.playerPropsGameweekId ?? expGwId);
+  const propsGwId = expGwId;
 
   const expPlayersRaw =
     expectedDataset && propsGwId !== null

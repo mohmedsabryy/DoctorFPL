@@ -103,25 +103,20 @@ export function ExpectedDataHub({
     () => sortExpectedClubRows(clubs, EXPECTED_GOALS_METRIC)[0] ?? null,
     [clubs]
   );
-  const topScorer = useMemo(() => {
-    const active = players.find((p) => p.isLikelyStarter);
-    if (active) return active;
-    const fallbackList =
-      dataset.playerPropsGameweekId !== null
-        ? dataset.playersByGw[dataset.playerPropsGameweekId] ?? []
-        : [];
-    return (
-      fallbackList.find((p) => p.isLikelyStarter) ?? fallbackList[0] ?? null
-    );
-  }, [players, dataset.playerPropsGameweekId, dataset.playersByGw]);
+  // Strictly scope Top Scorer & Top Differential to the currently selected GW.
+  // Never bleed another GW's players/opponents into a future GW whose player
+  // props have not opened yet (those open automatically ~36h before deadline).
+  const topScorer = useMemo(
+    () => players.find((p) => p.isLikelyStarter) ?? null,
+    [players]
+  );
 
-  const topDifferential = useMemo(() => {
-    if (differentials[0]) return differentials[0];
-    if (dataset.playerPropsGameweekId !== null) {
-      return dataset.differentialsByGw[dataset.playerPropsGameweekId]?.[0] ?? null;
-    }
-    return null;
-  }, [differentials, dataset.playerPropsGameweekId, dataset.differentialsByGw]);
+  const topDifferential = useMemo(
+    () => differentials[0] ?? null,
+    [differentials]
+  );
+
+  const hasPlayerKpiCards = Boolean(topScorer || topDifferential);
 
   const handleOpenTopCleanSheet = () => {
     setTeamMetric(CLEAN_SHEET_METRIC);
@@ -250,9 +245,14 @@ export function ExpectedDataHub({
             </div>
           </div>
 
-          {/* 4 Broadcast Hero KPI Cards — 2-Row Split: Zero Clipping, Zero Wrapped Chips, Larger Portraits/Crests */}
+          {/* Broadcast Hero KPI Cards — Strictly scoped to the selected GW */}
           {!showRecap ? (
-          <div className="mt-4 grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3">
+          <div
+            className={cn(
+              "mt-4 grid grid-cols-2 gap-2.5 lg:gap-3",
+              hasPlayerKpiCards && "lg:grid-cols-4"
+            )}
+          >
             {topCleanSheetClub ? (
               <button
                 type="button"

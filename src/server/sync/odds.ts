@@ -783,6 +783,10 @@ export async function syncMarketOddsAndElo(options?: {
 
     let fetchedAnyEvent = false;
     let fetchedAssists = false;
+    const isFreshEmptySweep =
+      !forced && missingPropsFixtures.length === allGwFixturesWithEvent.length;
+    let attemptedCount = 0;
+    let matchedPropsFixturesThisRun = 0;
 
     for (const { fx, odds } of gwFixturesWithEvent) {
       const currentRem =
@@ -807,6 +811,7 @@ export async function syncMarketOddsAndElo(options?: {
       };
 
       try {
+        attemptedCount += 1;
         const evData = await callEventProps(marketsList);
         if (!evData || !Array.isArray(evData.bookmakers)) continue;
         fetchedAnyEvent = true;
@@ -876,6 +881,7 @@ export async function syncMarketOddsAndElo(options?: {
         );
 
         const nextProps: Record<number, MarketPlayerProp> = { ...odds.playerProps };
+        let fixtureMatchedScorers = 0;
         for (const [rawName, quotes] of scorerQuotesByName.entries()) {
           const pId = matchOddsPlayerInFixture(rawName, scopedPlayers);
           if (pId === null) continue;
@@ -891,6 +897,7 @@ export async function syncMarketOddsAndElo(options?: {
             updatedAt: nowIso,
           };
           propPlayersUpdated += 1;
+          fixtureMatchedScorers += 1;
         }
 
         for (const [rawName, quotes] of assistQuotesByName.entries()) {
@@ -918,6 +925,20 @@ export async function syncMarketOddsAndElo(options?: {
 
         odds.playerProps = nextProps;
         odds.updatedAt = nowIso;
+        if (fixtureMatchedScorers > 0) {
+          matchedPropsFixturesThisRun += 1;
+        }
+
+        // Credit-saving early probe: if this is the very first attempt for a GW
+        // and the first 2 earliest fixtures both have 0 player scorer quotes open,
+        // stop immediately (2 credits instead of 10) and retry cleanly on the next 2h cron tick.
+        if (
+          isFreshEmptySweep &&
+          attemptedCount >= 2 &&
+          matchedPropsFixturesThisRun === 0
+        ) {
+          break;
+        }
       } catch {
         // Skip single failed fixture cleanly; preserve prior snapshot
       }
