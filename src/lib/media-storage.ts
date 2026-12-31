@@ -77,6 +77,54 @@ async function removeLocalR2MediaMirror(objectKey: string): Promise<void> {
   }
 }
 
+const MAX_OPTIMIZED_IMAGE_WIDTH = 1440;
+const OPTIMIZE_SIZE_THRESHOLD_BYTES = 150 * 1024;
+const KEEP_SMALL_JPEG_MAX_BYTES = 300 * 1024;
+
+async function optimizeUploadedImage(
+  bytes: Buffer,
+  mimeType: string,
+  ext: string
+): Promise<{ bytes: Buffer; mimeType: string; ext: string }> {
+  // Never strip animation from GIFs; keep already-compact JPEGs (e.g. 1200x630
+  // X/WhatsApp social share cards) in JPEG format for maximum crawler parity.
+  if (mimeType === "image/gif") {
+    return { bytes, mimeType, ext };
+  }
+  if (mimeType === "image/jpeg" && bytes.length <= KEEP_SMALL_JPEG_MAX_BYTES) {
+    return { bytes, mimeType, ext };
+  }
+  // Already-small WebP/AVIF needs no re-encoding.
+  if (
+    (mimeType === "image/webp" || mimeType === "image/avif") &&
+    bytes.length <= OPTIMIZE_SIZE_THRESHOLD_BYTES
+  ) {
+    return { bytes, mimeType, ext };
+  }
+
+  try {
+    const sharpMod = await import("sharp");
+    const sharpFn = sharpMod.default;
+    const optimized = await sharpFn(bytes)
+      .rotate()
+      .resize({
+        width: MAX_OPTIMIZED_IMAGE_WIDTH,
+        withoutEnlargement: true,
+      })
+      .webp({ quality: 82, effort: 4 })
+      .toBuffer();
+
+    // Use WebP whenever it genuinely shrinks the payload (e.g. 5.4MB PNG -> ~130KB)
+    if (optimized.length > 0 && optimized.length < bytes.length * 0.9) {
+      return { bytes: optimized, mimeType: "image/webp", ext: "webp" };
+    }
+  } catch {
+    // Graceful fallback: upload original bytes untouched if sharp is unavailable
+  }
+
+  return { bytes, mimeType, ext };
+}
+
 const IMMUTABLE_MEDIA_CACHE_CONTROL =
   "public, max-age=31536000, s-maxage=31536000, immutable";
 
@@ -113,29 +161,34 @@ export async function storeEditorialImage({
     return { ok: false, code: "file_too_large" };
   }
 
+  const rawBytes = Buffer.from(await file.arrayBuffer());
+  const optimized = await optimizeUploadedImage(rawBytes, file.type, ext);
+  const finalBytes = optimized.bytes;
+  const finalMimeType = optimized.mimeType;
+  const finalExt = optimized.ext;
+
   const now = new Date();
   const ym = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
   const rand = randomBytes(8).toString("hex");
-  const filename = `${Date.now()}-${rand}.${ext}`;
+  const filename = `${Date.now()}-${rand}.${finalExt}`;
   const key = `${folder}/${ym}/${filename}`;
 
   if (hasR2MediaStorage()) {
-    const bytes = Buffer.from(await file.arrayBuffer());
     const objectKey = R2_KEYS.media(key);
-    const uploaded = await putR2Binary(objectKey, bytes, {
-      contentType: file.type,
+    const uploaded = await putR2Binary(objectKey, finalBytes, {
+      contentType: finalMimeType,
       cacheControl: IMMUTABLE_MEDIA_CACHE_CONTROL,
     });
     if (uploaded) {
-      await writeLocalR2MediaMirror(objectKey, bytes);
+      await writeLocalR2MediaMirror(objectKey, finalBytes);
       const cdnBase = getPublicMediaCdnBaseUrl()!;
       return {
         ok: true,
         media: {
           key,
           url: `${cdnBase}/${objectKey}`,
-          mimeType: file.type,
-          sizeBytes: bytes.length,
+          mimeType: finalMimeType,
+          sizeBytes: finalBytes.length,
           inlineBytes: null,
         },
       };
@@ -143,37 +196,38 @@ export async function storeEditorialImage({
   }
 
   if (hasVercelBlobToken()) {
-    const blob = await put(key, file, {
+    const blobFile = new File([new Uint8Array(finalBytes)], filename, {
+      type: finalMimeType,
+    });
+    const blob = await put(key, blobFile, {
       access: "public",
       addRandomSuffix: false,
-      contentType: file.type,
+      contentType: finalMimeType,
     });
     return {
       ok: true,
       media: {
         key: blob.pathname || key,
         url: blob.url,
-        mimeType: file.type,
-        sizeBytes: file.size,
+        mimeType: finalMimeType,
+        sizeBytes: finalBytes.length,
         inlineBytes: null,
       },
     };
   }
 
-  const bytes = Buffer.from(await file.arrayBuffer());
-
   if (!process.env.VERCEL) {
     try {
       const absDir = path.join(process.cwd(), ".local-uploads", folder, ym);
       await mkdir(absDir, { recursive: true });
-      await writeFile(path.join(absDir, filename), bytes);
+      await writeFile(path.join(absDir, filename), finalBytes);
       return {
         ok: true,
         media: {
           key,
           url: `/api/media/${key}`,
-          mimeType: file.type,
-          sizeBytes: bytes.length,
+          mimeType: finalMimeType,
+          sizeBytes: finalBytes.length,
           inlineBytes: null,
         },
       };
@@ -187,9 +241,9 @@ export async function storeEditorialImage({
     media: {
       key,
       url: `/api/media/${key}`,
-      mimeType: file.type,
-      sizeBytes: bytes.length,
-      inlineBytes: bytes,
+      mimeType: finalMimeType,
+      sizeBytes: finalBytes.length,
+      inlineBytes: finalBytes,
     },
   };
 }

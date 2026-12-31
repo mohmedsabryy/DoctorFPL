@@ -9,7 +9,7 @@ export default function nextConfig(phase: string): NextConfig {
     distDir: phase === PHASE_DEVELOPMENT_SERVER ? ".next-dev" : ".next",
     reactStrictMode: true,
     poweredByHeader: false,
-    serverExternalPackages: ["highs"],
+    serverExternalPackages: ["highs", "sharp"],
     experimental: {
       optimizePackageImports: ["lucide-react", "radix-ui"],
       serverActions: {
