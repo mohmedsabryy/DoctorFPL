@@ -2165,6 +2165,7 @@ export const en = {
         "Paste your FPL Points link or enter your Team ID to import your 15 players, selling prices, bank, and free transfers.",
       loadAction: "Import Team",
       importedToast: "Imported {team} (GW {gw})",
+      autoSyncedToast: "Auto-synced {team} with your latest GW {gw} squad",
     },
     onboarding: {
       badge: "TEAM PLANNER",

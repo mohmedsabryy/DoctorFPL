@@ -78,6 +78,8 @@ import {
   getRemainingFreeTransfers,
   isDoctorSuggestAvailableForGw,
   isEmptySlotToken,
+  isPlannerDraftStaleForGw,
+  isSeedFreshForCurrentGw,
   optimizeLineupForSquad,
   parsePlannerDraftPayload,
   simulatePlannerHorizon,
@@ -325,6 +327,9 @@ export function PlannerHub({
   const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [syncingLinked, setSyncingLinked] = useState(false);
+  const [rememberedGuestManagerId, setRememberedGuestManagerId] = useState<
+    number | null
+  >(null);
 
   const [marketTab, setMarketTab] = useState<MarketTab>("players");
   const [showChipRadar, setShowChipRadar] = useState(false);
@@ -351,6 +356,7 @@ export function PlannerHub({
 
   const initializedMountRef = useRef(false);
   const savedBaselineByIdRef = useRef<Map<string, string>>(new Map());
+  const autoSyncedDraftKeysRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     const unit = ["p", "x"].join("");
@@ -769,16 +775,171 @@ export function PlannerHub({
   const activeDraftName =
     activeDraftMeta?.name ?? copy.drafts.defaultDraftName;
 
-  // Mount hydration: guest working draft + Welcome Onboarding Dialog + post-login sync
+  const syncTargetManagerId =
+    payload.sourceManagerId ?? linkedManagerId ?? rememberedGuestManagerId;
+
+  const resolveFormationFromPayload = useCallback(
+    (candidate: PlannerDraftPayload): string => {
+      const sim = simulatePlannerHorizon(candidate, dataset);
+      return (
+        sim.get(Math.max(baseGw, candidate.baseGw))?.formationLabel ??
+        Array.from(sim.values())[0]?.formationLabel ??
+        "3-4-3"
+      );
+    },
+    [dataset, baseGw]
+  );
+
+  // Automatic post-deadline FPL squad sync: whenever a linked/imported draft
+  // predates the latest GW deadline (`baseGw` rolled forward), automatically
+  // pulls the manager's real post-deadline squad, bank, selling prices, FT,
+  // captain/lineup, and chips — persisting to localStorage (guest) or DB (user).
+  const autoSyncStaleDraft = useCallback(
+    (
+      draft: SavedPlannerDraftDto,
+      options?: {
+        fallbackManagerId?: number | null;
+        ssrFreshPayload?: PlannerDraftPayload | null;
+      }
+    ): boolean => {
+      if (!isPlannerDraftStaleForGw(draft.payload, baseGw)) return false;
+
+      const targetManagerId =
+        draft.payload.sourceManagerId ??
+        options?.fallbackManagerId ??
+        linkedManagerId ??
+        readGuestManagerId();
+      if (targetManagerId === null) return false;
+
+      const dedupeKey = `${draft.id}:${baseGw}:${targetManagerId}`;
+      if (autoSyncedDraftKeysRef.current.has(dedupeKey)) return false;
+      autoSyncedDraftKeysRef.current.add(dedupeKey);
+
+      const applyFreshPayload = (
+        freshPayload: PlannerDraftPayload,
+        teamNameHint: string | null
+      ) => {
+        if (!isSeedFreshForCurrentGw(freshPayload, baseGw)) return;
+
+        const nextFormation = resolveFormationFromPayload(freshPayload);
+        const nowIso = new Date().toISOString();
+        const updatedDraft: SavedPlannerDraftDto = {
+          ...draft,
+          formation: nextFormation,
+          updatedAt: nowIso,
+          payload: freshPayload,
+        };
+
+        savedBaselineByIdRef.current.set(
+          draft.id,
+          JSON.stringify(freshPayload)
+        );
+        setDrafts((prev) => {
+          const exists = prev.some((d) => d.id === draft.id);
+          return exists
+            ? prev.map((d) => (d.id === draft.id ? updatedDraft : d))
+            : [updatedDraft, ...prev];
+        });
+        setActiveDraftId(draft.id);
+        setPayload(freshPayload);
+        setActiveGw(freshPayload.baseGw);
+        setHistory({ past: [], future: [] });
+        setIsDirty(false);
+
+        const displayTeam =
+          teamNameHint ||
+          freshPayload.sourceTeamName ||
+          dictionary.settings.fplId.unnamedTeam;
+
+        if (!isAuthenticated) {
+          writeGuestLocalDrafts([updatedDraft]);
+          persistGuestManagerId(targetManagerId, displayTeam);
+          setRememberedGuestManagerId(targetManagerId);
+        } else if (
+          draft.id !== "pending-linked" &&
+          draft.id !== "pending-imported" &&
+          !draft.id.startsWith("local-")
+        ) {
+          void savePlannerDraftAction({
+            id: draft.id,
+            name: draft.name,
+            formation: nextFormation,
+            payload: freshPayload,
+            makeActive: true,
+          }).then((saveRes) => {
+            if (saveRes.ok) {
+              for (const d of saveRes.drafts) {
+                savedBaselineByIdRef.current.set(
+                  d.id,
+                  JSON.stringify(d.payload)
+                );
+              }
+              setDrafts(saveRes.drafts);
+            }
+          });
+        }
+
+        showInlineBanner(
+          format(copy.importModal.autoSyncedToast, {
+            team: displayTeam,
+            gw: Math.max(1, baseGw - 1),
+          })
+        );
+      };
+
+      const ssrCandidate = options?.ssrFreshPayload ?? null;
+      if (
+        ssrCandidate &&
+        ssrCandidate.sourceManagerId === targetManagerId &&
+        isSeedFreshForCurrentGw(ssrCandidate, baseGw)
+      ) {
+        applyFreshPayload(ssrCandidate, ssrCandidate.sourceTeamName);
+        return true;
+      }
+
+      setSyncingLinked(true);
+      void (async () => {
+        try {
+          const res = await importManagerForPlannerAction(
+            targetManagerId,
+            true
+          );
+          if (!res.ok) return;
+          applyFreshPayload(res.payload, res.seed.teamName || null);
+        } finally {
+          setSyncingLinked(false);
+        }
+      })();
+      return true;
+    },
+    [
+      baseGw,
+      linkedManagerId,
+      isAuthenticated,
+      resolveFormationFromPayload,
+      showInlineBanner,
+      copy.importModal.autoSyncedToast,
+      dictionary.settings.fplId.unnamedTeam,
+    ]
+  );
+
+  // Mount hydration: guest working draft + Welcome Onboarding Dialog + post-login sync + post-deadline auto-sync
   useEffect(() => {
     if (initializedMountRef.current) return;
     initializedMountRef.current = true;
 
+    const storedGuestId = readGuestManagerId();
+    if (storedGuestId !== null) {
+      setRememberedGuestManagerId(storedGuestId);
+    }
+
     if (!isAuthenticated) {
       const stored = readGuestLocalDrafts(baseGw);
       let hasActiveWork = false;
+      let activeGuestDraft: SavedPlannerDraftDto | null = null;
       if (stored.length > 0) {
         const active = stored.find((d) => d.isActive) ?? stored[0]!;
+        activeGuestDraft = active;
         savedBaselineByIdRef.current.set(
           active.id,
           JSON.stringify(active.payload)
@@ -797,6 +958,20 @@ export function PlannerHub({
         );
       }
 
+      // If guest has a saved local draft from a previous GW, auto-sync their
+      // latest official post-deadline FPL squad immediately!
+      if (
+        activeGuestDraft &&
+        initialRequestedManagerId === null &&
+        isPlannerDraftStaleForGw(activeGuestDraft.payload, baseGw)
+      ) {
+        autoSyncStaleDraft(activeGuestDraft, {
+          fallbackManagerId: storedGuestId,
+          ssrFreshPayload: initialLinkedSeedPayload,
+        });
+        return;
+      }
+
       const hasPreloadedGuestSeed =
         initialLinkedSeedPayload !== null &&
         initialLinkedSeedPayload.initialSquad.length > 0;
@@ -806,12 +981,11 @@ export function PlannerHub({
         !hasPreloadedGuestSeed &&
         initialRequestedManagerId === null
       ) {
-        const rememberedGuestId = readGuestManagerId();
-        if (rememberedGuestId !== null) {
+        if (storedGuestId !== null) {
           setSyncingLinked(true);
           void (async () => {
             const res = await importManagerForPlannerAction(
-              rememberedGuestId,
+              storedGuestId,
               false
             );
             setSyncingLinked(false);
@@ -824,7 +998,7 @@ export function PlannerHub({
             const hydrated: SavedPlannerDraftDto = {
               id: "local-1",
               name: draftName,
-              formation: "3-4-3",
+              formation: resolveFormationFromPayload(res.payload),
               isActive: true,
               updatedAt: new Date().toISOString(),
               payload: res.payload,
@@ -843,9 +1017,42 @@ export function PlannerHub({
               res.seed.managerId,
               res.seed.teamName || null
             );
+            setRememberedGuestManagerId(res.seed.managerId);
           })();
           return;
         }
+      }
+
+      if (hasPreloadedGuestSeed && !hasActiveWork && initialLinkedSeedPayload) {
+        const draftName = initialLinkedTeamName
+          ? format(copy.drafts.linkedDraftName, {
+              team: initialLinkedTeamName,
+            })
+          : copy.drafts.defaultDraftName;
+        const preloadedDraft: SavedPlannerDraftDto = {
+          id: "local-1",
+          name: draftName,
+          formation: resolveFormationFromPayload(initialLinkedSeedPayload),
+          isActive: true,
+          updatedAt: new Date().toISOString(),
+          payload: initialLinkedSeedPayload,
+        };
+        savedBaselineByIdRef.current.set(
+          "local-1",
+          JSON.stringify(initialLinkedSeedPayload)
+        );
+        setDrafts([preloadedDraft]);
+        setActiveDraftId("local-1");
+        setPayload(initialLinkedSeedPayload);
+        writeGuestLocalDrafts([preloadedDraft]);
+        if (initialLinkedSeedPayload.sourceManagerId !== null) {
+          persistGuestManagerId(
+            initialLinkedSeedPayload.sourceManagerId,
+            initialLinkedTeamName
+          );
+          setRememberedGuestManagerId(initialLinkedSeedPayload.sourceManagerId);
+        }
+        return;
       }
 
       try {
@@ -908,6 +1115,15 @@ export function PlannerHub({
           setDrafts(res.drafts);
           setActiveDraftId(active.id);
           setPayload(active.payload);
+          if (
+            initialRequestedManagerId === null &&
+            isPlannerDraftStaleForGw(active.payload, baseGw)
+          ) {
+            autoSyncStaleDraft(active, {
+              fallbackManagerId: linkedManagerId ?? storedGuestId,
+              ssrFreshPayload: initialLinkedSeedPayload,
+            });
+          }
           return;
         }
       })();
@@ -915,6 +1131,23 @@ export function PlannerHub({
     }
     if (guestLeftovers.length > 0) {
       clearGuestLocalDrafts();
+    }
+
+    // Signed-in user with saved drafts: if the active draft predates the latest
+    // GW deadline, automatically pull their latest official FPL squad!
+    if (
+      initialServerDrafts.length > 0 &&
+      initialRequestedManagerId === null
+    ) {
+      const activeServer =
+        initialServerDrafts.find((d) => d.isActive) ?? initialServerDrafts[0]!;
+      if (isPlannerDraftStaleForGw(activeServer.payload, baseGw)) {
+        autoSyncStaleDraft(activeServer, {
+          fallbackManagerId: linkedManagerId ?? storedGuestId,
+          ssrFreshPayload: initialLinkedSeedPayload,
+        });
+      }
+      return;
     }
 
     // First-time signed-in user without a linked FPL ID or saved drafts: show Welcome Dialog once
@@ -950,7 +1183,7 @@ export function PlannerHub({
           const hydrated: SavedPlannerDraftDto = {
             id: "pending-linked",
             name: draftName,
-            formation: "3-4-3",
+            formation: resolveFormationFromPayload(res.payload),
             isActive: true,
             updatedAt: new Date().toISOString(),
             payload: res.payload,
@@ -975,6 +1208,9 @@ export function PlannerHub({
     linkedManagerId,
     initialRequestedManagerId,
     initialLinkedSeedPayload,
+    initialLinkedTeamName,
+    autoSyncStaleDraft,
+    resolveFormationFromPayload,
     copy.drafts.linkedDraftName,
     copy.drafts.defaultDraftName,
   ]);
@@ -1235,6 +1471,13 @@ export function PlannerHub({
     setHistory({ past: [], future: [] });
     setIsDirty(false);
 
+    if (isPlannerDraftStaleForGw(restoredPayload, baseGw)) {
+      autoSyncStaleDraft(
+        { ...target, payload: restoredPayload },
+        { fallbackManagerId: linkedManagerId ?? rememberedGuestManagerId }
+      );
+    }
+
     if (!isAuthenticated) {
       return;
     }
@@ -1353,12 +1596,13 @@ export function PlannerHub({
   };
 
   const handleSyncLinkedTeam = async () => {
-    if (!linkedManagerId) {
+    const targetManagerId = syncTargetManagerId;
+    if (!targetManagerId) {
       setImportModalOpen(true);
       return;
     }
     setSyncingLinked(true);
-    const res = await importManagerForPlannerAction(linkedManagerId, true);
+    const res = await importManagerForPlannerAction(targetManagerId, true);
     setSyncingLinked(false);
 
     if (!res.ok) {
@@ -1366,15 +1610,42 @@ export function PlannerHub({
       return;
     }
 
-    commitPayload(res.payload);
+    const syncedName = res.seed.teamName
+      ? format(copy.drafts.linkedDraftName, { team: res.seed.teamName })
+      : activeDraftName;
+
+    if (!isAuthenticated) {
+      const targetId = activeDraftId ?? "local-1";
+      const syncedDraft: SavedPlannerDraftDto = {
+        id: targetId,
+        name: syncedName,
+        formation: resolveFormationFromPayload(res.payload),
+        isActive: true,
+        updatedAt: new Date().toISOString(),
+        payload: res.payload,
+      };
+      savedBaselineByIdRef.current.set(targetId, JSON.stringify(res.payload));
+      setDrafts([syncedDraft]);
+      setActiveDraftId(targetId);
+      setPayload(res.payload);
+      setHistory({ past: [], future: [] });
+      setIsDirty(false);
+      writeGuestLocalDrafts([syncedDraft]);
+      persistGuestManagerId(res.seed.managerId, res.seed.teamName || null);
+      setRememberedGuestManagerId(res.seed.managerId);
+    } else {
+      commitPayload(res.payload);
+    }
+
     setActiveGw(res.payload.baseGw);
     setReplacingPlayerId(null);
     setAddingPosId(null);
+    setAddingSlotToken(null);
     toastSuccess(
       "planner-synced",
       format(copy.importModal.importedToast, {
         team: res.seed.teamName || dictionary.settings.fplId.unnamedTeam,
-        gw: baseGw,
+        gw: res.payload.baseGw,
       })
     );
   };
@@ -1385,11 +1656,39 @@ export function PlannerHub({
   ) => {
     if (!linkedManagerId && seed.managerId) {
       persistGuestManagerId(seed.managerId, seed.teamName || null);
+      setRememberedGuestManagerId(seed.managerId);
     }
     setReplacingPlayerId(null);
     setAddingPosId(null);
     setAddingSlotToken(null);
     setActiveGw(importedPayload.baseGw);
+
+    if (!isAuthenticated) {
+      const targetId = activeDraftId ?? "local-1";
+      const importedName = seed.teamName
+        ? format(copy.drafts.linkedDraftName, { team: seed.teamName })
+        : activeDraftName;
+      const importedDraft: SavedPlannerDraftDto = {
+        id: targetId,
+        name: importedName,
+        formation: resolveFormationFromPayload(importedPayload),
+        isActive: true,
+        updatedAt: new Date().toISOString(),
+        payload: importedPayload,
+      };
+      savedBaselineByIdRef.current.set(
+        targetId,
+        JSON.stringify(importedPayload)
+      );
+      setDrafts([importedDraft]);
+      setActiveDraftId(targetId);
+      setPayload(importedPayload);
+      setHistory({ past: [], future: [] });
+      setIsDirty(false);
+      writeGuestLocalDrafts([importedDraft]);
+      return;
+    }
+
     commitPayload(importedPayload);
   };
 
@@ -2314,26 +2613,24 @@ export function PlannerHub({
 
               {/* Mobile Top-End Labeled Sync FPL + New Plan (+) + Save Image (`< lg`) */}
               <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
-                {linkedManagerId !== null ? (
-                  <button
-                    type="button"
-                    disabled={syncingLinked}
-                    title={copy.actions.syncMyTeamDesktop}
-                    aria-label={copy.actions.syncMyTeamDesktop}
-                    onClick={handleSyncLinkedTeam}
-                    className="btn-lang-toggle inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-xl px-2.5 text-[length:var(--text-action-micro)] font-extrabold whitespace-nowrap text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none"
-                  >
-                    <RefreshCw
-                      aria-hidden="true"
-                      className={
-                        syncingLinked
-                          ? "size-3.5 shrink-0 animate-spin text-pitch"
-                          : "size-3.5 shrink-0 text-pitch"
-                      }
-                    />
-                    <span>{copy.actions.syncMyTeam}</span>
-                  </button>
-                ) : null}
+                <button
+                  type="button"
+                  disabled={syncingLinked}
+                  title={copy.actions.syncMyTeamDesktop}
+                  aria-label={copy.actions.syncMyTeamDesktop}
+                  onClick={handleSyncLinkedTeam}
+                  className="btn-lang-toggle inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-xl px-2.5 text-[length:var(--text-action-micro)] font-extrabold whitespace-nowrap text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none"
+                >
+                  <RefreshCw
+                    aria-hidden="true"
+                    className={
+                      syncingLinked
+                        ? "size-3.5 shrink-0 animate-spin text-pitch"
+                        : "size-3.5 shrink-0 text-pitch"
+                    }
+                  />
+                  <span>{copy.actions.syncMyTeam}</span>
+                </button>
 
                 {renderNewPlanMenu()}
 
@@ -2372,26 +2669,24 @@ export function PlannerHub({
 
               {/* Desktop Sync FPL Team + New Plan (+) + Save Image CTAs (`lg+`) */}
               <div className="hidden items-center gap-1.5 lg:flex">
-                {linkedManagerId !== null ? (
-                  <button
-                    type="button"
-                    disabled={syncingLinked}
-                    title={copy.actions.syncMyTeamDesktop}
-                    aria-label={copy.actions.syncMyTeamDesktop}
-                    onClick={handleSyncLinkedTeam}
-                    className="btn-lang-toggle inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold whitespace-nowrap text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none"
-                  >
-                    <RefreshCw
-                      aria-hidden="true"
-                      className={
-                        syncingLinked
-                          ? "size-4 animate-spin text-pitch"
-                          : "size-4 text-pitch"
-                      }
-                    />
-                    <span>{copy.actions.syncMyTeamDesktop}</span>
-                  </button>
-                ) : null}
+                <button
+                  type="button"
+                  disabled={syncingLinked}
+                  title={copy.actions.syncMyTeamDesktop}
+                  aria-label={copy.actions.syncMyTeamDesktop}
+                  onClick={handleSyncLinkedTeam}
+                  className="btn-lang-toggle inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold whitespace-nowrap text-white focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none"
+                >
+                  <RefreshCw
+                    aria-hidden="true"
+                    className={
+                      syncingLinked
+                        ? "size-4 animate-spin text-pitch"
+                        : "size-4 text-pitch"
+                    }
+                  />
+                  <span>{copy.actions.syncMyTeamDesktop}</span>
+                </button>
 
                 {renderNewPlanMenu()}
 

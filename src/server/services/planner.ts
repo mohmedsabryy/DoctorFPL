@@ -1681,7 +1681,8 @@ export async function loadManagerPlannerSeed({
       !cPicks ||
       cPicks.value.picks.length !== 15 ||
       (cPicks.value.entryHistory &&
-        cPicks.value.entryHistory.event !== latestLockedGw)
+        cPicks.value.entryHistory.event !== latestLockedGw) ||
+      !cHist.value.current.some((r) => r.event === latestLockedGw)
     ) {
       return { ok: false, reason: "cache_miss" };
     }
@@ -1749,14 +1750,35 @@ export async function loadManagerPlannerSeed({
   const summary = entryRes.manager;
   const targetLockedGw = latestLockedGw;
 
-  const [history, transfers, primaryPicks] = await Promise.all([
+  const [initialHistory, initialTransfers, primaryPicks] = await Promise.all([
     loadManagerHistory(managerId, forceRefresh, targetLockedGw),
     loadManagerTransfers(managerId, forceRefresh, targetLockedGw),
     loadManagerGwPicks(managerId, targetLockedGw),
   ]);
+  let history = initialHistory;
+  let transfers = initialTransfers;
 
   if (!primaryPicks || primaryPicks.data.picks.length !== 15) {
     return { ok: false, reason: "unavailable" };
+  }
+
+  // Guard against stale `entry:history:gw{N}` / `entry:transfers:gw{N}` Redis
+  // entries that were cached right after deadline while FPL was still updating:
+  // once `targetLockedGw` picks are live, force-refresh history & transfers if
+  // the cached history does not yet contain `targetLockedGw` so FT, chips, and
+  // purchase/selling prices are 100% post-deadline accurate.
+  if (
+    !forceRefresh &&
+    !primaryPicks.isProjected &&
+    primaryPicks.sourceGw === targetLockedGw &&
+    (!history || !history.current.some((r) => r.event === targetLockedGw))
+  ) {
+    const [freshHistory, freshTransfers] = await Promise.all([
+      loadManagerHistory(managerId, true, targetLockedGw),
+      loadManagerTransfers(managerId, true, targetLockedGw),
+    ]);
+    if (freshHistory) history = freshHistory;
+    if (freshTransfers) transfers = freshTransfers;
   }
 
   let effectivePicks = primaryPicks.data;

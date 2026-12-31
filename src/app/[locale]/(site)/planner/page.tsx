@@ -14,6 +14,7 @@ import { alternatesFor } from "@/i18n/metadata";
 import { resolveUpcomingOpenGameweekId } from "@/lib/fdr-model";
 import { isValidManagerId } from "@/lib/fpl-api";
 import { LIVE_MANAGER_COOKIE } from "@/lib/live-tick-types";
+import { isPlannerDraftStaleForGw } from "@/lib/planner-engine";
 import type {
   PlannerDraftPayload,
   PlannerPriceSignalMap,
@@ -141,14 +142,27 @@ async function PlannerStreamedContent({
     linkedManagerId = dbUser?.fplManagerId ?? null;
     initialServerDrafts = savedDrafts;
 
-    // Fast non-blocking Redis check when user is linked and has no saved drafts yet
-    if (linkedManagerId !== null && initialServerDrafts.length === 0) {
+    // Fast non-blocking Redis check when user is linked and either has no saved
+    // drafts yet OR their active saved draft predates the latest GW deadline.
+    const activeServerDraft =
+      initialServerDrafts.find((d) => d.isActive) ??
+      initialServerDrafts[0] ??
+      null;
+    const staleActiveTargetId =
+      activeServerDraft &&
+      isPlannerDraftStaleForGw(activeServerDraft.payload, baseGw)
+        ? (activeServerDraft.payload.sourceManagerId ?? linkedManagerId)
+        : null;
+    const prewarmManagerId =
+      initialServerDrafts.length === 0 ? linkedManagerId : staleActiveTargetId;
+
+    if (prewarmManagerId !== null) {
       const hydratedDataset = hydratePlannerDataset(wireDataset);
       const cachedSeed = await loadManagerPlannerSeed({
-        managerId: linkedManagerId,
+        managerId: prewarmManagerId,
         baseGw,
         dataset: hydratedDataset,
-        origin: "linked",
+        origin: prewarmManagerId === linkedManagerId ? "linked" : "imported",
         cacheOnly: true,
       });
       if (cachedSeed.ok) {

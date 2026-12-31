@@ -102,6 +102,52 @@ export function isDoctorSuggestAvailableForGw(
   return gw >= baseGw && gw <= getDoctorSuggestMaxGw(baseGw);
 }
 
+/**
+ * Returns `true` when an FPL-linked/imported planner draft predates the latest
+ * Gameweek deadline (`currentBaseGw - 1`) and should automatically pull the
+ * manager's real post-deadline squad, bank, selling prices, free transfers,
+ * lineup, and chips from official FPL. Never touches `"scratch"` drafts.
+ */
+export function isPlannerDraftStaleForGw(
+  payload: PlannerDraftPayload,
+  currentBaseGw: number
+): boolean {
+  if (payload.origin === "scratch") return false;
+  if (currentBaseGw <= 1) return false;
+  if (payload.baseGw < currentBaseGw) return true;
+  const latestLockedGw = currentBaseGw - 1;
+  if (
+    typeof payload.sourceGw === "number" &&
+    payload.sourceGw < latestLockedGw
+  ) {
+    const usedFreeHitInLockedGw = payload.historicalChips.some(
+      (c) => c.code === "freehit" && c.event === latestLockedGw
+    );
+    if (!usedFreeHitInLockedGw) return true;
+  }
+  return false;
+}
+
+/**
+ * Returns `true` only when a fetched manager seed actually reflects the newly
+ * locked Gameweek (`currentBaseGw - 1`), rather than a temporary pre-update
+ * 404 fallback to the previous Gameweek while FPL is still updating right
+ * after a deadline.
+ */
+export function isSeedFreshForCurrentGw(
+  payload: PlannerDraftPayload,
+  currentBaseGw: number
+): boolean {
+  if (currentBaseGw <= 1) return true;
+  const latestLockedGw = currentBaseGw - 1;
+  if (payload.baseGw < currentBaseGw) return false;
+  if (typeof payload.sourceGw !== "number") return true;
+  if (payload.sourceGw >= latestLockedGw) return true;
+  return payload.historicalChips.some(
+    (c) => c.code === "freehit" && c.event === latestLockedGw
+  );
+}
+
 export const ALL_FPL_CHIPS: readonly FplChipCode[] = [
   "wildcard",
   "freehit",

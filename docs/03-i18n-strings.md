@@ -1508,6 +1508,7 @@ numeral systems inside one table destroys column scanning.
 | `planner.importModal.subtitle` | Paste your FPL Points link or enter your Team ID to import your 15 players, selling prices, bank, and free transfers. | الصق رابط صفحة النقاط (Points) أو أدخل رقم الـ ID لاستيراد الـ 15 لاعباً وأسعار البيع والبنك والتبديلات فوراً. |
 | `planner.importModal.loadAction` | Import Team | استيراد الفريق |
 | `planner.importModal.importedToast` | Imported {team} (GW {gw}) | تم استيراد {team} (الجولة {gw}) |
+| `planner.importModal.autoSyncedToast` | Auto-synced {team} with your latest GW {gw} squad | تم تحديث {team} تلقائياً بآخر تشكيلة بعد ديدلاين الجولة {gw} |
 
 #### planner.onboarding
 
@@ -6130,4 +6131,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6559 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6560 keys, generated from `src/i18n/dictionaries/en.ts`._

@@ -2157,6 +2157,7 @@ export const ar: Dictionary = {
         "الصق رابط صفحة النقاط (Points) أو أدخل رقم الـ ID لاستيراد الـ 15 لاعباً وأسعار البيع والبنك والتبديلات فوراً.",
       loadAction: "استيراد الفريق",
       importedToast: "تم استيراد {team} (الجولة {gw})",
+      autoSyncedToast: "تم تحديث {team} تلقائياً بآخر تشكيلة بعد ديدلاين الجولة {gw}",
     },
     onboarding: {
       badge: "مخطط الفريق",
