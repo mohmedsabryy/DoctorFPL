@@ -54,6 +54,12 @@ async function loadPitchPhoto(
 function resolveAvatarExportUrl(photoUrl: string | null): string | null {
   if (!photoUrl) return null;
   if (photoUrl.startsWith("/")) return photoUrl;
+  const sameOriginR2 = /^https:\/\/doctorfpl\.com(\/r2\/media\/avatars\/[a-zA-Z0-9/_.-]+\.(?:png|webp|jpe?g|avif))$/i.exec(
+    photoUrl
+  );
+  if (sameOriginR2?.[1]) {
+    return sameOriginR2[1];
+  }
   if (
     /^https:\/\/(?:cdn\.doctorfpl\.com|[a-z0-9.-]+\.r2\.dev)\/media\/avatars\//i.test(
       photoUrl

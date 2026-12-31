@@ -28,10 +28,9 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Short social share-card redirect links (`/go/[slug]`) are locale-agnostic
-  // so X/Twitter, Facebook, and WhatsApp render custom OG image cards directly
-  // without a redirect hop.
-  if (first === "go") {
+  // Short social share-card redirect links (`/go/[slug]`) and Caddy-proxied
+  // R2 public assets (`/r2/*`) are locale-agnostic.
+  if (first === "go" || first === "r2") {
     return NextResponse.next();
   }
 
@@ -104,6 +103,6 @@ export const config = {
    * extension (so /images/player-placeholder.svg is served, not redirected).
    */
   matcher: [
-    "/((?!api|_next/static|_next/image|favicon.ico|.*\\.[a-zA-Z0-9]+$).*)",
+    "/((?!api|r2|_next/static|_next/image|favicon.ico|.*\\.[a-zA-Z0-9]+$).*)",
   ],
 };

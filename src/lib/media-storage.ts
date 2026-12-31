@@ -232,8 +232,15 @@ export async function removeEditorialImage(url: string): Promise<void> {
   if (!url) return;
 
   const r2Base = getPublicMediaCdnBaseUrl();
-  if (r2Base && url.startsWith(`${r2Base}/media/`) && isR2Configured()) {
-    const storageKey = url.slice(`${r2Base}/media/`.length);
+  const r2Prefixes = [
+    ...(r2Base ? [`${r2Base}/media/`] : []),
+    "https://doctorfpl.com/r2/media/",
+    "https://cdn.doctorfpl.com/media/",
+    "/r2/media/",
+  ];
+  const matchedR2Prefix = r2Prefixes.find((prefix) => url.startsWith(prefix));
+  if (matchedR2Prefix && isR2Configured()) {
+    const storageKey = url.slice(matchedR2Prefix.length);
     try {
       await deleteR2Object(R2_KEYS.media(storageKey));
     } catch {

@@ -80,6 +80,11 @@ export default function nextConfig(phase: string): NextConfig {
           hostname: "cdn.doctorfpl.com",
           pathname: "/**",
         },
+        {
+          protocol: "https",
+          hostname: "doctorfpl.com",
+          pathname: "/r2/**",
+        },
       ],
     },
   };
