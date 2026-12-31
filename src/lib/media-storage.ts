@@ -42,6 +42,41 @@ function hasR2MediaStorage(): boolean {
   return isR2Configured() && Boolean(getPublicMediaCdnBaseUrl());
 }
 
+function getLocalR2MediaCacheDir(): string | null {
+  const dir = process.env.LOCAL_R2_MEDIA_CACHE_DIR?.trim();
+  return dir ? path.resolve(dir) : null;
+}
+
+async function writeLocalR2MediaMirror(
+  objectKey: string,
+  bytes: Buffer
+): Promise<void> {
+  const root = getLocalR2MediaCacheDir();
+  if (!root) return;
+  const rel = objectKey.replace(/^\/+/, "");
+  const target = path.resolve(root, rel);
+  if (!target.startsWith(root + path.sep)) return;
+  try {
+    await mkdir(path.dirname(target), { recursive: true, mode: 0o755 });
+    await writeFile(target, bytes, { mode: 0o644 });
+  } catch {
+    // Non-fatal: Cloudflare R2 remains the authoritative fallback origin
+  }
+}
+
+async function removeLocalR2MediaMirror(objectKey: string): Promise<void> {
+  const root = getLocalR2MediaCacheDir();
+  if (!root) return;
+  const rel = objectKey.replace(/^\/+/, "");
+  const target = path.resolve(root, rel);
+  if (!target.startsWith(root + path.sep)) return;
+  try {
+    await unlink(target);
+  } catch {
+    // Ignore missing cached file
+  }
+}
+
 const IMMUTABLE_MEDIA_CACHE_CONTROL =
   "public, max-age=31536000, s-maxage=31536000, immutable";
 
@@ -92,6 +127,7 @@ export async function storeEditorialImage({
       cacheControl: IMMUTABLE_MEDIA_CACHE_CONTROL,
     });
     if (uploaded) {
+      await writeLocalR2MediaMirror(objectKey, bytes);
       const cdnBase = getPublicMediaCdnBaseUrl()!;
       return {
         ok: true,
@@ -241,11 +277,13 @@ export async function removeEditorialImage(url: string): Promise<void> {
   const matchedR2Prefix = r2Prefixes.find((prefix) => url.startsWith(prefix));
   if (matchedR2Prefix && isR2Configured()) {
     const storageKey = url.slice(matchedR2Prefix.length);
+    const objectKey = R2_KEYS.media(storageKey);
     try {
-      await deleteR2Object(R2_KEYS.media(storageKey));
+      await deleteR2Object(objectKey);
     } catch {
       // Non-fatal cleanup
     }
+    await removeLocalR2MediaMirror(objectKey);
     try {
       await prisma.media.deleteMany({ where: { key: storageKey } });
     } catch {
