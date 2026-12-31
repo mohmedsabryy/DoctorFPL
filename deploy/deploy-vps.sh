@@ -90,6 +90,10 @@ fi
 echo "[deploy] Running prisma generate..."
 sudo -u doctorfpl bash -lc "cd '$TARGET_SLOT' && npx prisma generate"
 
+if [[ -d "$TARGET_SLOT/.next" ]]; then
+  chown -R doctorfpl:doctorfpl "$TARGET_SLOT/.next"
+fi
+
 echo "[deploy] Running next build for commit $NEW_SHA..."
 sudo -u doctorfpl bash -lc "cd '$TARGET_SLOT' && NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS='--max-old-space-size=2560' npm run build"
 
@@ -129,6 +133,9 @@ if [[ -d "$TARGET_SLOT/.next/static" ]]; then
   cp -r "$TARGET_SLOT/.next/static/." "$STATIC_MIRROR_DIR/"
 fi
 chown -R doctorfpl:doctorfpl "$STATIC_CHUNK_ARCHIVE" "$STATIC_MIRROR_DIR" "$TARGET_SLOT/.next/static"
+if [[ -n "$PREV_SLOT" && -d "$PREV_SLOT/.next/static" ]]; then
+  chown -R doctorfpl:doctorfpl "$PREV_SLOT/.next/static"
+fi
 chmod -R a+rX "$STATIC_MIRROR_DIR"
 
 # Sync /opt/doctorfpl & restart Python optimizer BEFORE restarting web so Next.js never caches pre-restart solver responses!
