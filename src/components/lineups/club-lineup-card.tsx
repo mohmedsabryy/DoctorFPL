@@ -2,9 +2,10 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, ImageDown } from "lucide-react";
 import { fdrColour, fdrInk, isDifficulty } from "@/components/fdr/palette";
 import { ClubLineupPitch } from "@/components/lineups/club-lineup-pitch";
+import { SaveLineupImageDialog } from "@/components/lineups/save-lineup-image-dialog";
 import { LocalTime } from "@/components/local-time";
 import { PlayerImage } from "@/components/player-image";
 import { TeamBadge } from "@/components/team-badge";
@@ -371,16 +372,21 @@ function DesktopPotentialStartersStrip({
 export function ClubLineupCard({
   item,
   locale,
+  gameweekId = 0,
+  isAdmin = false,
   defaultExpandedMobile = false,
 }: {
   item: PublicClubLineupItem;
   locale: Locale;
+  gameweekId?: number;
+  isAdmin?: boolean;
   defaultExpandedMobile?: boolean;
 }) {
   const dict = getDictionary(locale);
   const copy = dict.lineups;
   const pressCopy = dict.pressConferences;
   const [managerImgFailed, setManagerImgFailed] = useState(false);
+  const [saveDialogOpen, setSaveDialogOpen] = useState(false);
 
   const [mobileTableOpen, setMobileTableOpen] = useState(defaultExpandedMobile);
   const [syncedDefaultOpen, setSyncedDefaultOpen] = useState(
@@ -700,6 +706,22 @@ export function ClubLineupCard({
               locale={locale}
               hideHeader
               matchDesktopTableHeight
+              topCornerSlot={
+                isAdmin ? (
+                  <button
+                    type="button"
+                    aria-label={format(copy.saveImageAria, { club: clubName })}
+                    onClick={() => setSaveDialogOpen(true)}
+                    className="btn-tactile-pitch inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl px-2.5 text-micro font-black whitespace-nowrap text-navy-deep shadow-md"
+                  >
+                    <ImageDown
+                      aria-hidden="true"
+                      className="size-3.5 shrink-0"
+                    />
+                    <span>{copy.saveImageButton}</span>
+                  </button>
+                ) : undefined
+              }
             />
           </div>
 
@@ -777,6 +799,17 @@ export function ClubLineupCard({
           />
         ) : null}
       </div>
+
+      {/* Admin-Only 2x Retina Predicted Lineup PNG Export Dialog */}
+      {isAdmin && saveDialogOpen ? (
+        <SaveLineupImageDialog
+          open={saveDialogOpen}
+          onOpenChange={setSaveDialogOpen}
+          item={item}
+          gameweekId={gameweekId}
+          locale={locale}
+        />
+      ) : null}
     </article>
   );
 }

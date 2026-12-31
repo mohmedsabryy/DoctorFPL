@@ -19,7 +19,7 @@ import type { CohortStratumMeta } from "../../src/server/services/live-rank";
  */
 
 const MAGIC = Buffer.from("DFC1", "ascii");
-const FORMAT_VERSION = 1;
+const FORMAT_VERSION = 2;
 
 export type ChipBitCode = 0 | 1 | 2 | 3 | 4;
 
@@ -91,6 +91,8 @@ export type SoaCohort = {
   stratumIndex: Uint16Array;
   /** Length = `count` (transfer hit cost in points, 0..255). */
   hitCost: Uint8Array;
+  /** Length = `count` (official FPL manager entry ID; 0 in legacy v1 cohorts). */
+  entryId: Uint32Array;
 };
 
 export function allocateSoaCohort(
@@ -106,6 +108,7 @@ export function allocateSoaCohort(
     metaFlags: new Uint16Array(n),
     stratumIndex: new Uint16Array(n),
     hitCost: new Uint8Array(n),
+    entryId: new Uint32Array(n),
   };
 }
 
@@ -129,6 +132,7 @@ export function encodeBinaryCohort(cohort: SoaCohort): Buffer {
     viewToBuffer(cohort.metaFlags),
     viewToBuffer(cohort.stratumIndex),
     viewToBuffer(cohort.hitCost),
+    viewToBuffer(cohort.entryId),
   ]);
 
   return gzipSync(raw, { level: 6 });
@@ -149,7 +153,7 @@ export function decodeBinaryCohort(compressed: Buffer): SoaCohort {
   const header = JSON.parse(
     raw.subarray(8, headerEnd).toString("utf8")
   ) as SoaCohortHeader;
-  if (header.version !== FORMAT_VERSION) {
+  if (header.version !== 1 && header.version !== FORMAT_VERSION) {
     throw new Error(`Unsupported binary cohort version: ${header.version}`);
   }
 
@@ -173,6 +177,10 @@ export function decodeBinaryCohort(compressed: Buffer): SoaCohort {
   const metaFlags = new Uint16Array(takeBytes(n * 2));
   const stratumIndex = new Uint16Array(takeBytes(n * 2));
   const hitCost = new Uint8Array(takeBytes(n));
+  const entryId =
+    header.version >= 2 && offset + n * 4 <= raw.byteLength
+      ? new Uint32Array(takeBytes(n * 4))
+      : new Uint32Array(n);
 
   return {
     header,
@@ -183,5 +191,6 @@ export function decodeBinaryCohort(compressed: Buffer): SoaCohort {
     metaFlags,
     stratumIndex,
     hitCost,
+    entryId,
   };
 }

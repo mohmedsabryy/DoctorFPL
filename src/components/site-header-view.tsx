@@ -22,6 +22,7 @@ import { NavLinks } from "@/components/nav-links";
 import {
   ExpectedDataArtwork,
   FALLBACK_STAR_POOL,
+  GwQuirksArtwork,
   HorizontalSectionsCards,
   isSecondarySectionRoute,
   pickRandomPlayerTrio,
@@ -213,25 +214,25 @@ export function SiteHeaderView({
                         </PopoverPrimitive.Close>
                       </div>
 
-                      {/* 50/50 Top Split: Exclusive Teams + Expected Data */}
+                      {/* 3-Column Featured Top Strip: Exclusive Teams · Expected Data · GW Quirks */}
                       <div className="mb-3">
-                        <div className="grid grid-cols-2 gap-2.5">
+                        <div className="grid grid-cols-3 gap-2.5">
                           <button
                             type="button"
                             onClick={() => setExclusiveRowOpen((v) => !v)}
                             aria-expanded={exclusiveRowOpen}
-                            className="sections-card-exclusive flex h-12 w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 text-white shadow-xs transition-all hover:brightness-110 active:scale-[0.99]"
+                            className="sections-card-exclusive flex h-12 w-full cursor-pointer items-center justify-between gap-1.5 rounded-xl px-2.5 text-white shadow-xs transition-all hover:brightness-110 active:scale-[0.99]"
                           >
-                            <div className="flex min-w-0 items-center gap-2">
-                              <ExclusiveTeamsArtwork className="h-8 w-11 shrink-0" />
-                              <span className="text-xs font-extrabold leading-tight text-white sm:text-sm">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <ExclusiveTeamsArtwork className="h-7.5 w-9.5 shrink-0" />
+                              <span className="text-xs font-extrabold leading-tight text-white">
                                 {dictionary.nav.exclusiveTeams}
                               </span>
                             </div>
                             <ChevronDown
                               aria-hidden="true"
                               className={cn(
-                                "size-4 shrink-0 text-gold transition-transform duration-200",
+                                "size-3.5 shrink-0 text-gold transition-transform duration-200",
                                 exclusiveRowOpen && "rotate-180"
                               )}
                             />
@@ -240,17 +241,34 @@ export function SiteHeaderView({
                           <Link
                             href={localePath(locale, "/expected-data")}
                             onClick={() => setSectionsPopoverOpen(false)}
-                            className="sections-card-expected flex h-12 w-full items-center justify-between gap-2 rounded-xl px-3 text-white shadow-xs transition-all hover:brightness-110 active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
+                            className="sections-card-expected flex h-12 w-full items-center justify-between gap-1.5 rounded-xl px-2.5 text-white shadow-xs transition-all hover:brightness-110 active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
                           >
-                            <div className="flex min-w-0 items-center gap-2">
-                              <ExpectedDataArtwork className="h-8 w-11 shrink-0" />
-                              <span className="text-xs font-extrabold leading-tight text-white sm:text-sm">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <ExpectedDataArtwork className="h-7.5 w-9.5 shrink-0" />
+                              <span className="text-xs font-extrabold leading-tight text-white">
                                 {dictionary.nav.expectedData}
                               </span>
                             </div>
                             <span
                               aria-hidden="true"
                               className="size-2 shrink-0 rounded-full bg-pitch"
+                            />
+                          </Link>
+
+                          <Link
+                            href={localePath(locale, "/gw-quirks")}
+                            onClick={() => setSectionsPopoverOpen(false)}
+                            className="sections-card-quirks flex h-12 w-full items-center justify-between gap-1.5 rounded-xl px-2.5 text-white shadow-xs transition-all hover:brightness-110 active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
+                          >
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <GwQuirksArtwork className="h-7.5 w-9.5 shrink-0" />
+                              <span className="text-xs font-extrabold leading-tight text-white">
+                                {dictionary.nav.gwQuirks}
+                              </span>
+                            </div>
+                            <span
+                              aria-hidden="true"
+                              className="size-2 shrink-0 rounded-full bg-danger"
                             />
                           </Link>
                         </div>

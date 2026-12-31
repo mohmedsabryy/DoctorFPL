@@ -7,9 +7,10 @@ import { DoctorFplPageLoader } from "@/components/ui/doctor-fpl-loader";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { alternatesFor } from "@/i18n/metadata";
+import { getSession } from "@/lib/session";
 import { getPublicLineupsByGw } from "@/server/services/lineups";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 type PageProps = {
   params: Promise<{ locale: string }>;
@@ -37,12 +38,22 @@ async function LineupsStreamed({
   locale: Locale;
   clubShort: string | null;
 }) {
-  const data = await getPublicLineupsByGw();
+  const [data, session] = await Promise.all([
+    getPublicLineupsByGw(),
+    getSession().catch(() => null),
+  ]);
+  const sessionRole =
+    session && "role" in session.user
+      ? String((session.user as { role?: unknown }).role ?? "")
+      : "";
+  const isAdmin = sessionRole === "ADMIN" || sessionRole === "EDITOR";
+
   return (
     <LineupsHub
       locale={locale}
       data={data}
       initialClubShort={clubShort}
+      isAdmin={isAdmin}
     />
   );
 }

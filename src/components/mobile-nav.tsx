@@ -25,6 +25,7 @@ import {
   FALLBACK_MARQUEE,
   FALLBACK_STAR_POOL,
   FDR_MINI_TILES,
+  GwQuirksArtwork,
   pickRandomPlayerTrio,
   RefereeCardsArtwork,
   SectionPlayerCutout,
@@ -148,6 +149,7 @@ export function MobileBottomNav({
   const injuriesHref = localePath(locale, "/injuries");
   const studioHref = localePath(locale, "/studio");
   const dreamTeamHref = localePath(locale, "/dream-team");
+  const gwQuirksHref = localePath(locale, "/gw-quirks");
 
   const matchesRoute = (basePath: string) =>
     routePath === basePath || routePath.startsWith(`${basePath}/`);
@@ -162,6 +164,7 @@ export function MobileBottomNav({
   const injuriesActive = matchesRoute("/injuries");
   const studioActive = matchesRoute("/studio");
   const dreamTeamActive = matchesRoute("/dream-team");
+  const gwQuirksActive = matchesRoute("/gw-quirks");
   const exclusiveActive = matchesRoute("/exclusive-teams");
 
   const isSheetRouteActive =
@@ -175,6 +178,7 @@ export function MobileBottomNav({
     injuriesActive ||
     studioActive ||
     dreamTeamActive ||
+    gwQuirksActive ||
     exclusiveActive;
 
   const primaryTabs = [
@@ -344,6 +348,35 @@ export function MobileBottomNav({
                 />
               </Link>
             </div>
+
+            {/* Featured Full-Width GW Quirks Banner (Zero Truncation, Preserves 3x3 Symmetry Below) */}
+            <Link
+              href={gwQuirksHref}
+              data-active={gwQuirksActive ? "true" : "false"}
+              onClick={() => setSheetOpen(false)}
+              className={cn(
+                "sections-card-quirks mb-2.5 flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl px-3 py-2 text-start text-white shadow-sm transition-transform active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none",
+                gwQuirksActive && "ring-2 ring-pitch"
+              )}
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <GwQuirksArtwork className="h-7.5 w-11 shrink-0" />
+                <div className="min-w-0">
+                  <span className="block text-xs font-extrabold leading-tight text-white">
+                    {copy.gwQuirks}
+                  </span>
+                  <span className="block truncate text-chip-gw font-medium text-white/75">
+                    {getDictionary(locale).gwQuirks.tabs.worstTeam} ·{" "}
+                    {getDictionary(locale).gwQuirks.tabs.highestBench} ·{" "}
+                    {getDictionary(locale).gwQuirks.tabs.noTransfers}
+                  </span>
+                </div>
+              </div>
+              <ChevronRight
+                aria-hidden="true"
+                className="size-4 shrink-0 text-gold rtl:rotate-180"
+              />
+            </Link>
 
             {/* Compact 3-Column Broadcast Poster Card Grid */}
             <div className="grid grid-cols-3 gap-2">

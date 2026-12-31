@@ -24,6 +24,7 @@ import {
   loadPersistedCohort,
 } from "./ingestor";
 import { onLiveTickForAlerts } from "./live-alerts-worker";
+import { computeAndPublishGwQuirks } from "./gw-quirks";
 import { getOrComputePopularTransfers } from "./popular-transfers";
 
 /**
@@ -233,6 +234,9 @@ async function runDaemon(): Promise<void> {
   let currentPopularGw: number | null = null;
   let currentPopularPairs: Array<[number, number, number]> = [];
   let lastPopularAttemptAt = 0;
+  let publishedQuirksGw: number | null = null;
+  let quirksInFlight = false;
+  let lastQuirksAttemptAt = 0;
   let cachedPlayers: LivePlayerMeta[] = [];
   let cachedAvgGross: number | null = null;
   let cachedOfficialGwFinalized = false;
@@ -471,6 +475,40 @@ async function runDaemon(): Promise<void> {
       // Non-blocking Personal Bot Live Matchday Alerts (Option B PNG cards +
       // 40s VAR-safe debounce) — runs concurrently so R2 ticks never wait!
       void onLiveTickForAlerts(tick);
+
+      // Automatic Post-GW Quirks Publisher (TWAT, Highest Bench, Top 0-Transfers/0-Chips):
+      // Triggers strictly ONCE per finalized GW (`finished && data_checked`), non-blocking
+      // so live tick publishing is never delayed.
+      if (
+        cachedOfficialGwFinalized &&
+        publishedQuirksGw !== gw &&
+        !quirksInFlight &&
+        Date.now() - lastQuirksAttemptAt >= 15 * 60_000
+      ) {
+        quirksInFlight = true;
+        lastQuirksAttemptAt = Date.now();
+        const cohortForQuirks = currentCohort;
+        void computeAndPublishGwQuirks({
+          gameweekId: gw,
+          cohort: cohortForQuirks,
+          onProgress: (msg) => console.log(`[gw-quirks] ${msg}`),
+        })
+          .then(async (snap) => {
+            publishedQuirksGw = gw;
+            await sendTelegramAdminAlert(
+              `GW${gw} Quirks auto-published! Worst: ${snap.worstTeam?.netGwPoints ?? "?"} net | Bench: ${snap.highestBench?.pointsOnBench ?? "?"} pts | Set&Forget: #${snap.noTransfers?.overallRank?.toLocaleString("en-US") ?? "?"}`
+            );
+          })
+          .catch((quirkErr) => {
+            console.warn(
+              "[gw-quirks] non-fatal auto-publish error:",
+              quirkErr instanceof Error ? quirkErr.message : String(quirkErr)
+            );
+          })
+          .finally(() => {
+            quirksInFlight = false;
+          });
+      }
 
       if (state.consecutiveFailures >= 3) {
         await sendTelegramAdminAlert(

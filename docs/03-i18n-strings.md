@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{a}`, `{alt}`, `{altOpp}`, `{altR5ga}`, `{altRank}`, `{altXp}`, `{amount}`, `{ar}`, `{assists}`, `{atPart}`, `{attNote}`, `{avg}`, `{avgMins}`, `{away}`, `{b}`, `{bank}`, `{bankAfter}`, `{bench}`, `{bench1}`, `{benchIn}`, `{benchNote}`, `{benchPts}`, `{benchXp}`, `{best}`, `{bestDef}`, `{bestDefGa}`, `{bgwCount}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{capA}`, `{capB}`, `{capPart}`, `{capPct}`, `{captain}`, `{cards}`, `{cash}`, `{category}`, `{chance}`, `{channel}`, `{cheapPrice}`, `{cheaper}`, `{chip}`, `{chipTag}`, `{chips}`, `{club}`, `{clubs}`, `{conceded}`, `{cost}`, `{count}`, `{cs}`, `{cur}`, `{cushion}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{defcon90}`, `{deficit}`, `{delta}`, `{detail}`, `{dgw}`, `{dgwCount}`, `{diff}`, `{diffPart}`, `{diffXp}`, `{difficulty}`, `{easy}`, `{email}`, `{en}`, `{enablerIn}`, `{enablerOut}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{fixtures}`, `{form}`, `{formA}`, `{formB}`, `{formList}`, `{formLose}`, `{formWin}`, `{formation}`, `{from}`, `{fromGw}`, `{ft}`, `{futureXp}`, `{fxLose}`, `{fxWin}`, `{ga}`, `{gain}`, `{gainPart}`, `{gap}`, `{gf}`, `{goals}`, `{green}`, `{greeting}`, `{gw}`, `{gwEdge}`, `{gwGain}`, `{gwLoseXp}`, `{gwPts}`, `{gwWinXp}`, `{gwWinner}`, `{gwXp}`, `{gws}`, `{gwsLeft}`, `{half}`, `{halfTag}`, `{hard}`, `{haul}`, `{haulA}`, `{haulB}`, `{haulLose}`, `{haulPct}`, `{haulWin}`, `{hit}`, `{hitLabel}`, `{home}`, `{horizonXp}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPlayer}`, `{inPts}`, `{index}`, `{kept}`, `{kind}`, `{lPlayed}`, `{lStarts}`, `{lang}`, `{language}`, `{leader}`, `{leakiest}`, `{leakiestR5}`, `{left}`, `{level}`, `{limit}`, `{list}`, `{loseXp}`, `{loser}`, `{match}`, `{matches}`, `{max}`, `{maxOut}`, `{maxOwn}`, `{maxSell}`, `{mecca}`, `{members}`, `{metric}`, `{min}`, `{mins}`, `{model}`, `{month}`, `{moveSummary}`, `{moves}`, `{mult}`, `{n}`, `{name}`, `{names}`, `{need}`, `{net}`, `{netGain}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{overlap}`, `{own}`, `{ownA}`, `{ownB}`, `{owned}`, `{pCheap}`, `{pExp}`, `{page}`, `{pages}`, `{pct}`, `{penPart}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{playerA}`, `{playerB}`, `{playerLabel}`, `{playerPart}`, `{players}`, `{points}`, `{pos}`, `{price}`, `{prob}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{r5ga}`, `{r5gf}`, `{r5st}`, `{r5xgi}`, `{rank}`, `{ranks}`, `{rating}`, `{raw}`, `{reaction}`, `{reason}`, `{reasons}`, `{remaining}`, `{req}`, `{resetGw}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{run}`, `{runnerUp}`, `{safe}`, `{safeOpp}`, `{safeR5ga}`, `{safeRank}`, `{safeXp}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{seasons}`, `{secXp}`, `{second}`, `{section}`, `{selPct}`, `{sell}`, `{sent}`, `{shared}`, `{shortfall}`, `{shown}`, `{sign}`, `{slot}`, `{squadPart}`, `{star}`, `{starPts}`, `{starterOut}`, `{starts}`, `{stat}`, `{statusNote}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{summary}`, `{swing}`, `{synced}`, `{target}`, `{team}`, `{them}`, `{third}`, `{thirdXp}`, `{thr}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{toGw}`, `{tone}`, `{tool}`, `{top1}`, `{topCap}`, `{topHaul}`, `{topIn}`, `{topName}`, `{topPlayer}`, `{topPts}`, `{topSel}`, `{total}`, `{unit}`, `{url}`, `{used}`, `{val}`, `{value}`, `{venue}`, `{version}`, `{vice}`, `{wPlayed}`, `{wStarts}`, `{wcGw}`, `{weaker}`, `{weakerOpp}`, `{weakerTeam}`, `{weakerXp}`, `{winXp}`, `{winner}`, `{xg}`, `{xgi}`, `{xp}`, `{xpA}`, `{xpB}`, `{xpts}`, `{year}`, `{you}`, `{yours}`)
+(today: `{a}`, `{alt}`, `{altOpp}`, `{altR5ga}`, `{altRank}`, `{altXp}`, `{amount}`, `{ar}`, `{assists}`, `{atPart}`, `{attNote}`, `{avg}`, `{avgMins}`, `{away}`, `{b}`, `{bank}`, `{bankAfter}`, `{bench}`, `{bench1}`, `{benchIn}`, `{benchNote}`, `{benchPts}`, `{benchXp}`, `{best}`, `{bestDef}`, `{bestDefGa}`, `{bgwCount}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{capA}`, `{capB}`, `{capPart}`, `{capPct}`, `{captain}`, `{cards}`, `{cash}`, `{category}`, `{chance}`, `{channel}`, `{cheapPrice}`, `{cheaper}`, `{chip}`, `{chipTag}`, `{chips}`, `{club}`, `{clubs}`, `{cohort}`, `{conceded}`, `{cost}`, `{count}`, `{cs}`, `{cur}`, `{cushion}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{defcon90}`, `{deficit}`, `{delta}`, `{detail}`, `{dgw}`, `{dgwCount}`, `{diff}`, `{diffPart}`, `{diffXp}`, `{difficulty}`, `{easy}`, `{email}`, `{en}`, `{enablerIn}`, `{enablerOut}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{fixtures}`, `{form}`, `{formA}`, `{formB}`, `{formList}`, `{formLose}`, `{formWin}`, `{formation}`, `{from}`, `{fromGw}`, `{ft}`, `{futureXp}`, `{fxLose}`, `{fxWin}`, `{ga}`, `{gain}`, `{gainPart}`, `{gap}`, `{gf}`, `{goals}`, `{green}`, `{greeting}`, `{gross}`, `{gw}`, `{gwEdge}`, `{gwGain}`, `{gwLoseXp}`, `{gwPts}`, `{gwWinXp}`, `{gwWinner}`, `{gwXp}`, `{gws}`, `{gwsLeft}`, `{half}`, `{halfTag}`, `{hard}`, `{haul}`, `{haulA}`, `{haulB}`, `{haulLose}`, `{haulPct}`, `{haulWin}`, `{hit}`, `{hitLabel}`, `{home}`, `{horizonXp}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPlayer}`, `{inPts}`, `{index}`, `{kept}`, `{kind}`, `{lPlayed}`, `{lStarts}`, `{lang}`, `{language}`, `{leader}`, `{leakiest}`, `{leakiestR5}`, `{left}`, `{level}`, `{limit}`, `{list}`, `{loseXp}`, `{loser}`, `{match}`, `{matches}`, `{max}`, `{maxHit}`, `{maxOut}`, `{maxOwn}`, `{maxSell}`, `{mecca}`, `{members}`, `{metric}`, `{min}`, `{mins}`, `{model}`, `{month}`, `{moveSummary}`, `{moves}`, `{mult}`, `{n}`, `{name}`, `{names}`, `{need}`, `{net}`, `{netGain}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{overlap}`, `{own}`, `{ownA}`, `{ownB}`, `{owned}`, `{pCheap}`, `{pExp}`, `{page}`, `{pages}`, `{pct}`, `{penPart}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{playerA}`, `{playerB}`, `{playerLabel}`, `{playerPart}`, `{players}`, `{points}`, `{pos}`, `{preRank}`, `{price}`, `{prob}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{r5ga}`, `{r5gf}`, `{r5st}`, `{r5xgi}`, `{rank}`, `{ranks}`, `{rating}`, `{raw}`, `{reaction}`, `{reason}`, `{reasons}`, `{remaining}`, `{req}`, `{resetGw}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{run}`, `{runnerUp}`, `{safe}`, `{safeOpp}`, `{safeR5ga}`, `{safeRank}`, `{safeXp}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{seasons}`, `{secXp}`, `{second}`, `{section}`, `{selPct}`, `{sell}`, `{sent}`, `{shared}`, `{shortfall}`, `{shown}`, `{sign}`, `{slot}`, `{squadPart}`, `{star}`, `{starPts}`, `{starterOut}`, `{starts}`, `{stat}`, `{statusNote}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{summary}`, `{swing}`, `{synced}`, `{target}`, `{team}`, `{them}`, `{third}`, `{thirdXp}`, `{thr}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{toGw}`, `{tone}`, `{tool}`, `{top1}`, `{topCap}`, `{topHaul}`, `{topIn}`, `{topName}`, `{topPlayer}`, `{topPts}`, `{topSel}`, `{total}`, `{unit}`, `{url}`, `{used}`, `{val}`, `{value}`, `{venue}`, `{version}`, `{vice}`, `{wPlayed}`, `{wStarts}`, `{wcGw}`, `{weaker}`, `{weakerOpp}`, `{weakerTeam}`, `{weakerXp}`, `{winXp}`, `{winner}`, `{xg}`, `{xgi}`, `{xp}`, `{xpA}`, `{xpB}`, `{xpts}`, `{year}`, `{you}`, `{yours}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -79,6 +79,7 @@ numeral systems inside one table destroys column scanning.
 | `loading.press` | Loading press conferences... | جارٍ تحميل المؤتمرات الصحفية... |
 | `loading.lineups` | Loading predicted lineups... | جارٍ تحميل التشكيلات المتوقعة... |
 | `loading.dreamTeam` | Loading Dream Team... | جارٍ تحميل دريم تيم الجولة... |
+| `loading.gwQuirks` | Loading GW Quirks... | جارٍ تحميل طرائف الجولة... |
 | `loading.ask` | Preparing Ask Doctor... | جارٍ تجهيز اسأل الدكتور... |
 | `loading.profile` | Loading your manager profile... | جارٍ تحميل حسابك وفريقك... |
 | `loading.auth` | Preparing sign-in... | جارٍ تجهيز صفحة الحساب... |
@@ -133,6 +134,7 @@ numeral systems inside one table destroys column scanning.
 | `nav.injuriesFull` | Injuries & Cards | الإصابات والبطاقات |
 | `nav.doctorStudio` | Doctor Studio | دكتور ستوديو |
 | `nav.dreamTeam` | Dream Team | دريم تيم |
+| `nav.gwQuirks` | GW Quirks | طرائف الجولة |
 | `nav.exclusiveTeams` | Exclusive Teams | تشكيلات حصرية |
 | `nav.askDoctor` | Ask Doctor | اسأل الدكتور |
 | `nav.admin` | Admin Studio | لوحة التحكم |
@@ -2411,6 +2413,10 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `lineups.doctorNotesTitle` | Doctor's Notes | ملاحظات الدكتور |
 | `lineups.doctorNotesButtonAria` | View Doctor's Notes for {club} | عرض ملاحظات الدكتور لنادي {club} |
 | `lineups.doctorNotesCloseAria` | Close Doctor's Notes | إغلاق ملاحظات الدكتور |
+| `lineups.saveImageButton` | Save PNG | حفظ صورة |
+| `lineups.saveImageAria` | Download predicted lineup image for {club} | تحميل صورة التشكيلة المتوقعة لنادي {club} |
+| `lineups.saveImageTitle` | Download Predicted Lineup | تحميل صورة التشكيلة المتوقعة |
+| `lineups.downloadImageReady` | Lineup image downloaded! | تم حفظ صورة التشكيلة بنجاح! |
 
 ### 3.19 admin
 
@@ -6095,6 +6101,84 @@ Return cancelled for {player}❌️ | تحديث VAR للتو😬❌️
 | `expectedData.exportImage.sheetRecapDefence` | Club xGC | دفاع xGC |
 | `expectedData.exportImage.emptySheet` | No data available to export for this view yet. | لا توجد بيانات متاحة للتصدير في هذا القسم حاليًا. |
 
+### 3.30 gwQuirks
+
+| Key | English | العربية |
+|---|---|---|
+| `gwQuirks.metaTitle` | FPL GW Quirks — Worst Top 10K Team (TWAT), Highest Bench & No Transfers | DoctorFPL | طرائف الجولة — أقل تشكيلة في التوب 10K وأعلى دكة والأعلى بدون تبديلات | DoctorFPL |
+| `gwQuirks.metaDescription` | Updated automatically after every Gameweek: the Worst Top 10K Team (TWAT), Highest Bench Points in Top 10K, and the Highest-Ranked FPL Manager with zero transfers and zero chips. | تتحدث تلقائياً بعد نهاية كل جولة: أقل تشكيلة جابت نقاط في التوب 10,000، وأعلى دكة نقاط، وأعلى مدرب في الترتيب العام بدون أي تبديلات أو خواص. |
+| `gwQuirks.title` | GW Quirks | طرائف الجولة |
+| `gwQuirks.titleWithGw` | GW {gw} Quirks | طرائف الجولة {gw} |
+| `gwQuirks.subtitle` | Updated automatically after every finalized Gameweek | تتحدث تلقائياً بعد نهاية واعتماد كل جولة |
+| `gwQuirks.autoBadge` | Auto-Updated | تحديث تلقائي |
+| `gwQuirks.gameweekLabel` | GW {gw} | الجولة {gw} |
+| `gwQuirks.gameweekFull` | Gameweek {gw} | الجولة {gw} |
+| `gwQuirks.selectGwAria` | Select Gameweek | اختر الجولة |
+| `gwQuirks.saveImage` | Save Image | حفظ الصورة |
+| `gwQuirks.saveImageTitle` | Save GW Quirks Card | حفظ صورة طرائف الجولة |
+| `gwQuirks.downloadReady` | Squad image downloaded! | تم حفظ صورة التشكيلة بنجاح! |
+| `gwQuirks.benchTrayBadge` | Bench: {pts} pts | الدكة: {pts} نقطة |
+| `gwQuirks.viewOnFpl` | View on FPL | عرض في FPL |
+| `gwQuirks.emptyTitle` | GW Quirks are warming up | جارٍ تجهيز طرائف الجولة |
+| `gwQuirks.emptyBody` | This section updates automatically once the Gameweek finishes and official FPL points, auto-subs, and ranks are confirmed. | تتحدث هذه الصفحة تلقائياً فور نهاية الجولة واعتماد النقاط والتبديلات التلقائية والترتيب الرسمي من FPL. |
+| `gwQuirks.missingCategory` | No qualifying manager found for this category in GW {gw}. | لا تتوفر بيانات لهذا التصنيف في الجولة {gw} حالياً. |
+
+#### gwQuirks.tabs
+
+| Key | English | العربية |
+|---|---|---|
+| `gwQuirks.tabs.worstTeam` | Worst Team | أقل تشكيلة |
+| `gwQuirks.tabs.worstTeamShort` | Worst Team | أقل تشكيلة |
+| `gwQuirks.tabs.highestBench` | Highest Bench | أعلى دكة |
+| `gwQuirks.tabs.highestBenchShort` | Highest Bench | أعلى دكة |
+| `gwQuirks.tabs.noTransfers` | No Transfers | بدون تبديلات |
+| `gwQuirks.tabs.noTransfersShort` | No Transfers | بدون تبديلات |
+
+#### gwQuirks.awardBadges
+
+| Key | English | العربية |
+|---|---|---|
+| `gwQuirks.awardBadges.worstTeam` | Worst Team (TWAT) | أقل تشكيلة |
+| `gwQuirks.awardBadges.highestBench` | Highest Bench | أعلى دكة |
+| `gwQuirks.awardBadges.noTransfers` | Global #1 · 0 Transfers & 0 Chips | الأعلى عالمياً · 0 تبديلات و 0 خواص |
+
+#### gwQuirks.ruleCaptions
+
+| Key | English | العربية |
+|---|---|---|
+| `gwQuirks.ruleCaptions.worstTeam` | Lowest net score among Top {cohort} pre-GW managers (hits > -{maxHit} excluded) | أقل صافي نقاط بين مدربي التوب {cohort} قبل الجولة (باستبعاد الهيت فوق -{maxHit}) |
+| `gwQuirks.ruleCaptions.highestBench` | Most points left on the bench in Top {cohort} (Bench Boost excluded) | أكثر نقاط ضائعة على الدكة في التوب {cohort} بعد التبديلات التلقائية (بدون Bench Boost) |
+| `gwQuirks.ruleCaptions.noTransfers` | Highest overall rank from GW1 with zero transfers and zero chips used | أعلى مدرب في الترتيب العام من الجولة 1 بدون أي تبديلات وبدون استخدام أي خاصية |
+
+#### gwQuirks.kpis
+
+| Key | English | العربية |
+|---|---|---|
+| `gwQuirks.kpis.gwNetPoints` | GW Points | نقاط الجولة |
+| `gwQuirks.kpis.gwGrossSub` | {gross} (-{hit} hit) | {gross} (-{hit} سالب) |
+| `gwQuirks.kpis.gwPoints` | GW Points | نقاط الجولة |
+| `gwQuirks.kpis.benchPoints` | Bench Points | نقاط الدكة |
+| `gwQuirks.kpis.overallRank` | Overall Rank | الترتيب العام |
+| `gwQuirks.kpis.gwRank` | GW Rank | ترتيب الجولة |
+| `gwQuirks.kpis.totalPoints` | Total Points | إجمالي النقاط |
+| `gwQuirks.kpis.preGwArrow` | Was #{preRank} | كان #{preRank} |
+| `gwQuirks.kpis.zeroTransfersSub` | 0 Transfers · 0 Chips | 0 تبديلات · 0 خواص |
+| `gwQuirks.kpis.squadValue` | Squad Value | قيمة الفريق |
+| `gwQuirks.kpis.transfersThisGw` | GW Transfers | تبديلات الجولة |
+
+#### gwQuirks.playerModal
+
+| Key | English | العربية |
+|---|---|---|
+| `gwQuirks.playerModal.gwPoints` | GW Points | نقاط الجولة |
+| `gwQuirks.playerModal.rawPoints` | Raw Points | النقاط الأساسية |
+| `gwQuirks.playerModal.multiplier` | Multiplier | المضاعف |
+| `gwQuirks.playerModal.captainTag` | Captain | الكابتن |
+| `gwQuirks.playerModal.viceTag` | Vice-Captain | نائب الكابتن |
+| `gwQuirks.playerModal.autoSubIn` | Auto-Subbed In | تبديل تلقائي (دخل) |
+| `gwQuirks.playerModal.autoSubOut` | Auto-Subbed Out | تبديل تلقائي (خرج) |
+| `gwQuirks.playerModal.benchTag` | On Bench | على الدكة |
+
 ## 4. FPL glossary
 
 The approved glossary, complete and static: it lists every approved term
@@ -6131,4 +6215,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6560 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6614 keys, generated from `src/i18n/dictionaries/en.ts`._

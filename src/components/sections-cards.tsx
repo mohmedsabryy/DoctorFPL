@@ -47,6 +47,7 @@ export const SECONDARY_SECTION_PATHS = [
   "/injuries",
   "/studio",
   "/dream-team",
+  "/gw-quirks",
   "/exclusive-teams",
 ] as const;
 
@@ -382,6 +383,85 @@ export function ExpectedDataArtwork({ className }: { className?: string }) {
 }
 
 /**
+ * Bespoke 3-pill broadcast emblem for GW Quirks (`TWAT` crimson down-arrow ·
+ * `Highest Bench` gold bar · `No Transfers` electric-mint lock) shared across
+ * Desktop Strip, Desktop Popover, and Mobile Sections Sheet.
+ */
+export function GwQuirksArtwork({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 88 56" fill="none" className={className} aria-hidden="true">
+      {/* Main Crimson TWAT Down-Arrow Medallion */}
+      <circle
+        cx="44"
+        cy="28"
+        r="19"
+        fill="var(--color-danger)"
+        fillOpacity="0.24"
+        stroke="var(--color-danger)"
+        strokeWidth="2"
+      />
+      <circle cx="44" cy="28" r="13" fill="var(--color-danger)" />
+      <path
+        d="M44 21.5V34.5M44 34.5L39 29.5M44 34.5L49 29.5"
+        stroke="var(--color-white)"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {/* Left Gold Bench Sparkle Pill */}
+      <rect
+        x="8"
+        y="18"
+        width="14"
+        height="20"
+        rx="4"
+        fill="var(--color-gold)"
+        fillOpacity="0.24"
+        stroke="var(--color-gold)"
+        strokeWidth="1.5"
+      />
+      <line
+        x1="12"
+        y1="25"
+        x2="18"
+        y2="25"
+        stroke="var(--color-gold)"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <line
+        x1="12"
+        y1="31"
+        x2="18"
+        y2="31"
+        stroke="var(--color-gold)"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      {/* Right Mint Zero-Transfer Shield Pill */}
+      <rect
+        x="66"
+        y="18"
+        width="14"
+        height="20"
+        rx="4"
+        fill="var(--color-pitch)"
+        fillOpacity="0.22"
+        stroke="var(--color-pitch)"
+        strokeWidth="1.5"
+      />
+      <circle
+        cx="73"
+        cy="28"
+        r="3.2"
+        stroke="var(--color-pitch)"
+        strokeWidth="2"
+      />
+    </svg>
+  );
+}
+
+/**
  * Dream Team star-in-circle emblem framed with subtle orbital broadcast rings
  * for both Mobile 3x3 Sections Sheet and Desktop Horizontal Strip / Popover.
  */
@@ -456,6 +536,7 @@ export function HorizontalSectionsCards({
   const injuriesActive = matchesSectionRoute(routePath, "/injuries");
   const studioActive = matchesSectionRoute(routePath, "/studio");
   const dreamTeamActive = matchesSectionRoute(routePath, "/dream-team");
+  const gwQuirksActive = matchesSectionRoute(routePath, "/gw-quirks");
   const exclusiveActive = matchesSectionRoute(routePath, "/exclusive-teams");
 
   const titleClass = cn(
@@ -471,7 +552,7 @@ export function HorizontalSectionsCards({
         "grid",
         isPopover
           ? "grid-cols-3 gap-2.5"
-          : "grid-cols-6 gap-1.5 xl:grid-cols-11 xl:gap-1.5"
+          : "grid-cols-6 gap-1.5 xl:grid-cols-12 xl:gap-1.5"
       )}
     >
       {/* 1. Fixtures — Split Marquee Clash Crests + VS */}
@@ -873,7 +954,7 @@ export function HorizontalSectionsCards({
         <span className={titleClass}>{copy.dreamTeam}</span>
       </Link>
 
-      {/* 10. Expected Data — Desktop Strip Only (Popover renders 50/50 split above 3x3) */}
+      {/* 10. Expected Data — Desktop Strip Only (Popover renders 3-col featured bar above 3x3) */}
       {!isPopover ? (
         <Link
           href={localePath(locale, "/expected-data")}
@@ -892,6 +973,28 @@ export function HorizontalSectionsCards({
 
           <div aria-hidden="true" className="sections-hcard-scrim" />
           <span className={titleClass}>{copy.expectedData}</span>
+        </Link>
+      ) : null}
+
+      {/* 11. GW Quirks (طرائف الجولة) — Desktop Strip Only (Popover renders 3-col featured bar above 3x3) */}
+      {!isPopover ? (
+        <Link
+          href={localePath(locale, "/gw-quirks")}
+          data-active={gwQuirksActive ? "true" : "false"}
+          data-layout={layout}
+          aria-current={gwQuirksActive ? "page" : undefined}
+          onClick={onNavigate}
+          className="sections-hcard sections-card-quirks group focus-visible:ring-2 focus-visible:ring-pitch focus-visible:outline-none"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 end-1 z-10 flex items-center xl:end-1.5"
+          >
+            <GwQuirksArtwork className="h-9 w-13.5 transition-transform duration-200 group-hover:scale-105 xl:h-9.5 xl:w-14.5" />
+          </div>
+
+          <div aria-hidden="true" className="sections-hcard-scrim" />
+          <span className={titleClass}>{copy.gwQuirks}</span>
         </Link>
       ) : null}
 

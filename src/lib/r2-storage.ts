@@ -394,6 +394,9 @@ export async function deleteR2Object(objectKey: string): Promise<boolean> {
 export const R2_KEYS = {
   liveTick: (gw: number) => `live/gw${gw}/tick.json`,
   popularTransfers: (gw: number) => `live/gw${gw}/popular-transfers.json`,
+  gwQuirks: (gw: number) => `live/gw${gw}/gw-quirks.json`,
+  gwQuirksIndex: () => `live/gw-quirks-index.json`,
+  gwQuirksNoTransfersCache: () => `live/gw-quirks-notransfers-cache.json`,
   managerStatic: (gw: number, managerId: number) =>
     `m/gw${gw}/${managerId}.json`,
   cohortBinary: (gw: number) => `cohorts/gw${gw}/cohort-v1.bin`,

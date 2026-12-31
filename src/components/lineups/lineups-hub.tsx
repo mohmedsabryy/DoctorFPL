@@ -27,10 +27,12 @@ export function LineupsHub({
   locale: propLocale,
   data,
   initialClubShort = null,
+  isAdmin = false,
 }: {
   locale: Locale;
   data: PublicLineupsHubData;
   initialClubShort?: string | null;
+  isAdmin?: boolean;
 }) {
   const locale = useActiveLocale(propLocale);
   const dict = getDictionary(locale);
@@ -259,6 +261,8 @@ export function LineupsHub({
                 key={item.team.id}
                 item={item}
                 locale={locale}
+                gameweekId={data.gameweekId}
+                isAdmin={isAdmin}
                 defaultExpandedMobile={selectedClubId !== null}
               />
             ))}

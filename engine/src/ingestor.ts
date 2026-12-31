@@ -576,6 +576,7 @@ export async function ingestAndPersistCohort(params: {
     cohort.metaFlags[i] = packMetaFlags(item.capSlot, item.viceSlot, item.chip);
     cohort.stratumIndex[i] = item.stratumIndex;
     cohort.hitCost[i] = Math.max(0, Math.min(255, item.hitCost));
+    cohort.entryId[i] = item.row.entry >>> 0;
   }
 
   // 5. Persist compressed binary cohort to local NVMe + Cloudflare R2
