@@ -11,7 +11,7 @@ import {
   Wand2,
   X,
 } from "lucide-react";
-import { importManagerForPlannerAction } from "@/actions/planner";
+import { importManagerForPlanner } from "@/lib/planner-client-api";
 import { DoctorFplLogoMark } from "@/components/brand-icons";
 import { Button } from "@/components/ui/button";
 import {
@@ -114,7 +114,11 @@ export function PlannerOnboardingDialog({
     }
 
     setLoading(true);
-    const result = await importManagerForPlannerAction(parsed.id, false);
+    const result = await importManagerForPlanner(
+      parsed.id,
+      false,
+      fplCopy.unavailable
+    );
     setLoading(false);
 
     if (!result.ok) {

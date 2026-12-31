@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Check, ChevronDown, HelpCircle } from "lucide-react";
-import { importManagerForPlannerAction } from "@/actions/planner";
+import { importManagerForPlanner } from "@/lib/planner-client-api";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -83,7 +83,11 @@ export function ImportPlannerTeamDialog({
     }
 
     setLoading(true);
-    const result = await importManagerForPlannerAction(parsed.id, false);
+    const result = await importManagerForPlanner(
+      parsed.id,
+      false,
+      fplCopy.unavailable
+    );
     setLoading(false);
 
     if (!result.ok) {

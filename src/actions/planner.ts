@@ -30,8 +30,10 @@ const MAX_DRAFT_NAME_LENGTH = 60;
 async function resolveRateLimitBucket(userId: string | null): Promise<string | null> {
   if (userId) return userId;
   const reqHeaders = await headers();
+  const trustCf =
+    process.env.TRUST_CLOUDFLARE_PROXY?.trim().toLowerCase() === "true";
   const rawIp =
-    reqHeaders.get("cf-connecting-ip")?.trim() ||
+    (trustCf ? reqHeaders.get("cf-connecting-ip")?.trim() : null) ||
     reqHeaders.get("x-real-ip")?.trim() ||
     null;
   if (!rawIp) return null;

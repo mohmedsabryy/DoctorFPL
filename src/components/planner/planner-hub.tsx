@@ -18,14 +18,14 @@ import {
   X,
 } from "lucide-react";
 import {
-  deletePlannerDraftAction,
-  duplicatePlannerDraftAction,
-  importManagerForPlannerAction,
-  renamePlannerDraftAction,
-  savePlannerDraftAction,
-  setActivePlannerDraftAction,
-  syncGuestDraftsAction,
-} from "@/actions/planner";
+  deletePlannerDraft,
+  duplicatePlannerDraft,
+  importManagerForPlanner,
+  renamePlannerDraft,
+  savePlannerDraft,
+  setActivePlannerDraft,
+  syncGuestDrafts,
+} from "@/lib/planner-client-api";
 import { Container } from "@/components/container";
 import { useActiveLocale } from "@/components/locale-provider";
 import { CompareDraftsDialog } from "@/components/planner/compare-drafts-dialog";
@@ -860,13 +860,16 @@ export function PlannerHub({
           draft.id !== "pending-imported" &&
           !draft.id.startsWith("local-")
         ) {
-          void savePlannerDraftAction({
-            id: draft.id,
-            name: draft.name,
-            formation: nextFormation,
-            payload: freshPayload,
-            makeActive: true,
-          }).then((saveRes) => {
+          void savePlannerDraft(
+            {
+              id: draft.id,
+              name: draft.name,
+              formation: nextFormation,
+              payload: freshPayload,
+              makeActive: true,
+            },
+            copy.errors.saveFailed
+          ).then((saveRes) => {
             if (saveRes.ok) {
               for (const d of saveRes.drafts) {
                 savedBaselineByIdRef.current.set(
@@ -900,9 +903,10 @@ export function PlannerHub({
       setSyncingLinked(true);
       void (async () => {
         try {
-          const res = await importManagerForPlannerAction(
+          const res = await importManagerForPlanner(
             targetManagerId,
-            true
+            true,
+            dictionary.settings.fplId.unavailable
           );
           if (!res.ok) return;
           applyFreshPayload(res.payload, res.seed.teamName || null);
@@ -919,7 +923,9 @@ export function PlannerHub({
       resolveFormationFromPayload,
       showInlineBanner,
       copy.importModal.autoSyncedToast,
+      copy.errors.saveFailed,
       dictionary.settings.fplId.unnamedTeam,
+      dictionary.settings.fplId.unavailable,
     ]
   );
 
@@ -984,9 +990,10 @@ export function PlannerHub({
         if (storedGuestId !== null) {
           setSyncingLinked(true);
           void (async () => {
-            const res = await importManagerForPlannerAction(
+            const res = await importManagerForPlanner(
               storedGuestId,
-              false
+              false,
+              dictionary.settings.fplId.unavailable
             );
             setSyncingLinked(false);
             if (!res.ok) return;
@@ -1099,12 +1106,13 @@ export function PlannerHub({
     );
     if (nonEmptyGuest.length > 0 && initialServerDrafts.length === 0) {
       void (async () => {
-        const res = await syncGuestDraftsAction(
+        const res = await syncGuestDrafts(
           nonEmptyGuest.map((g) => ({
             name: g.name,
             formation: g.formation,
             payload: g.payload,
-          }))
+          })),
+          copy.errors.saveFailed
         );
         clearGuestLocalDrafts();
         if (res.ok && res.drafts.length > 0) {
@@ -1172,7 +1180,11 @@ export function PlannerHub({
     ) {
       setSyncingLinked(true);
       void (async () => {
-        const res = await importManagerForPlannerAction(linkedManagerId, false);
+        const res = await importManagerForPlanner(
+          linkedManagerId,
+          false,
+          dictionary.settings.fplId.unavailable
+        );
         setSyncingLinked(false);
         if (res.ok) {
           const draftName = res.seed.teamName
@@ -1213,6 +1225,8 @@ export function PlannerHub({
     resolveFormationFromPayload,
     copy.drafts.linkedDraftName,
     copy.drafts.defaultDraftName,
+    copy.errors.saveFailed,
+    dictionary.settings.fplId.unavailable,
   ]);
 
   // Direct `?id=` import bridge (e.g. from Homepage Command Hero):
@@ -1254,9 +1268,10 @@ export function PlannerHub({
     setWelcomeModalOpen(false);
     setSyncingLinked(true);
     void (async () => {
-      const res = await importManagerForPlannerAction(
+      const res = await importManagerForPlanner(
         initialRequestedManagerId,
-        false
+        false,
+        dictionary.settings.fplId.unavailable
       );
       setSyncingLinked(false);
       cleanUrl();
@@ -1295,6 +1310,7 @@ export function PlannerHub({
     isAuthenticated,
     copy.drafts.linkedDraftName,
     copy.drafts.defaultDraftName,
+    dictionary.settings.fplId.unavailable,
   ]);
 
   // Snapshot guest working draft and open Sign-In Required Dialog
@@ -1395,13 +1411,16 @@ export function PlannerHub({
         ? activeDraftId
         : null;
 
-    const res = await savePlannerDraftAction({
-      id: targetId,
-      name: activeDraftName,
-      formation: gwState.formationLabel,
-      payload,
-      makeActive: true,
-    });
+    const res = await savePlannerDraft(
+      {
+        id: targetId,
+        name: activeDraftName,
+        formation: gwState.formationLabel,
+        payload,
+        makeActive: true,
+      },
+      copy.errors.saveFailed
+    );
     setSaving(false);
 
     if (!res.ok) {
@@ -1429,13 +1448,16 @@ export function PlannerHub({
     }
 
     setSaving(true);
-    const res = await savePlannerDraftAction({
-      id: null,
-      name,
-      formation: gwState.formationLabel,
-      payload,
-      makeActive: true,
-    });
+    const res = await savePlannerDraft(
+      {
+        id: null,
+        name,
+        formation: gwState.formationLabel,
+        payload,
+        makeActive: true,
+      },
+      copy.errors.saveFailed
+    );
     setSaving(false);
     if (!res.ok) {
       toastError("planner-new-err", res.error);
@@ -1483,7 +1505,7 @@ export function PlannerHub({
     }
 
     if (!id.startsWith("local-") && id !== "pending-linked") {
-      const res = await setActivePlannerDraftAction(id);
+      const res = await setActivePlannerDraft(id, copy.errors.saveFailed);
       if (res.ok) {
         for (const d of res.drafts) {
           savedBaselineByIdRef.current.set(d.id, JSON.stringify(d.payload));
@@ -1503,7 +1525,7 @@ export function PlannerHub({
       setDrafts(updated);
       return;
     }
-    const res = await renamePlannerDraftAction(id, name);
+    const res = await renamePlannerDraft(id, name, copy.errors.saveFailed);
     if (res.ok) setDrafts(res.drafts);
     else toastError("planner-rename-err", res.error);
   };
@@ -1517,13 +1539,16 @@ export function PlannerHub({
     if (!src) return;
 
     if (id.startsWith("local-")) {
-      const saved = await savePlannerDraftAction({
-        id: null,
-        name: format(copy.drafts.copySuffix, { name: src.name }),
-        formation: src.formation,
-        payload: structuredClone(src.payload),
-        makeActive: true,
-      });
+      const saved = await savePlannerDraft(
+        {
+          id: null,
+          name: format(copy.drafts.copySuffix, { name: src.name }),
+          formation: src.formation,
+          payload: structuredClone(src.payload),
+          makeActive: true,
+        },
+        copy.errors.saveFailed
+      );
       if (saved.ok) {
         setDrafts(saved.drafts);
         setActiveDraftId(saved.draft.id);
@@ -1532,7 +1557,7 @@ export function PlannerHub({
       return;
     }
 
-    const res = await duplicatePlannerDraftAction(id);
+    const res = await duplicatePlannerDraft(id, copy.errors.saveFailed);
     if (!res.ok) {
       toastError("planner-dup-err", res.error);
       return;
@@ -1554,7 +1579,7 @@ export function PlannerHub({
     }
     if (drafts.length <= 1) return;
 
-    const res = await deletePlannerDraftAction(id);
+    const res = await deletePlannerDraft(id, copy.errors.saveFailed);
     if (!res.ok) {
       toastError("planner-del-err", res.error);
       return;
@@ -1602,7 +1627,11 @@ export function PlannerHub({
       return;
     }
     setSyncingLinked(true);
-    const res = await importManagerForPlannerAction(targetManagerId, true);
+    const res = await importManagerForPlanner(
+      targetManagerId,
+      true,
+      dictionary.settings.fplId.unavailable
+    );
     setSyncingLinked(false);
 
     if (!res.ok) {
