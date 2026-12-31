@@ -5,6 +5,7 @@ import Link from "next/link";
 import { DoctorFplLogoMark } from "@/components/brand-icons";
 import { LocalTime } from "@/components/local-time";
 import { TeamBadge } from "@/components/team-badge";
+import { SmoothImage } from "@/components/ui/smooth-image";
 import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import { clubCompactName } from "@/lib/club-name";
@@ -238,10 +239,10 @@ export function HomeArticlesCard({
           >
             <div className="aspect-[16/9] w-full shrink-0 overflow-hidden rounded-xl border border-slate-100 bg-slate-100 sm:aspect-[16/10] sm:w-56 md:w-60">
               {leadItem.imageUrl ? (
-                /* eslint-disable-next-line @next/next/no-img-element -- lead article cover image */
-                <img
+                <SmoothImage
                   src={leadItem.imageUrl}
                   alt=""
+                  tone="light"
                   loading="lazy"
                   decoding="async"
                   className="size-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.02]"
@@ -283,10 +284,10 @@ export function HomeArticlesCard({
                   >
                     <div className="h-15 w-20 shrink-0 overflow-hidden rounded-lg border border-slate-200/70 bg-slate-100">
                       {item.imageUrl ? (
-                        /* eslint-disable-next-line @next/next/no-img-element -- secondary article thumbnail */
-                        <img
+                        <SmoothImage
                           src={item.imageUrl}
                           alt=""
+                          tone="light"
                           loading="lazy"
                           decoding="async"
                           className="size-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.04]"

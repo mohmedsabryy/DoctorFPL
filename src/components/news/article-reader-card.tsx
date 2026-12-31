@@ -12,6 +12,7 @@ import { CONTENT_LANG_STORAGE_KEY } from "@/components/news/news-hub";
 import { ReactionsBar } from "@/components/news/reactions-bar";
 import { TaggedPlayersStrip } from "@/components/news/tagged-players-strip";
 import { TeamBadge } from "@/components/team-badge";
+import { SmoothImage } from "@/components/ui/smooth-image";
 import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import type {
@@ -339,10 +340,11 @@ export function ArticleReaderCard({
             <div className="px-4 pt-5 pb-5 sm:px-7 sm:pt-6 sm:pb-7 md:px-9">
               {post.coverImageUrl ? (
                 <div className="mb-6 aspect-16/10 w-full overflow-hidden rounded-xl border border-slate-200/85 bg-slate-100 shadow-xs">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <SmoothImage
                     src={post.coverImageUrl}
                     alt={title}
+                    tone="light"
+                    decoding="async"
                     className="h-full w-full object-cover"
                   />
                 </div>
@@ -470,10 +472,10 @@ export function ArticleReaderCard({
                       >
                         <div className="post-media-stage relative aspect-16/10 w-22 shrink-0 overflow-hidden rounded-lg">
                           {item.heroImageUrl ? (
-                            /* eslint-disable-next-line @next/next/no-img-element */
-                            <img
+                            <SmoothImage
                               src={item.heroImageUrl}
                               alt={itemTitle}
+                              tone="dark"
                               loading="lazy"
                               decoding="async"
                               className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"

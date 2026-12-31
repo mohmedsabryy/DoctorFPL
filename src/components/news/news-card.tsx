@@ -9,6 +9,7 @@ import { EditorialHtmlContent } from "@/components/news/editorial-html-content";
 import { ReactionsBar } from "@/components/news/reactions-bar";
 import { TaggedPlayersStrip } from "@/components/news/tagged-players-strip";
 import { TeamBadge } from "@/components/team-badge";
+import { SmoothImage } from "@/components/ui/smooth-image";
 import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary } from "@/i18n/dictionaries";
 import type {
@@ -267,12 +268,17 @@ export function NewsCard({
             {renderArticleFullInline ? (
               <div className="relative h-full w-full">
                 {item.heroImageUrl ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
+                  <SmoothImage
                     src={item.heroImageUrl}
                     alt={shareLabel}
+                    tone="dark"
                     loading="lazy"
                     decoding="async"
+                    wrapperClassName={
+                      item.isHeroPitchSnapshot
+                        ? "flex max-h-[var(--post-pitch-stage-max-h)] items-center justify-center"
+                        : "h-full w-full"
+                    }
                     className={cn(
                       "w-full",
                       item.isHeroPitchSnapshot
@@ -337,12 +343,17 @@ export function NewsCard({
                 className="group block h-full w-full focus-visible:outline-none"
               >
                 {item.heroImageUrl ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
+                  <SmoothImage
                     src={item.heroImageUrl}
                     alt={shareLabel}
+                    tone="dark"
                     loading="lazy"
                     decoding="async"
+                    wrapperClassName={
+                      item.isHeroPitchSnapshot
+                        ? "flex max-h-[var(--post-pitch-stage-max-h)] items-center justify-center"
+                        : "h-full w-full"
+                    }
                     className={cn(
                       "w-full transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:group-hover:scale-100",
                       item.isHeroPitchSnapshot

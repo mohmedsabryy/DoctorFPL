@@ -6842,6 +6842,183 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   }
 }
 
+/* ============================================================================
+   GPU-Composited Image Loading Shimmer + Smooth Decode Fade-In
+   - Zero JS animation loops; uses translate3d on a ::after sheen so mobile
+     browsers stay locked at 60fps and never repaint main-thread layouts.
+   - Completely unmounts/halts once loaded, and respects prefers-reduced-motion.
+   ============================================================================ */
+
+@keyframes doctorImgShimmerSweep {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+.img-shimmer-light {
+  background-color: var(--color-slate-100);
+  overflow: hidden;
+}
+
+.img-shimmer-light::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(
+    105deg,
+    transparent 18%,
+    color-mix(in srgb, var(--color-white) 72%, transparent) 48%,
+    color-mix(in srgb, var(--color-pitch) 10%, var(--color-white)) 54%,
+    transparent 82%
+  );
+  will-change: transform;
+  animation: doctorImgShimmerSweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.img-shimmer-dark {
+  background-color: var(--color-navy-deep);
+  overflow: hidden;
+}
+
+.img-shimmer-dark::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(
+    105deg,
+    transparent 18%,
+    color-mix(in srgb, var(--color-white) 10%, transparent) 48%,
+    color-mix(in srgb, var(--color-pitch) 14%, transparent) 54%,
+    transparent 82%
+  );
+  will-change: transform;
+  animation: doctorImgShimmerSweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Inline editorial & quick-post image shimmer wrapper */
+.editorial-prose .editorial-img-skeleton {
+  position: relative;
+  display: block;
+  margin: 1.5rem auto;
+  overflow: hidden;
+  border-radius: 1rem;
+}
+
+.editorial-prose .editorial-img-skeleton[data-size="sm"] {
+  width: min(100%, 15.5rem);
+}
+
+.editorial-prose .editorial-img-skeleton[data-size="md"] {
+  width: min(100%, 26rem);
+}
+
+.editorial-prose .editorial-img-skeleton[data-size="full"] {
+  width: 100%;
+}
+
+.editorial-prose .editorial-img-skeleton[data-align="start"] {
+  margin-inline-start: 0;
+  margin-inline-end: auto;
+}
+
+.editorial-prose .editorial-img-skeleton[data-align="center"] {
+  margin-inline: auto;
+}
+
+.editorial-prose .editorial-img-skeleton[data-align="end"] {
+  margin-inline-start: auto;
+  margin-inline-end: 0;
+}
+
+.editorial-prose .editorial-img-skeleton[data-pitch-snapshot="true"] {
+  max-width: min(100%, 34rem);
+  border-radius: 0.875rem;
+}
+
+.editorial-prose .editorial-img-skeleton[data-player-spot="true"] {
+  max-width: min(100%, 26rem);
+  border-radius: 0.875rem;
+}
+
+.editorial-prose .editorial-img-skeleton > img {
+  margin: 0;
+}
+
+.quick-post-media .editorial-img-skeleton {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.editorial-prose div[data-image-pair="true"] .editorial-img-skeleton {
+  width: 100%;
+  margin: 0;
+  border-radius: 0.875rem;
+}
+
+.editorial-prose .editorial-img-skeleton[data-loading="true"] {
+  min-height: 13rem;
+  background-color: var(--color-slate-100);
+  border: 1px solid color-mix(in srgb, var(--color-slate-200) 90%, transparent);
+}
+
+.editorial-prose div[data-image-pair="true"] .editorial-img-skeleton[data-loading="true"] {
+  min-height: 9.5rem;
+}
+
+.editorial-prose .editorial-img-skeleton[data-loading="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(
+    105deg,
+    transparent 18%,
+    color-mix(in srgb, var(--color-white) 76%, transparent) 48%,
+    color-mix(in srgb, var(--color-pitch) 10%, var(--color-white)) 54%,
+    transparent 82%
+  );
+  will-change: transform;
+  animation: doctorImgShimmerSweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.editorial-prose .editorial-img-skeleton[data-loading="false"] {
+  min-height: 0;
+  background-color: transparent;
+  border-color: transparent;
+  overflow: visible;
+}
+
+.editorial-prose .editorial-img-skeleton[data-loading="false"]::after {
+  display: none;
+  animation: none;
+}
+
+.editorial-prose img[data-fade-state="loading"] {
+  opacity: 0;
+}
+
+.editorial-prose img[data-fade-state="loaded"] {
+  opacity: 1;
+  transition: opacity 240ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .img-shimmer-light::after,
+  .img-shimmer-dark::after,
+  .editorial-prose .editorial-img-skeleton[data-loading="true"]::after {
+    animation: none;
+    display: none;
+  }
+
+  .editorial-prose img[data-fade-state="loaded"] {
+    transition: none;
+  }
+}
+
+
 
 
 

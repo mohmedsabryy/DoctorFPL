@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, useId, useState } from "react";
+import { SmoothImage } from "@/components/ui/smooth-image";
 import {
   getExclusiveAvatarPreset,
   type AvatarAccessory,
@@ -390,10 +391,11 @@ export const ExclusiveStarAvatar = memo(function ExclusiveStarAvatar({
       )}
     >
       {showPhoto ? (
-        /* eslint-disable-next-line @next/next/no-img-element -- Admin uploaded Cloudflare R2 avatar with graceful vector fallback. */
-        <img
+        <SmoothImage
           src={photoUrl!}
           alt={alt}
+          tone="dark"
+          loading="lazy"
           decoding="async"
           onError={() => setFailedSrc(photoUrl)}
           className="size-full object-cover object-top select-none"

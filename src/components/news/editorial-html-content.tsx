@@ -54,12 +54,78 @@ export function EditorialHtmlContent({
     const root = containerRef.current;
     if (!root) return;
 
+    const cleanups: Array<() => void> = [];
+
+    // 1. Progressive GPU shimmer skeleton + smooth 240ms fade-in for inline
+    //    editorial & quick-post images that are not yet cached in the browser.
+    const allImages = root.querySelectorAll<HTMLImageElement>("img");
+    for (const img of allImages) {
+      if (
+        img.closest('a[data-inline-player-banner="true"]') ||
+        img.closest('[data-player-card="true"]') ||
+        img.closest('[data-player-card-editor="true"]')
+      ) {
+        continue;
+      }
+
+      if (img.complete && img.naturalWidth > 0) {
+        img.setAttribute("data-fade-state", "loaded");
+        continue;
+      }
+
+      let wrapper = img.parentElement?.classList.contains("editorial-img-skeleton")
+        ? (img.parentElement as HTMLSpanElement)
+        : null;
+
+      if (!wrapper && img.parentNode) {
+        wrapper = document.createElement("span");
+        wrapper.className = "editorial-img-skeleton";
+        for (const attr of [
+          "data-size",
+          "data-align",
+          "data-pitch-snapshot",
+          "data-player-spot",
+        ]) {
+          const val = img.getAttribute(attr);
+          if (val) wrapper.setAttribute(attr, val);
+        }
+        img.parentNode.insertBefore(wrapper, img);
+        wrapper.appendChild(img);
+      }
+
+      if (!wrapper) continue;
+
+      wrapper.setAttribute("data-loading", "true");
+      img.setAttribute("data-fade-state", "loading");
+
+      const finish = () => {
+        wrapper?.setAttribute("data-loading", "false");
+        img.setAttribute("data-fade-state", "loaded");
+      };
+
+      const fallbackTimer = window.setTimeout(finish, 8000);
+      const onDone = () => {
+        window.clearTimeout(fallbackTimer);
+        finish();
+      };
+
+      img.addEventListener("load", onDone, { once: true });
+      img.addEventListener("error", onDone, { once: true });
+      cleanups.push(() => {
+        window.clearTimeout(fallbackTimer);
+        img.removeEventListener("load", onDone);
+        img.removeEventListener("error", onDone);
+      });
+
+      if (img.complete && img.naturalWidth > 0) {
+        onDone();
+      }
+    }
+
+    // 2. Balance side-by-side 2-up image pairs when dimensions load
     const pairs = root.querySelectorAll<HTMLDivElement>(
       'div[data-image-pair="true"]'
     );
-    if (pairs.length === 0) return;
-
-    const cleanups: Array<() => void> = [];
 
     for (const pairEl of pairs) {
       const imgs = pairEl.querySelectorAll("img");
