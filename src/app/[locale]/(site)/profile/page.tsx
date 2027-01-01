@@ -96,15 +96,17 @@ type ProfileSearchParams = Promise<{
   error?: string;
 }>;
 
+type ProfileUser = Awaited<ReturnType<typeof requireUser>>;
+
 async function ProfileStreamedContent({
   locale,
+  user,
   searchParams,
 }: {
   locale: Locale;
+  user: ProfileUser;
   searchParams: ProfileSearchParams;
 }) {
-  const user = await requireUser(locale, "/profile");
-
   const dictionary = getDictionary(locale);
   const copy = dictionary.settings;
   const navCopy = dictionary.nav;
@@ -352,10 +354,15 @@ export default async function ProfilePage({
 }) {
   const { locale: rawLocale } = await params;
   const locale = isLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE;
+  const user = await requireUser(locale, "/profile");
 
   return (
     <Suspense fallback={<DoctorFplPageLoader locale={locale} scene="profile" />}>
-      <ProfileStreamedContent locale={locale} searchParams={searchParams} />
+      <ProfileStreamedContent
+        locale={locale}
+        user={user}
+        searchParams={searchParams}
+      />
     </Suspense>
   );
 }

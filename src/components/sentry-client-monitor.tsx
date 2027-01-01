@@ -29,6 +29,14 @@ export function reportClientError(report: ClientErrorReport): void {
   if (process.env.NODE_ENV !== "production") return;
   if (reportsSentCount >= MAX_REPORTS_PER_SESSION) return;
 
+  if (
+    report.digest &&
+    (report.digest.startsWith("NEXT_REDIRECT") ||
+      report.digest.startsWith("NEXT_NOT_FOUND"))
+  ) {
+    return;
+  }
+
   const message = (report.message || "").trim().slice(0, 800);
   if (!message || IGNORED_RE.test(message)) return;
 
@@ -70,6 +78,12 @@ export function reportClientError(report: ClientErrorReport): void {
  * Captures uncaught browser exceptions and unhandled promise rejections
  * across all mobile & desktop visitors and relays them to Sentry.
  */
+function extractErrorDigest(err: unknown): string | undefined {
+  if (!err || typeof err !== "object") return undefined;
+  const candidate = (err as Record<string, unknown>).digest;
+  return typeof candidate === "string" ? candidate : undefined;
+}
+
 export function SentryClientMonitor() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") return;
@@ -83,12 +97,14 @@ export function SentryClientMonitor() {
         return;
       }
       const err = event.error instanceof Error ? event.error : null;
+      const digest = extractErrorDigest(err ?? event.error);
       reportClientError({
         name: err?.name || "WindowError",
         // i18n-exempt: internal Sentry telemetry fallback, never rendered.
         message: err?.message || event.message || "uncaught_window_error",
         stack: err?.stack,
         source: "window_error",
+        digest,
       });
     };
 
@@ -96,12 +112,14 @@ export function SentryClientMonitor() {
       const reason = event.reason;
       if (reason instanceof Error) {
         if (reason.name === "AbortError") return;
+        const digest = extractErrorDigest(reason);
         reportClientError({
           name: reason.name || "UnhandledRejection",
           // i18n-exempt: internal Sentry telemetry fallback, never rendered.
           message: reason.message || "unhandled_promise_rejection",
           stack: reason.stack,
           source: "unhandled_rejection",
+          digest,
         });
       } else if (typeof reason === "string" && reason.trim()) {
         reportClientError({
