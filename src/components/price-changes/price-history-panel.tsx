@@ -32,10 +32,12 @@ type RecentTableRow = {
 function formatHumanDate(isoDate: string, locale: Locale): string {
   const ts = Date.parse(`${isoDate}T00:00:00Z`);
   if (!Number.isFinite(ts)) return isoDate;
-  return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+  return new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",
+    timeZone: "UTC",
+    numberingSystem: "latn",
   }).format(new Date(ts));
 }
 

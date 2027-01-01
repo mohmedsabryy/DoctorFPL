@@ -7,6 +7,7 @@ import { TeamBadge } from "@/components/team-badge";
 import type { Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { clubCompactName, clubDisplayName } from "@/lib/club-name";
+import { SITE_TIME_ZONE } from "@/lib/datetime";
 import type { ExpectedMatchCard } from "@/lib/expected-data-types";
 import { cn } from "@/lib/utils";
 
@@ -15,12 +16,14 @@ function formatKickoff(iso: string | null, locale: Locale): string {
   const date = new Date(iso);
   if (!Number.isFinite(date.getTime())) return "";
   try {
-    return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+    return new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en-GB", {
       weekday: "short",
       day: "numeric",
       month: "short",
       hour: "2-digit",
       minute: "2-digit",
+      timeZone: SITE_TIME_ZONE,
+      numberingSystem: "latn",
     }).format(date);
   } catch {
     return "";

@@ -23,6 +23,7 @@ import {
 import type { Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import { formatTenthsPrice } from "@/lib/price-changes-engine";
+import { SITE_TIME_ZONE } from "@/lib/datetime";
 import type {
   PriceChangePlayerItem,
   SquadPlayerValueShield,
@@ -40,9 +41,11 @@ const intFmt = new Intl.NumberFormat("en-US");
 function formatShortDate(iso: string, locale: Locale): string {
   const ts = Date.parse(iso);
   if (!Number.isFinite(ts)) return "";
-  return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+  return new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en-GB", {
     day: "numeric",
     month: "short",
+    timeZone: SITE_TIME_ZONE,
+    numberingSystem: "latn",
   }).format(new Date(ts));
 }
 

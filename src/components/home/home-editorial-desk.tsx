@@ -57,9 +57,11 @@ function formatShortDate(iso: string | null, locale: Locale): string {
   const ms = Date.parse(iso);
   if (!Number.isFinite(ms)) return "";
   try {
-    return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", {
+    return new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en-GB", {
       month: "short",
       day: "numeric",
+      timeZone: SITE_TIME_ZONE,
+      numberingSystem: "latn",
     }).format(new Date(ms));
   } catch {
     return "";
@@ -387,10 +389,11 @@ function formatNonTodayWeekday(
     ...(timeZone ? { timeZone } : {}),
   });
   if (dateFmt.format(kickoff) === dateFmt.format(new Date())) return null;
-  const intlLocale = locale === "ar" ? "ar-EG" : "en-GB";
+  const intlLocale = locale === "ar" ? "ar" : "en-GB";
   return new Intl.DateTimeFormat(intlLocale, {
     weekday: "short",
     ...(timeZone ? { timeZone } : {}),
+    numberingSystem: "latn",
   }).format(kickoff);
 }
 

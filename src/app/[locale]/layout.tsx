@@ -205,6 +205,7 @@ export default async function LocaleLayout({
     <html
       lang={language}
       dir={direction}
+      suppressHydrationWarning
       className={`${plusJakartaSans.variable} ${inter.variable} ${barlowCondensed.variable} ${ibmPlexArabic.variable} ${cairoVerdict.variable}`}
     >
       <head>
