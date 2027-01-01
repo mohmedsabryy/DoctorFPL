@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getRedis } from "@/lib/redis";
 import type { SyncJob } from "@/server/sync/runner";
@@ -10,6 +10,10 @@ export const dynamic = "force-dynamic";
  * when did each sync job last run and last succeed. Deliberately unauthenticated
  * (per the API contract) and uncached — a health endpoint that can lie is worse
  * than none. Returns 503 when Postgres is unreachable or Redis is erroring.
+ *
+ * Pass `?lite=1` for reverse-proxy liveness probes (Caddy every 3s across 4
+ * workers): responds in <1ms from RAM with zero Neon Postgres / Redis queries
+ * so external DB latency blips never trip all upstreams into 503.
  */
 
 const JOBS: SyncJob[] = ["bootstrap", "fixtures", "live"];
@@ -41,7 +45,14 @@ async function jobHealth(job: SyncJob): Promise<JobHealth> {
   };
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  if (request.nextUrl.searchParams.get("lite") === "1") {
+    return NextResponse.json(
+      { ok: true, mode: "liveness" },
+      { status: 200, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
   let postgres: "ok" | "error" = "ok";
   try {
     // i18n-exempt: SQL probe, never rendered.
