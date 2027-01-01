@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { RefreshCw, ArrowRight } from "lucide-react";
 import { DoctorFplLogoMark } from "@/components/brand-icons";
 import { useActiveLocale } from "@/components/locale-provider";
+import { reportClientError } from "@/components/sentry-client-monitor";
 import { Button } from "@/components/ui/button";
 import { DoctorFplSectionLoader } from "@/components/ui/doctor-fpl-loader";
 import { DEFAULT_LOCALE, isLocale, localePath } from "@/i18n/config";
@@ -55,6 +56,19 @@ export function ErrorState({
     () => isStaleDeployError && canAttemptSilentStaleReload(),
     [isStaleDeployError]
   );
+
+  useEffect(() => {
+    if (willAutoReload) return;
+    if (!errorMessage && !digest) return;
+    reportClientError({
+      name: "ReactErrorBoundary",
+      // i18n-exempt: internal Sentry telemetry fallback message, never rendered.
+      message: errorMessage || `react_error_boundary:${digest ?? "unknown"}`,
+      source: "react_error_boundary",
+      digest,
+      locale,
+    });
+  }, [willAutoReload, errorMessage, digest, locale]);
 
   useEffect(() => {
     if (!willAutoReload) return;

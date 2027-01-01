@@ -11,6 +11,7 @@ import {
 import { ActionFeedbackDialog } from "@/components/action-feedback-dialog";
 import { LocaleProvider } from "@/components/locale-provider";
 import { NavigationProgressBar } from "@/components/navigation-progress";
+import { SentryClientMonitor } from "@/components/sentry-client-monitor";
 import { Toaster } from "@/components/ui/sonner";
 import { LOCALES, dirFor, htmlLang, isLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -226,6 +227,7 @@ export default async function LocaleLayout({
           <Suspense fallback={null}>
             <NavigationProgressBar />
           </Suspense>
+          <SentryClientMonitor />
           {children}
           {/* Mounted once at the root so both route groups share one feedback host,
               and so it survives the /[locale] move without being duplicated. */}
