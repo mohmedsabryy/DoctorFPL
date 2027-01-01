@@ -137,6 +137,15 @@ export async function generateMetadata({
     authors: [{ name: dictionary.metadata.siteName, url: appUrl }],
     creator: dictionary.metadata.siteName,
     publisher: dictionary.metadata.siteName,
+    formatDetection: {
+      telephone: false,
+      date: false,
+      address: false,
+      email: false,
+    },
+    other: {
+      google: "notranslate",
+    },
     icons: {
       icon: [
         { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
@@ -205,6 +214,7 @@ export default async function LocaleLayout({
     <html
       lang={language}
       dir={direction}
+      translate="no"
       suppressHydrationWarning
       className={`${plusJakartaSans.variable} ${inter.variable} ${barlowCondensed.variable} ${ibmPlexArabic.variable} ${cairoVerdict.variable}`}
     >
