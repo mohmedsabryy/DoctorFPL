@@ -674,7 +674,11 @@ export function PlannerHub({
     setIsOptimizerLoading(true);
     let timeoutId: number | null = null;
     const timer = window.setTimeout(async () => {
-      timeoutId = window.setTimeout(() => controller.abort(), 6500);
+      let didTimeout = false;
+      timeoutId = window.setTimeout(() => {
+        didTimeout = true;
+        controller.abort();
+      }, 10000);
       const inp = optimizerInputRef.current;
       try {
         const res = await fetch("/api/planner/suggest-transfers", {
@@ -699,10 +703,12 @@ export function PlannerHub({
           | null;
         if (disposed) return;
         if (!res.ok || !json || !json.ok) {
+          const fallbackErr =
+            res.status === 429 ? "rate_limited" : "optimizer_unavailable";
           setOptimizerState({
             key: optimizerRequestKey,
             bundle: null,
-            error: (json && "error" in json && json.error) || "optimizer_unavailable",
+            error: (json && "error" in json && json.error) || fallbackErr,
           });
           return;
         }
@@ -711,12 +717,14 @@ export function PlannerHub({
           bundle: json,
           error: null,
         });
-      } catch {
+      } catch (err) {
         if (!disposed) {
+          const isAbort =
+            didTimeout || (err instanceof DOMException && err.name === "AbortError");
           setOptimizerState({
             key: optimizerRequestKey,
             bundle: null,
-            error: "optimizer_unavailable",
+            error: isAbort ? "request_timeout" : "network_error",
           });
         }
       } finally {

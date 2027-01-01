@@ -774,24 +774,50 @@ export function DoctorSuggestPanel({
             ) : null}
 
             {/* Clean Error / Retry State */}
-            {!isLoading && errorCode && !suggest ? (
-              <div className="rounded-2xl border border-danger/25 bg-danger/5 p-4 text-center">
-                <p className="font-heading text-sm font-extrabold text-navy">
-                  {v2.errorTitle}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {v2.errorSub}
-                </p>
-                <button
-                  type="button"
-                  onClick={onRetry}
-                  className="mt-3 inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-navy px-4 py-1.5 text-xs font-extrabold text-pitch transition-colors hover:bg-navy-light"
-                >
-                  <RefreshCw aria-hidden="true" className="size-3.5" />
-                  <span>{v2.retryCta}</span>
-                </button>
-              </div>
-            ) : null}
+            {!isLoading && errorCode && !suggest ? (() => {
+              const isRateLimit = errorCode === "rate_limited";
+              const isTimeout =
+                errorCode === "request_timeout" || errorCode === "network_error";
+              const isStaleData = errorCode === "stale_squad_data";
+              const title = isRateLimit
+                ? v2.errorRateLimitTitle
+                : isTimeout
+                  ? v2.errorTimeoutTitle
+                  : isStaleData
+                    ? v2.errorStaleDataTitle
+                    : v2.errorTitle;
+              const sub = isRateLimit
+                ? v2.errorRateLimitSub
+                : isTimeout
+                  ? v2.errorTimeoutSub
+                  : isStaleData
+                    ? v2.errorStaleDataSub
+                    : v2.errorSub;
+              const ctaLabel = isStaleData ? v2.refreshPageCta : v2.retryCta;
+              const handleAction = isStaleData
+                ? () => {
+                    if (typeof window !== "undefined") {
+                      window.location.reload();
+                    }
+                  }
+                : onRetry;
+              return (
+                <div className="rounded-2xl border border-danger/25 bg-danger/5 p-4 text-center">
+                  <p className="font-heading text-sm font-extrabold text-navy">
+                    {title}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">{sub}</p>
+                  <button
+                    type="button"
+                    onClick={handleAction}
+                    className="mt-3 inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-navy px-4 py-1.5 text-xs font-extrabold text-pitch transition-colors hover:bg-navy-light"
+                  >
+                    <RefreshCw aria-hidden="true" className="size-3.5" />
+                    <span>{ctaLabel}</span>
+                  </button>
+                </div>
+              );
+            })() : null}
 
             {/* Redesigned Clean Doctor Plan Body */}
             {suggest ? (

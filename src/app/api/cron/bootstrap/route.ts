@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidateTagAllWorkers, TAGS } from "@/server/services/cache";
 import { pruneExpiredAskThreads } from "@/server/services/ask-threads";
 import { checkAndDispatchDoctorNotes } from "@/server/services/doctor-notes-dispatch";
+import { callReloadOptimizer } from "@/server/services/optimizer-client";
 import { syncBootstrap } from "@/server/sync/bootstrap";
 import { syncAllExclusiveStars } from "@/server/sync/exclusive-teams";
 import { runSyncJob } from "@/server/sync/runner";
@@ -24,6 +25,7 @@ export async function GET(request: Request) {
     const summary = await runSyncJob("bootstrap", syncBootstrap);
     if (summary.status === "SUCCESS") {
       revalidateTagAllWorkers([TAGS.bootstrap, TAGS.homepage]);
+      await callReloadOptimizer().catch(() => null);
     }
     const notesSummary = await checkAndDispatchDoctorNotes().catch((err) => ({
       ok: false,

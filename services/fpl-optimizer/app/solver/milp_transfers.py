@@ -54,6 +54,10 @@ SQUAD_QUOTA: dict[int, int] = {1: 2, 2: 5, 3: 5, 4: 3}
 MAX_PER_CLUB = 3
 HIT_COST = 4.0
 MAX_FREE_TRANSFERS = 5
+# Tolerate up to £0.3m (3 tenths) of overnight FPL price-change drift between a stale
+# mobile browser tab or hourly bootstrap sync and the optimizer RAM snapshot by clamping
+# conservatively to `rec.now_cost`, while still rejecting wildly inflated selling prices.
+MAX_STALE_SELLING_PRICE_DRIFT = 3
 
 # Tuned HiGHS MILP solver parameters for sub-200ms deadline concurrency:
 # 0.5% relative gap (`~1.2 xP` on a 250-xP horizon, usually solving to <0.15% in ~20-45ms)
@@ -1741,13 +1745,17 @@ def suggest_transfers(
         if rec is None:
             missing.append(slot.player_id)
         else:
-            if slot.selling_price > rec.now_cost:
-                raise ValueError(
-                    f"Invalid selling_price ({slot.selling_price}) exceeds current now_cost "
-                    f"({rec.now_cost}) for player {slot.player_id} ({rec.web_name})."
-                )
+            effective_selling_price = slot.selling_price
+            if effective_selling_price > rec.now_cost:
+                if effective_selling_price - rec.now_cost <= MAX_STALE_SELLING_PRICE_DRIFT:
+                    effective_selling_price = rec.now_cost
+                else:
+                    raise ValueError(
+                        f"Invalid selling_price ({slot.selling_price}) exceeds current now_cost "
+                        f"({rec.now_cost}) for player {slot.player_id} ({rec.web_name})."
+                    )
             owned_recs.append(rec)
-            owned_selling_price[slot.player_id] = slot.selling_price
+            owned_selling_price[slot.player_id] = effective_selling_price
     if missing:
         raise ValueError(f"Unknown player_ids in squad: {missing}")
 

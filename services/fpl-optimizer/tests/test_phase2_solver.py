@@ -869,13 +869,27 @@ def test_hard_rules_selling_price_guard_and_unavailable_buy_blocking() -> None:
 
     snap, slots = _build_synthetic_snapshot()
 
-    # 1. selling_price > now_cost MUST fail loudly!
+    # 1. Wildly inflated selling_price (> £0.3m above now_cost) MUST still fail loudly,
+    #    while normal overnight FPL price-change drift (£0.1m..£0.3m from a stale tab or
+    #    pre-reload snapshot) clamps conservatively to rec.now_cost without throwing 400!
     bad_slots = [
         SquadSlotIn(player_id=s.player_id, selling_price=s.selling_price + 20 if s.player_id == 1 else s.selling_price)
         for s in slots
     ]
     with pytest.raises(ValueError, match="selling_price"):
         suggest_transfers(snapshot=snap, squad_slots=bad_slots, bank=10, free_transfers=1, gw=18)
+
+    stale_drift_slots = [
+        SquadSlotIn(
+            player_id=s.player_id,
+            selling_price=(snap.players_by_id[s.player_id].now_cost + 1) if s.player_id == 1 else s.selling_price,
+        )
+        for s in slots
+    ]
+    drifted_res = suggest_transfers(
+        snapshot=snap, squad_slots=stale_drift_slots, bank=10, free_transfers=1, gw=18
+    )
+    assert drifted_res.remaining_bank >= 0
 
     # 2. Injured / suspended / doubtful (<75%) super-xP player MUST NEVER be bought even on Wildcard/FH!
     inj_monster = _mk_player(

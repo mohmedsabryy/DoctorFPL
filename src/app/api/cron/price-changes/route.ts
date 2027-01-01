@@ -1,8 +1,8 @@
-import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { fetchBootstrap } from "@/lib/fpl-api";
 import { prisma } from "@/lib/prisma";
-import { TAGS } from "@/server/services/cache";
+import { revalidateTagAllWorkers, TAGS } from "@/server/services/cache";
+import { callReloadOptimizer } from "@/server/services/optimizer-client";
 import {
   dispatchOfficialPriceChangesBroadcast,
   dispatchPreMidnightPriceWarningBroadcast,
@@ -79,7 +79,8 @@ export async function GET(request: Request) {
           detected,
           activeEvent?.id ?? null
         );
-        revalidateTag(TAGS.bootstrap);
+        revalidateTagAllWorkers([TAGS.bootstrap, TAGS.homepage]);
+        await callReloadOptimizer().catch(() => null);
       }
     }
 

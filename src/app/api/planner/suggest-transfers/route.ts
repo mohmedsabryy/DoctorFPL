@@ -159,8 +159,19 @@ export async function POST(request: Request) {
     return NextResponse.json(bundle);
   } catch (error) {
     if (error instanceof OptimizerHttpError && error.status === 400) {
+      const detail = error.detail || "invalid_request";
+      console.warn("[api/planner/suggest-transfers] Optimizer rejected request (400):", detail);
+      const detailLower = detail.toLowerCase();
+      const isStaleData =
+        detailLower.includes("selling_price") ||
+        detailLower.includes("player_ids") ||
+        detailLower.includes("gw_outside_suggest_window");
       return NextResponse.json(
-        { ok: false, error: error.detail || "invalid_request" },
+        {
+          ok: false,
+          error: isStaleData ? "stale_squad_data" : detail,
+          detail,
+        },
         { status: 400 }
       );
     }
