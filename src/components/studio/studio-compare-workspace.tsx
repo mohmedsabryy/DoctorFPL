@@ -26,6 +26,7 @@ import {
 } from "@/components/studio/studio-compare-inspector";
 import { StudioCompareStage } from "@/components/studio/studio-compare-stage";
 import { StudioPlayerPicker } from "@/components/studio/studio-player-picker";
+import { trackEvent } from "@/lib/analytics";
 import {
   Dialog,
   DialogContent,
@@ -352,6 +353,10 @@ export const StudioCompareWorkspace = forwardRef<
           document.body.appendChild(link);
           link.click();
           document.body.removeChild(link);
+          trackEvent("studio_export_png", {
+            workspace: "player_compare",
+            action: "download",
+          });
           toastSuccess("studio-cmp-download", copy.downloadReady);
           return;
         }
@@ -365,6 +370,10 @@ export const StudioCompareWorkspace = forwardRef<
             await navigator.clipboard.write([
               new window.ClipboardItem({ "image/png": result.blob }),
             ]);
+            trackEvent("studio_export_png", {
+              workspace: "player_compare",
+              action: "copy",
+            });
             onCopiedJustNow();
             toastSuccess("studio-cmp-copy", copy.copiedImage);
           } else {
@@ -391,6 +400,10 @@ export const StudioCompareWorkspace = forwardRef<
             files: [file],
             title: copy.toolCompare,
           });
+          trackEvent("studio_export_png", {
+            workspace: "player_compare",
+            action: "share",
+          });
         } else {
           const link = document.createElement("a");
           link.href = result.dataUrl;
@@ -398,6 +411,10 @@ export const StudioCompareWorkspace = forwardRef<
           document.body.appendChild(link);
           link.click();
           document.body.removeChild(link);
+          trackEvent("studio_export_png", {
+            workspace: "player_compare",
+            action: "download",
+          });
           toastSuccess("studio-cmp-download", copy.downloadReady);
         }
       } catch (err) {

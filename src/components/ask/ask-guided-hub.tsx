@@ -28,6 +28,7 @@ import { AskUiBlockView } from "@/components/ask/ask-cards";
 import { AskDoctorIcon } from "@/components/ask/ask-emblem";
 import { AskFplIdDialog } from "@/components/ask/ask-fpl-id-dialog";
 import { AskMarkdown } from "@/components/ask/ask-markdown";
+import { trackEvent } from "@/lib/analytics";
 import { Container } from "@/components/container";
 import { ExclusiveStarAvatar } from "@/components/exclusive/exclusive-avatar";
 import { useActiveLocale } from "@/components/locale-provider";
@@ -659,6 +660,11 @@ export function AskGuidedHub({
       });
 
       try {
+        trackEvent("ask_doctor_submit", {
+          mode: "guided",
+          questionId: payload.questionId,
+          locale,
+        });
         const res = await fetch("/api/ask/guided", {
           method: "POST",
           headers: { "content-type": "application/json" },

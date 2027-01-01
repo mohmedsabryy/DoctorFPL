@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import type { Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
+import { trackEvent } from "@/lib/analytics";
 import { formatTenthsPrice } from "@/lib/price-changes-engine";
 import type {
   ManagerSquadPriceShield,
@@ -225,7 +226,10 @@ export function MyTeamIdDialog({
     }
     setLocalError(null);
     const ok = await onSubmitId(parsed.id);
-    if (ok) onClose();
+    if (ok) {
+      trackEvent("price_changes_squad_check", { locale });
+      onClose();
+    }
   }
 
   return (

@@ -12,6 +12,7 @@ import {
 import { DoctorFplSectionLoader } from "@/components/ui/doctor-fpl-loader";
 import { dirFor, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
+import { trackEvent } from "@/lib/analytics";
 import { exportExclusiveTeamGraphic } from "@/lib/exclusive-team-exporter";
 import type {
   ExclusiveStarGwView,
@@ -86,8 +87,12 @@ export function SaveExclusiveTeamDialog({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    trackEvent("exclusive_export_png", {
+      action: "download",
+      lang: graphicLocale,
+    });
     toastSuccess("exclusive-download", copy.downloadReady);
-  }, [result, copy.downloadReady]);
+  }, [result, copy.downloadReady, graphicLocale]);
 
   const handleCopy = useCallback(async () => {
     if (!result) return;
@@ -100,6 +105,10 @@ export function SaveExclusiveTeamDialog({
         await navigator.clipboard.write([
           new window.ClipboardItem({ "image/png": result.blob }),
         ]);
+        trackEvent("exclusive_export_png", {
+          action: "copy",
+          lang: graphicLocale,
+        });
         setCopied(true);
         toastSuccess("exclusive-copy", dreamCopy.copiedImage);
         window.setTimeout(() => setCopied(false), 1800);
@@ -109,7 +118,7 @@ export function SaveExclusiveTeamDialog({
     } catch {
       toastError("exclusive-copy-err", dreamCopy.exportFailed);
     }
-  }, [result, dreamCopy.copiedImage, dreamCopy.exportFailed, handleDownload]);
+  }, [result, dreamCopy.copiedImage, dreamCopy.exportFailed, handleDownload, graphicLocale]);
 
   const handleShare = useCallback(async () => {
     if (!result) return;
@@ -126,6 +135,10 @@ export function SaveExclusiveTeamDialog({
           files: [file],
           title: locale === "ar" ? star.nameAr : star.nameEn,
         });
+        trackEvent("exclusive_export_png", {
+          action: "share",
+          lang: graphicLocale,
+        });
       } else {
         handleDownload();
       }
@@ -134,7 +147,7 @@ export function SaveExclusiveTeamDialog({
         toastError("exclusive-share-err", dreamCopy.exportFailed);
       }
     }
-  }, [result, locale, star.nameAr, star.nameEn, dreamCopy.exportFailed, handleDownload]);
+  }, [result, locale, star.nameAr, star.nameEn, dreamCopy.exportFailed, handleDownload, graphicLocale]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

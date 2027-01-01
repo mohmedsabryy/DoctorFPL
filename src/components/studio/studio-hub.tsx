@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { Container } from "@/components/container";
+import { trackEvent } from "@/lib/analytics";
 import { useActiveLocale } from "@/components/locale-provider";
 import {
   StudioCompareWorkspace,
@@ -594,6 +595,10 @@ export function StudioHub({
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      trackEvent("studio_export_png", {
+        workspace: "player_card",
+        action: "download",
+      });
       toastSuccess("studio-download", copy.downloadReady);
     } catch {
       toastError("studio-export-err", copy.exportFailed);
@@ -622,6 +627,10 @@ export function StudioHub({
         await navigator.clipboard.write([
           new window.ClipboardItem({ "image/png": result.blob }),
         ]);
+        trackEvent("studio_export_png", {
+          workspace: "player_card",
+          action: "copy",
+        });
         setCopiedJustNow(true);
         toastSuccess("studio-copy", copy.copiedImage);
         window.setTimeout(() => setCopiedJustNow(false), 1800);
@@ -664,6 +673,10 @@ export function StudioHub({
         await navigator.share({
           files: [file],
           title: copy.title,
+        });
+        trackEvent("studio_export_png", {
+          workspace: "player_card",
+          action: "share",
         });
       } else {
         const link = document.createElement("a");

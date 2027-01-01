@@ -20,6 +20,7 @@ import {
   Users,
 } from "lucide-react";
 import { StudioPlayerPicker } from "@/components/studio/studio-player-picker";
+import { trackEvent } from "@/lib/analytics";
 import {
   StudioTeamInspector,
   type StudioTeamInspectorTab,
@@ -789,6 +790,10 @@ export const StudioTeamWorkspace = forwardRef<
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      trackEvent("studio_export_png", {
+        workspace: "team_reveal",
+        action: "download",
+      });
       toastSuccess("studio-team-download", copy.downloadReady);
     } catch {
       toastError("studio-team-export-err", copy.exportFailed);
@@ -813,6 +818,10 @@ export const StudioTeamWorkspace = forwardRef<
         await navigator.clipboard.write([
           new window.ClipboardItem({ "image/png": result.blob }),
         ]);
+        trackEvent("studio_export_png", {
+          workspace: "team_reveal",
+          action: "copy",
+        });
         onCopiedJustNow();
         toastSuccess("studio-team-copy", copy.copiedImage);
       } else {
@@ -857,6 +866,10 @@ export const StudioTeamWorkspace = forwardRef<
         await navigator.share({
           files: [file],
           title: copy.toolTeamReveal,
+        });
+        trackEvent("studio_export_png", {
+          workspace: "team_reveal",
+          action: "share",
         });
       } else {
         const link = document.createElement("a");

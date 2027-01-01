@@ -27,6 +27,7 @@ import {
   Users,
 } from "lucide-react";
 import { linkFplManagerAction } from "@/actions/fpl-manager";
+import { trackEvent } from "@/lib/analytics";
 import { Container } from "@/components/container";
 import { useActiveLocale } from "@/components/locale-provider";
 import { Button } from "@/components/ui/button";
@@ -803,6 +804,7 @@ export function LiveHub({
 
     const ok = await fetchDashboard(parsed.id, { persistGuest: true });
     if (ok) {
+      trackEvent("live_rank_search", { locale });
       setRawIdInput("");
       setSwitchModalOpen(false);
     }

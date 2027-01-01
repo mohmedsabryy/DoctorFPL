@@ -12,6 +12,7 @@ import {
 import { DoctorFplSectionLoader } from "@/components/ui/doctor-fpl-loader";
 import { dirFor, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
+import { trackEvent } from "@/lib/analytics";
 import { exportGwQuirksGraphic } from "@/lib/gw-quirks-exporter";
 import type { GwQuirkWinner } from "@/lib/gw-quirks-types";
 import type { StudioExportResult } from "@/lib/studio-exporter";
@@ -83,8 +84,12 @@ export function SaveGwQuirksDialog({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    trackEvent("quirks_export_png", {
+      action: "download",
+      lang: graphicLocale,
+    });
     toastSuccess("quirks-download", copy.downloadReady);
-  }, [result, copy.downloadReady]);
+  }, [result, copy.downloadReady, graphicLocale]);
 
   const handleCopy = useCallback(async () => {
     if (!result) return;
@@ -97,6 +102,10 @@ export function SaveGwQuirksDialog({
         await navigator.clipboard.write([
           new window.ClipboardItem({ "image/png": result.blob }),
         ]);
+        trackEvent("quirks_export_png", {
+          action: "copy",
+          lang: graphicLocale,
+        });
         setCopied(true);
         toastSuccess("quirks-copy", dreamCopy.copiedImage);
         window.setTimeout(() => setCopied(false), 1800);
@@ -106,7 +115,7 @@ export function SaveGwQuirksDialog({
     } catch {
       toastError("quirks-copy-err", dreamCopy.exportFailed);
     }
-  }, [result, dreamCopy.copiedImage, dreamCopy.exportFailed, handleDownload]);
+  }, [result, dreamCopy.copiedImage, dreamCopy.exportFailed, handleDownload, graphicLocale]);
 
   const handleShare = useCallback(async () => {
     if (!result) return;
@@ -123,6 +132,10 @@ export function SaveGwQuirksDialog({
           files: [file],
           title: winner.teamName,
         });
+        trackEvent("quirks_export_png", {
+          action: "share",
+          lang: graphicLocale,
+        });
       } else {
         handleDownload();
       }
@@ -131,7 +144,7 @@ export function SaveGwQuirksDialog({
         toastError("quirks-share-err", dreamCopy.exportFailed);
       }
     }
-  }, [result, winner.teamName, dreamCopy.exportFailed, handleDownload]);
+  }, [result, winner.teamName, dreamCopy.exportFailed, handleDownload, graphicLocale]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

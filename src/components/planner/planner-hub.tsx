@@ -27,6 +27,7 @@ import {
   syncGuestDrafts,
 } from "@/lib/planner-client-api";
 import { Container } from "@/components/container";
+import { trackEvent } from "@/lib/analytics";
 import { useActiveLocale } from "@/components/locale-provider";
 import { CompareDraftsDialog } from "@/components/planner/compare-drafts-dialog";
 import { ImportPlannerTeamDialog } from "@/components/planner/import-team-dialog";
@@ -712,6 +713,7 @@ export function PlannerHub({
           });
           return;
         }
+        trackEvent("planner_doctor_suggest", { chipMode: inp.chipMode });
         setOptimizerState({
           key: optimizerRequestKey,
           bundle: json,
@@ -1691,6 +1693,7 @@ export function PlannerHub({
     seed: PlannerManagerSeed,
     importedPayload: PlannerDraftPayload
   ) => {
+    trackEvent("planner_import_team", { signedIn: isAuthenticated });
     if (!linkedManagerId && seed.managerId) {
       persistGuestManagerId(seed.managerId, seed.teamName || null);
       setRememberedGuestManagerId(seed.managerId);

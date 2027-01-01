@@ -28,6 +28,7 @@ import {
   type ActiveFormPanelEntry,
 } from "@/components/studio/studio-form-stage";
 import { StudioPlayerPicker } from "@/components/studio/studio-player-picker";
+import { trackEvent } from "@/lib/analytics";
 import {
   Dialog,
   DialogContent,
@@ -588,6 +589,10 @@ export const StudioFormWorkspace = forwardRef<
           document.body.appendChild(link);
           link.click();
           document.body.removeChild(link);
+          trackEvent("studio_export_png", {
+            workspace: "player_form",
+            action: "download",
+          });
           toastSuccess("studio-form-download", copy.downloadReady);
         };
 
@@ -602,6 +607,10 @@ export const StudioFormWorkspace = forwardRef<
             await navigator.clipboard.write([
               new window.ClipboardItem({ "image/png": result.blob }),
             ]);
+            trackEvent("studio_export_png", {
+              workspace: "player_form",
+              action: "copy",
+            });
             onCopiedJustNow();
             toastSuccess("studio-form-copy", copy.copiedImage);
           } else {
@@ -619,6 +628,10 @@ export const StudioFormWorkspace = forwardRef<
             await navigator.share({
               files: [file],
               title: copy.toolPlayerForm,
+            });
+            trackEvent("studio_export_png", {
+              workspace: "player_form",
+              action: "share",
             });
           } else {
             triggerDownload();

@@ -18,6 +18,7 @@ import {
 import { DoctorFplSectionLoader } from "@/components/ui/doctor-fpl-loader";
 import { dirFor, type Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
+import { trackEvent } from "@/lib/analytics";
 import { proxyRemoteImageUrl } from "@/lib/image-proxy";
 import { exportLiveTeamGraphic } from "@/lib/live-team-exporter";
 import { getPlayerImage } from "@/lib/player-image";
@@ -880,13 +881,24 @@ export function SaveLiveRankImageDialog({
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
+    trackEvent("live_rank_export_png", {
+      mode,
+      action: "download",
+      lang: graphicLocale,
+    });
     toastSuccess(
       "live-share-download",
       mode === "pitch"
         ? copy.sharePitchDownloadedToast
         : copy.shareDownloadedToast
     );
-  }, [result, mode, copy.sharePitchDownloadedToast, copy.shareDownloadedToast]);
+  }, [
+    result,
+    mode,
+    graphicLocale,
+    copy.sharePitchDownloadedToast,
+    copy.shareDownloadedToast,
+  ]);
 
   const handleCopy = useCallback(async () => {
     if (!result) return;
@@ -899,6 +911,11 @@ export function SaveLiveRankImageDialog({
         await navigator.clipboard.write([
           new window.ClipboardItem({ "image/png": result.blob }),
         ]);
+        trackEvent("live_rank_export_png", {
+          mode,
+          action: "copy",
+          lang: graphicLocale,
+        });
         setCopied(true);
         toastSuccess(
           "live-share-copy",
@@ -914,6 +931,7 @@ export function SaveLiveRankImageDialog({
   }, [
     result,
     mode,
+    graphicLocale,
     copy.sharePitchCopiedToast,
     copy.shareCopiedToast,
     commonCopy.unavailableHeading,
@@ -938,6 +956,11 @@ export function SaveLiveRankImageDialog({
             data.manager.managerName ||
             copy.shareDialogTitle,
         });
+        trackEvent("live_rank_export_png", {
+          mode,
+          action: "share",
+          lang: graphicLocale,
+        });
         return;
       }
       handleDownload();
@@ -948,6 +971,8 @@ export function SaveLiveRankImageDialog({
     }
   }, [
     result,
+    mode,
+    graphicLocale,
     data.manager.teamName,
     data.manager.managerName,
     copy.shareDialogTitle,

@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import Link from "next/link";
+import { trackEvent } from "@/lib/analytics";
 import {
   ArrowUp,
   CalendarDays,
@@ -415,6 +416,10 @@ export function AskHub({
       abortRef.current = controller;
 
       try {
+        trackEvent("ask_doctor_submit", {
+          mode: "chat",
+          locale,
+        });
         const res = await fetch("/api/ask/chat", {
           method: "POST",
           headers: { "content-type": "application/json" },
