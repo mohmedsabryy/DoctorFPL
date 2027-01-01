@@ -28,9 +28,10 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Short social share-card redirect links (`/go/[slug]`) and Caddy-proxied
-  // R2 public assets (`/r2/*`) are locale-agnostic.
-  if (first === "go" || first === "r2") {
+  // Short social share-card redirect links (`/go/[slug]`), Caddy-proxied
+  // R2 public assets (`/r2/*`), and first-party analytics proxy (`/m/*`)
+  // are locale-agnostic.
+  if (first === "go" || first === "r2" || first === "m") {
     return NextResponse.next();
   }
 
