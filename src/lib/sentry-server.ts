@@ -12,6 +12,7 @@ function generateEventId(): string {
 
 type ParsedDsn = {
   publicKey: string;
+  projectId: string;
   envelopeUrl: string;
   dsn: string;
 };
@@ -37,7 +38,97 @@ export type SentryCaptureInput = {
   digest?: string;
   routePath?: string;
   extra?: Record<string, unknown>;
+  skipTelegram?: boolean;
 };
+
+const TG_COOLDOWN_MS = 30 * 60 * 1000;
+const tgLocalCooldown = new Map<string, number>();
+
+function summarizeUserAgent(ua?: string): string {
+  if (!ua) return "Unknown";
+  const os = /iPhone|iPad/i.test(ua)
+    ? "iOS"
+    : /Android/i.test(ua)
+      ? "Android"
+      : /Windows/i.test(ua)
+        ? "Windows"
+        : /Mac OS X/i.test(ua)
+          ? "macOS"
+          : /Linux/i.test(ua)
+            ? "Linux"
+            : "Other";
+  const browser = /FBAN|FBAV|FB_IAB/i.test(ua)
+    ? // i18n-exempt: admin-only Telegram telemetry label, never rendered in UI.
+      "Facebook App"
+    : /Instagram/i.test(ua)
+      ? // i18n-exempt: admin-only Telegram telemetry label, never rendered in UI.
+        "Instagram App"
+      : /Edg\//i.test(ua)
+        ? "Edge"
+        : /Chrome\//i.test(ua)
+          ? "Chrome"
+          : /Firefox\//i.test(ua)
+            ? "Firefox"
+            : /Safari\//i.test(ua)
+              ? "Safari"
+              : "Browser";
+  return `${os} · ${browser}`;
+}
+
+function shouldSendLocalTelegram(signature: string): boolean {
+  const now = Date.now();
+  if (tgLocalCooldown.size > 400) {
+    for (const [key, exp] of tgLocalCooldown) {
+      if (exp <= now) tgLocalCooldown.delete(key);
+    }
+  }
+  const existing = tgLocalCooldown.get(signature);
+  if (existing && existing > now) return false;
+  tgLocalCooldown.set(signature, now + TG_COOLDOWN_MS);
+  return true;
+}
+
+async function notifyAdminTelegramError(
+  input: SentryCaptureInput,
+  errorType: string,
+  message: string,
+  projectId: string
+): Promise<void> {
+  if (input.skipTelegram) return;
+  const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim();
+  const chatId = process.env.ADMIN_ERROR_TELEGRAM_CHAT_ID?.trim();
+  if (!botToken || !chatId) return;
+
+  const signature = `${input.source}:${errorType}:${message.slice(0, 120)}`;
+  if (!shouldSendLocalTelegram(signature)) return;
+
+  const shortMsg = message.slice(0, 260);
+  const pageUrl = input.url?.slice(0, 200) || "doctorfpl.com";
+  const device = summarizeUserAgent(input.userAgent);
+  const sentryLink = `https://doctor-fantasy.sentry.io/issues/?project=${projectId}`;
+  // i18n-exempt: admin-only Telegram telemetry DM, never rendered in UI.
+  const sourceLabel =
+    input.platform === "javascript"
+      ? `متصفح (${input.source})`
+      : `سيرفر (${input.source})`;
+  // i18n-exempt: admin-only Telegram telemetry DM, never rendered in UI.
+  const text = `🐞 خطأ جديد على دكتور فانتازي (Sentry)\n\n● المصدر: ${sourceLabel}\n● الخطأ: ${errorType}: ${shortMsg}\n● الصفحة: ${pageUrl}\n● الجهاز: ${device}\n● Sentry: ${sentryLink}`;
+
+  try {
+    await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text,
+        disable_web_page_preview: true,
+      }),
+      signal: AbortSignal.timeout(4000),
+    });
+  } catch {
+    // Non-fatal: never block or throw on admin telemetry DM
+  }
+}
 
 let cachedDsnKey: string | null = null;
 let cachedDsn: ParsedDsn | null = null;
@@ -58,7 +149,7 @@ function parseSentryDsn(raw: string): ParsedDsn | null {
     }
     const envelopeUrl = `${parsed.protocol}//${parsed.host}/api/${projectId}/envelope/`;
     cachedDsnKey = trimmed;
-    cachedDsn = { publicKey, envelopeUrl, dsn: trimmed };
+    cachedDsn = { publicKey, projectId, envelopeUrl, dsn: trimmed };
     return cachedDsn;
   } catch {
     cachedDsnKey = trimmed;
@@ -226,6 +317,9 @@ export async function sendErrorToSentry(
       body: envelope,
       signal: AbortSignal.timeout(4000),
     });
+    if (res.ok) {
+      await notifyAdminTelegramError(input, errorType, message, dsn.projectId);
+    }
     return res.ok ? eventId : null;
   } catch {
     return null;

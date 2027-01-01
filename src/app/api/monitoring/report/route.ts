@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { clientIp } from "@/lib/client-ip";
+import { getRedis } from "@/lib/redis";
 import { sendErrorToSentry } from "@/lib/sentry-server";
 
 export const dynamic = "force-dynamic";
@@ -103,6 +105,24 @@ export async function POST(request: NextRequest) {
   const locale =
     typeof parsed.locale === "string" ? parsed.locale.trim() : undefined;
 
+  let skipTelegram = false;
+  try {
+    const redis = getRedis();
+    if (redis) {
+      const sigHash = createHash("sha1")
+        .update(`${source}:${name}:${message.slice(0, 120)}`)
+        .digest("hex")
+        .slice(0, 16);
+      const claimed = await redis.set(`sentry:tg:${sigHash}`, "1", {
+        ex: 1800,
+        nx: true,
+      });
+      if (!claimed) skipTelegram = true;
+    }
+  } catch {
+    // Fallback cleanly to per-worker in-memory cooldown inside sentry-server.ts
+  }
+
   await sendErrorToSentry({
     name,
     message,
@@ -114,6 +134,7 @@ export async function POST(request: NextRequest) {
     userAgent: request.headers.get("user-agent") ?? undefined,
     locale,
     digest,
+    skipTelegram,
   });
 
   return NextResponse.json({ ok: true }, { status: 202 });
