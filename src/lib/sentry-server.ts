@@ -1,4 +1,14 @@
-import { randomUUID } from "node:crypto";
+function generateEventId(): string {
+  if (
+    typeof globalThis.crypto !== "undefined" &&
+    typeof globalThis.crypto.randomUUID === "function"
+  ) {
+    return globalThis.crypto.randomUUID().replace(/-/g, "");
+  }
+  return Array.from({ length: 32 }, () =>
+    Math.floor(Math.random() * 16).toString(16)
+  ).join("");
+}
 
 type ParsedDsn = {
   publicKey: string;
@@ -142,7 +152,7 @@ export async function sendErrorToSentry(
   const stack = input.stack?.slice(0, 8000);
   if (isBenignNoiseError(message, stack)) return null;
 
-  const eventId = randomUUID().replace(/-/g, "");
+  const eventId = generateEventId();
   const nowSec = Date.now() / 1000;
   const sentAt = new Date().toISOString();
   const frames = parseStackFrames(stack);
