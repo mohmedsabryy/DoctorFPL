@@ -358,6 +358,7 @@ export type EoPlayerImpactRow = {
 
 export type EoBreakdownResult = {
   boosters: EoPlayerImpactRow[];
+  boostersRemaining?: EoPlayerImpactRow[];
   threatsScored: EoPlayerImpactRow[];
   threatsRemaining: EoPlayerImpactRow[];
   rivalBlanks: EoPlayerImpactRow[];
@@ -1112,6 +1113,7 @@ export function computeEoBreakdown(
   livePlayers: ReadonlyMap<number, LivePlayerRuntime>
 ): EoBreakdownResult {
   const boosters: EoPlayerImpactRow[] = [];
+  const boostersRemaining: EoPlayerImpactRow[] = [];
   const threatsScored: EoPlayerImpactRow[] = [];
   const threatsRemaining: EoPlayerImpactRow[] = [];
   const rivalBlanks: EoPlayerImpactRow[] = [];
@@ -1130,6 +1132,14 @@ export function computeEoBreakdown(
     const leverage = userMult - eoFraction;
     const netImpactPoints =
       Math.round(leverage * rt.livePoints * 10) / 10;
+    const isRuledOut =
+      rt.player.status === "i" ||
+      rt.player.status === "s" ||
+      rt.player.status === "u" ||
+      rt.player.status === "n";
+    const canStillPlay =
+      (rt.hasRemainingFixture || rt.hasInPlayFixture) &&
+      (!isRuledOut || (rt.hasInPlayFixture && rt.minutes > 0));
 
     const row: EoPlayerImpactRow = {
       player: rt.player,
@@ -1150,25 +1160,27 @@ export function computeEoBreakdown(
     };
 
     if (leverage > 0.05) {
-      // Only call a player a rank booster if they genuinely returned (`>= 4` pts)
+      // Only call a player a scored rank booster if they genuinely returned (`>= 4` pts)
       // or produced a meaningful net gain (`>= 2.5` pts) — never 1-pt or 2-pt blanks!
       if (
         (rt.livePoints >= 4 && netImpactPoints >= 1.0) ||
         netImpactPoints >= 2.5
       ) {
         boosters.push(row);
+      } else if (leverage >= 0.08 && canStillPlay) {
+        boostersRemaining.push(row);
       }
-    } else if (leverage < -0.08) {
+    } else if (leverage < -0.06) {
       if (
         (rt.livePoints >= 4 && netImpactPoints <= -0.8) ||
         netImpactPoints <= -2.0
       ) {
         threatsScored.push(row);
-      } else if (rt.hasRemainingFixture || rt.hasInPlayFixture) {
+      } else if (canStillPlay) {
         threatsRemaining.push(row);
       } else if (
         rt.allFixturesFinished &&
-        eoFraction >= 0.22 &&
+        Math.abs(leverage) >= 0.18 &&
         rt.livePoints <= 3
       ) {
         rivalBlanks.push(row);
@@ -1182,19 +1194,37 @@ export function computeEoBreakdown(
       b.livePoints - a.livePoints
   );
 
-  threatsScored.sort(
+  boostersRemaining.sort(
     (a, b) =>
-      a.netImpactPoints - b.netImpactPoints || b.eoPercent - a.eoPercent
+      b.leveragePerPoint - a.leveragePerPoint ||
+      b.livePoints - a.livePoints
   );
 
-  threatsRemaining.sort((a, b) => b.eoPercent - a.eoPercent);
-  rivalBlanks.sort((a, b) => b.eoPercent - a.eoPercent);
+  threatsScored.sort(
+    (a, b) =>
+      a.netImpactPoints - b.netImpactPoints ||
+      Math.abs(b.leveragePerPoint) - Math.abs(a.leveragePerPoint) ||
+      b.eoPercent - a.eoPercent
+  );
+
+  threatsRemaining.sort(
+    (a, b) =>
+      Math.abs(b.leveragePerPoint) - Math.abs(a.leveragePerPoint) ||
+      b.eoPercent - a.eoPercent
+  );
+
+  rivalBlanks.sort(
+    (a, b) =>
+      Math.abs(b.leveragePerPoint) - Math.abs(a.leveragePerPoint) ||
+      b.eoPercent - a.eoPercent
+  );
 
   return {
     boosters: boosters.slice(0, 12),
-    threatsScored: threatsScored.slice(0, 12),
-    threatsRemaining: threatsRemaining.slice(0, 10),
-    rivalBlanks: rivalBlanks.slice(0, 6),
+    boostersRemaining: boostersRemaining.slice(0, 12),
+    threatsScored: threatsScored.slice(0, 16),
+    threatsRemaining: threatsRemaining.slice(0, 16),
+    rivalBlanks: rivalBlanks.slice(0, 8),
   };
 }
 
@@ -2328,9 +2358,63 @@ export function buildClubRankImpacts(params: {
   return rows;
 }
 
+function defaultPositionExpectedPts(positionId: FplPositionId): number {
+  switch (positionId) {
+    case 1:
+      return 3.6;
+    case 2:
+      return 3.8;
+    case 3:
+      return 4.2;
+    case 4:
+      return 4.6;
+  }
+}
+
+/**
+ * Estimates exact World Rank places gained (+) or lost (-) when the manager's
+ * net score relative to the field shifts by `netPointsDelta` (`leverage * pts`).
+ * Positive = ranks gained (green arrow); negative = ranks dropped (red arrow).
+ */
+export function computeRankSwingForDeltaPoints(params: {
+  netPointsDelta: number;
+  liveTotalPoints: number;
+  postSubsRank: number;
+  whatIfCurve?: readonly WhatIfCurvePoint[];
+  ranksPerPoint?: number;
+  totalManagers?: number;
+}): number {
+  const {
+    netPointsDelta,
+    liveTotalPoints,
+    postSubsRank,
+    whatIfCurve,
+    ranksPerPoint = 0,
+    totalManagers,
+  } = params;
+  if (!Number.isFinite(netPointsDelta) || Math.abs(netPointsDelta) < 0.01) {
+    return 0;
+  }
+  if (postSubsRank > 0 && whatIfCurve && whatIfCurve.length > 0) {
+    const projectedRank = lookupWhatIfCurveRank(
+      liveTotalPoints + netPointsDelta,
+      whatIfCurve,
+      postSubsRank,
+      totalManagers
+    );
+    return postSubsRank - projectedRank;
+  }
+  return Math.round(netPointsDelta * ranksPerPoint);
+}
+
 /**
  * Builds a legal 15-player FPL "Team of Threats Around Your Rank"
  * (`1-4-4-2` starting XI + `4` bench threats) rendered on DoctorFPL's own 3D Pitch.
+ *
+ * Uses a hybrid realized + expected remaining threat score so high-EO players
+ * STILL TO PLAY or PLAYING LIVE (e.g. unowned Haaland `150% EO` or Rogers `56% EO`)
+ * headline the pitch alongside already-scored threats mid-GW, while collapsing
+ * cleanly to 100% realized rank loss once all fixtures finish.
  */
 export function buildThreatPitchSquad(params: {
   livePlayers: ReadonlyMap<number, LivePlayerRuntime>;
@@ -2339,6 +2423,7 @@ export function buildThreatPitchSquad(params: {
   ranksPerPoint: number;
   whatIfCurve?: readonly WhatIfCurvePoint[];
   postSubsRank?: number;
+  tier?: "near" | "top10k";
 }): {
   squad: EvaluatedSquadLive;
   ranksLostByElement: Record<number, number>;
@@ -2350,12 +2435,15 @@ export function buildThreatPitchSquad(params: {
     ranksPerPoint,
     whatIfCurve,
     postSubsRank,
+    tier = "near",
   } = params;
 
   type Candidate = {
     rt: LivePlayerRuntime;
     eoPct: number;
+    netExposure: number;
     netLossPts: number;
+    projectedThreatScore: number;
     ranksLost: number;
   };
 
@@ -2368,11 +2456,16 @@ export function buildThreatPitchSquad(params: {
 
   for (const [pid, rt] of livePlayers.entries()) {
     const mult = userEval.multiplierByElement[pid] ?? 0;
-    const eoPct = playerEoMap[pid]?.nearEo ?? rt.player.selectedByPercent;
+    const eoStat = playerEoMap[pid];
+    const eoPct =
+      tier === "top10k"
+        ? (eoStat?.top10kEo ?? rt.player.selectedByPercent)
+        : (eoStat?.nearEo ?? rt.player.selectedByPercent);
     const eoFrac = eoPct / 100;
-    if (eoFrac <= mult + 0.03) continue;
+    const netExposure = eoFrac - mult;
+    if (netExposure <= 0.03) continue;
 
-    const netLossPts = (eoFrac - mult) * Math.max(0, rt.livePoints);
+    const netLossPts = netExposure * Math.max(0, rt.livePoints);
     let ranksLost = Math.round(netLossPts * ranksPerPoint);
     if (
       netLossPts >= 0.05 &&
@@ -2388,17 +2481,55 @@ export function buildThreatPitchSquad(params: {
       ranksLost = Math.max(0, postSubsRank - rankWithoutThreat);
     }
 
+    const availMult =
+      rt.player.status === "i" ||
+      rt.player.status === "s" ||
+      rt.player.status === "u" ||
+      rt.player.status === "n"
+        ? 0
+        : rt.player.status === "d"
+          ? 0.55
+          : 1;
+
+    let remWeight = 0;
+    for (const fix of rt.fixtures) {
+      if (!fix.started) {
+        remWeight += 1;
+      } else if (!fix.finished) {
+        if (rt.minutes === 0 && fix.minutesPlayed >= 15) {
+          remWeight += 0.2;
+        } else {
+          remWeight += Math.max(
+            0.12,
+            (90 - Math.min(85, fix.minutesPlayed)) / 90
+          );
+        }
+      }
+    }
+
+    const baseXpts =
+      rt.player.expectedMatchPoints && rt.player.expectedMatchPoints > 0
+        ? rt.player.expectedMatchPoints
+        : defaultPositionExpectedPts(rt.player.positionId);
+    const expectedRemainingPts = remWeight * availMult * baseXpts;
+    const projectedThreatScore = netLossPts + netExposure * expectedRemainingPts;
+
     byPos[rt.player.positionId].push({
       rt,
       eoPct: Math.round(eoPct * 10) / 10,
+      netExposure,
       netLossPts,
+      projectedThreatScore,
       ranksLost,
     });
   }
 
   for (const pos of [1, 2, 3, 4] as const) {
     byPos[pos].sort(
-      (a, b) => b.netLossPts - a.netLossPts || b.eoPct - a.eoPct
+      (a, b) =>
+        b.projectedThreatScore - a.projectedThreatScore ||
+        b.netExposure - a.netExposure ||
+        b.eoPct - a.eoPct
     );
   }
 
@@ -2417,8 +2548,9 @@ export function buildThreatPitchSquad(params: {
   ];
 
   const topThreatId =
-    [...starters].sort((a, b) => b.netLossPts - a.netLossPts)[0]?.rt.player.id ??
-    null;
+    [...starters].sort(
+      (a, b) => b.projectedThreatScore - a.projectedThreatScore
+    )[0]?.rt.player.id ?? null;
 
   const ranksLostByElement: Record<number, number> = {};
   const multiplierByElement: Record<number, number> = {};

@@ -25,7 +25,7 @@ Edit the dictionaries and regenerate; never edit this file by hand.
 
 **Placeholders.** Anything variable is a `{name}` placeholder substituted by
 `format()`, never string concatenation. Arabic word order moves the variable
-(today: `{a}`, `{alt}`, `{altOpp}`, `{altR5ga}`, `{altRank}`, `{altXp}`, `{amount}`, `{ar}`, `{assists}`, `{atPart}`, `{attNote}`, `{avg}`, `{avgMins}`, `{away}`, `{b}`, `{bank}`, `{bankAfter}`, `{bench}`, `{bench1}`, `{benchIn}`, `{benchNote}`, `{benchPts}`, `{benchXp}`, `{best}`, `{bestDef}`, `{bestDefGa}`, `{bgwCount}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{capA}`, `{capB}`, `{capPart}`, `{capPct}`, `{captain}`, `{cards}`, `{cash}`, `{category}`, `{chance}`, `{channel}`, `{cheapPrice}`, `{cheaper}`, `{chip}`, `{chipTag}`, `{chips}`, `{club}`, `{clubs}`, `{cohort}`, `{conceded}`, `{cost}`, `{count}`, `{cs}`, `{cur}`, `{cushion}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{defcon90}`, `{deficit}`, `{delta}`, `{detail}`, `{dgw}`, `{dgwCount}`, `{diff}`, `{diffPart}`, `{diffXp}`, `{difficulty}`, `{easy}`, `{email}`, `{en}`, `{enablerIn}`, `{enablerOut}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{fixtures}`, `{form}`, `{formA}`, `{formB}`, `{formList}`, `{formLose}`, `{formWin}`, `{formation}`, `{from}`, `{fromGw}`, `{ft}`, `{futureXp}`, `{fxLose}`, `{fxWin}`, `{ga}`, `{gain}`, `{gainPart}`, `{gap}`, `{gf}`, `{goals}`, `{green}`, `{greeting}`, `{gross}`, `{gw}`, `{gwEdge}`, `{gwGain}`, `{gwLoseXp}`, `{gwPts}`, `{gwWinXp}`, `{gwWinner}`, `{gwXp}`, `{gws}`, `{gwsLeft}`, `{half}`, `{halfTag}`, `{hard}`, `{haul}`, `{haulA}`, `{haulB}`, `{haulLose}`, `{haulPct}`, `{haulWin}`, `{hit}`, `{hitLabel}`, `{home}`, `{horizonXp}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{id}`, `{in}`, `{inName}`, `{inPlayer}`, `{inPts}`, `{index}`, `{kept}`, `{kind}`, `{lPlayed}`, `{lStarts}`, `{lang}`, `{language}`, `{leader}`, `{leakiest}`, `{leakiestR5}`, `{left}`, `{level}`, `{limit}`, `{list}`, `{loseXp}`, `{loser}`, `{match}`, `{matches}`, `{max}`, `{maxHit}`, `{maxOut}`, `{maxOwn}`, `{maxSell}`, `{mecca}`, `{members}`, `{metric}`, `{min}`, `{mins}`, `{model}`, `{month}`, `{moveSummary}`, `{moves}`, `{mult}`, `{n}`, `{name}`, `{names}`, `{need}`, `{net}`, `{netGain}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{overlap}`, `{own}`, `{ownA}`, `{ownB}`, `{owned}`, `{pCheap}`, `{pExp}`, `{page}`, `{pages}`, `{pct}`, `{penPart}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{playerA}`, `{playerB}`, `{playerLabel}`, `{playerPart}`, `{players}`, `{points}`, `{pos}`, `{preRank}`, `{price}`, `{prob}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{r5ga}`, `{r5gf}`, `{r5st}`, `{r5xgi}`, `{rank}`, `{ranks}`, `{rating}`, `{raw}`, `{reaction}`, `{reason}`, `{reasons}`, `{remaining}`, `{req}`, `{resetGw}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{run}`, `{runnerUp}`, `{safe}`, `{safeOpp}`, `{safeR5ga}`, `{safeRank}`, `{safeXp}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{seasons}`, `{secXp}`, `{second}`, `{section}`, `{selPct}`, `{sell}`, `{sent}`, `{shared}`, `{shortfall}`, `{shown}`, `{sign}`, `{slot}`, `{squadPart}`, `{star}`, `{starPts}`, `{starterOut}`, `{starts}`, `{stat}`, `{statusNote}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{summary}`, `{swing}`, `{synced}`, `{target}`, `{team}`, `{them}`, `{third}`, `{thirdXp}`, `{thr}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{toGw}`, `{tone}`, `{tool}`, `{top1}`, `{topCap}`, `{topHaul}`, `{topIn}`, `{topName}`, `{topPlayer}`, `{topPts}`, `{topSel}`, `{total}`, `{unit}`, `{url}`, `{used}`, `{val}`, `{value}`, `{venue}`, `{version}`, `{vice}`, `{wPlayed}`, `{wStarts}`, `{wcGw}`, `{weaker}`, `{weakerOpp}`, `{weakerTeam}`, `{weakerXp}`, `{winXp}`, `{winner}`, `{xg}`, `{xgi}`, `{xp}`, `{xpA}`, `{xpB}`, `{xpts}`, `{year}`, `{you}`, `{yours}`)
+(today: `{a}`, `{alt}`, `{altOpp}`, `{altR5ga}`, `{altRank}`, `{altXp}`, `{amount}`, `{ar}`, `{assists}`, `{atPart}`, `{attNote}`, `{avg}`, `{avgMins}`, `{away}`, `{b}`, `{bank}`, `{bankAfter}`, `{bench}`, `{bench1}`, `{benchIn}`, `{benchNote}`, `{benchPts}`, `{benchXp}`, `{best}`, `{bestDef}`, `{bestDefGa}`, `{bgwCount}`, `{bot}`, `{bps}`, `{budget}`, `{buy}`, `{cairo}`, `{cap}`, `{capA}`, `{capB}`, `{capPart}`, `{capPct}`, `{captain}`, `{cards}`, `{cash}`, `{category}`, `{chance}`, `{channel}`, `{cheapPrice}`, `{cheaper}`, `{chip}`, `{chipTag}`, `{chips}`, `{club}`, `{clubs}`, `{cohort}`, `{conceded}`, `{cost}`, `{count}`, `{cs}`, `{cur}`, `{cushion}`, `{cutoff}`, `{date}`, `{day}`, `{days}`, `{defcon90}`, `{deficit}`, `{delta}`, `{detail}`, `{dgw}`, `{dgwCount}`, `{diff}`, `{diffPart}`, `{diffXp}`, `{difficulty}`, `{easy}`, `{email}`, `{en}`, `{enablerIn}`, `{enablerOut}`, `{endGw}`, `{eo}`, `{event}`, `{extra}`, `{failed}`, `{fallers}`, `{filled}`, `{first}`, `{fixture}`, `{fixtures}`, `{form}`, `{formA}`, `{formB}`, `{formList}`, `{formLose}`, `{formWin}`, `{formation}`, `{from}`, `{fromGw}`, `{ft}`, `{futureXp}`, `{fxLose}`, `{fxWin}`, `{ga}`, `{gain}`, `{gainPart}`, `{gap}`, `{gf}`, `{goals}`, `{green}`, `{greeting}`, `{gross}`, `{gw}`, `{gwEdge}`, `{gwGain}`, `{gwLoseXp}`, `{gwPts}`, `{gwWinXp}`, `{gwWinner}`, `{gwXp}`, `{gws}`, `{gwsLeft}`, `{half}`, `{halfTag}`, `{hard}`, `{haul}`, `{haulA}`, `{haulB}`, `{haulLose}`, `{haulPct}`, `{haulWin}`, `{hit}`, `{hitLabel}`, `{home}`, `{horizonXp}`, `{hours}`, `{hoursPhrase}`, `{hoursPhraseNom}`, `{hurt}`, `{id}`, `{in}`, `{inName}`, `{inPlayer}`, `{inPts}`, `{index}`, `{kept}`, `{kind}`, `{lPlayed}`, `{lStarts}`, `{lang}`, `{language}`, `{leader}`, `{leakiest}`, `{leakiestR5}`, `{left}`, `{level}`, `{limit}`, `{list}`, `{loseXp}`, `{loser}`, `{match}`, `{matches}`, `{max}`, `{maxHit}`, `{maxOut}`, `{maxOwn}`, `{maxSell}`, `{mecca}`, `{members}`, `{metric}`, `{min}`, `{mins}`, `{model}`, `{month}`, `{moveSummary}`, `{moves}`, `{mult}`, `{n}`, `{name}`, `{names}`, `{need}`, `{net}`, `{netGain}`, `{next}`, `{nextFt}`, `{nextGw}`, `{now}`, `{num}`, `{opp}`, `{opponent}`, `{opponents}`, `{order}`, `{out}`, `{outName}`, `{outPts}`, `{overlap}`, `{own}`, `{ownA}`, `{ownB}`, `{owned}`, `{pCheap}`, `{pExp}`, `{page}`, `{pages}`, `{pct}`, `{penPart}`, `{percent}`, `{picked}`, `{played}`, `{player}`, `{playerA}`, `{playerB}`, `{playerLabel}`, `{playerPart}`, `{players}`, `{points}`, `{pos}`, `{preRank}`, `{price}`, `{prob}`, `{profit}`, `{provider}`, `{pts}`, `{published}`, `{query}`, `{r5ga}`, `{r5gf}`, `{r5st}`, `{r5xgi}`, `{rank}`, `{ranks}`, `{rating}`, `{raw}`, `{reaction}`, `{reason}`, `{reasons}`, `{remaining}`, `{req}`, `{resetGw}`, `{returns}`, `{risers}`, `{rival}`, `{rivals}`, `{role}`, `{run}`, `{runnerUp}`, `{safe}`, `{safeOpp}`, `{safeR5ga}`, `{safeRank}`, `{safeXp}`, `{safety}`, `{saves}`, `{score}`, `{season}`, `{seasons}`, `{secXp}`, `{second}`, `{section}`, `{selPct}`, `{sell}`, `{sent}`, `{shared}`, `{shortfall}`, `{shown}`, `{sign}`, `{slot}`, `{squadPart}`, `{star}`, `{starPts}`, `{starterOut}`, `{starts}`, `{stat}`, `{statusNote}`, `{statusText}`, `{streak}`, `{streakOrd}`, `{summary}`, `{swing}`, `{synced}`, `{target}`, `{team}`, `{them}`, `{third}`, `{thirdXp}`, `{thr}`, `{threshold}`, `{tier}`, `{tiers}`, `{time}`, `{title}`, `{to}`, `{toGw}`, `{tone}`, `{tool}`, `{top1}`, `{topCap}`, `{topHaul}`, `{topIn}`, `{topName}`, `{topPlayer}`, `{topPts}`, `{topSel}`, `{total}`, `{unit}`, `{upcoming}`, `{url}`, `{used}`, `{val}`, `{value}`, `{venue}`, `{version}`, `{vice}`, `{wPlayed}`, `{wStarts}`, `{wcGw}`, `{weaker}`, `{weakerOpp}`, `{weakerTeam}`, `{weakerXp}`, `{winXp}`, `{winner}`, `{xg}`, `{xgi}`, `{xp}`, `{xpA}`, `{xpB}`, `{xpts}`, `{year}`, `{you}`, `{yours}`)
 and a concatenated sentence would produce broken Arabic even with every word
 right.
 
@@ -4032,6 +4032,65 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `live.threatPitchSubtitle` | Unowned picks & rival captains costing you the most places around your rank | اللاعبون غير المملوكين (أو كابتنة المنافسين) الأكثر خصماً من ترتيبك |
 | `live.threatPitchEoBadge` | EO {eo}% | ملكية {eo}% |
 | `live.threatPitchLossLine` | -{ranks} | -{ranks} |
+| `live.threatHubTitle` | Rank Threats | تهديدات الترتيب |
+| `live.threatHubSubtitleLive` | {upcoming} still to play · {hurt} already hurt you | {upcoming} بانتظار اللعب · {hurt} أثّروا على ترتيبك |
+| `live.threatHubSubtitleUpcomingOnly` | {upcoming} upcoming players threatening your rank | {upcoming} لاعبين قادمين يهددون ترتيبك |
+| `live.threatHubSubtitleFinished` | Biggest rank threats around your rank this gameweek | اللاعبون الأكثر تأثيراً على ترتيبك في الجولة |
+| `live.threatModeRadar` | Radar | الرادار |
+| `live.threatModePitch` | Pitch | الملعب |
+| `live.threatFilterAll` | Top Threats | الأخطر |
+| `live.threatFilterUpcoming` | To Play | لم يلعبوا |
+| `live.threatFilterHurt` | Hurt You | أثّروا عليك |
+| `live.threatFilterBoosters` | Differentials | أسلحتك |
+| `live.threatStatusToPlay` | To Play | لم يبدأ |
+| `live.threatStatusLive` | Live | يلعب الآن |
+| `live.threatStatusPlayed` | Played | انتهت |
+| `live.threatStatusSafe` | Dodged | نَجَوت |
+| `live.threatOwned1xTag` | Own 1× | تملكه 1× |
+| `live.threatOwnedCapTag` | Captain | كابتنك |
+| `live.threatOwnedTcTag` | Triple Cap | تريبل كابتن |
+| `live.threatUnownedTag` | Unowned | غير مملوك |
+| `live.threatPerPtDrop` | -{ranks}/pt | -{ranks}/ن |
+| `live.threatPerPtGain` | +{ranks}/pt | +{ranks}/ن |
+| `live.threatPerPtDropFull` | -{ranks} per pt | -{ranks} لكل نقطة |
+| `live.threatPerPtGainFull` | +{ranks} per pt | +{ranks} لكل نقطة |
+| `live.threatGoalDropPreview` | Goal ≈ -{ranks} | هدف ≈ -{ranks} |
+| `live.threatCsDropPreview` | CS ≈ -{ranks} | كلين شيت ≈ -{ranks} |
+| `live.threatGoalGainPreview` | Goal ≈ +{ranks} | هدف ≈ +{ranks} |
+| `live.threatCsGainPreview` | CS ≈ +{ranks} | كلين شيت ≈ +{ranks} |
+| `live.threatShowAll` | Show all ({count}) | عرض الكل ({count}) |
+| `live.threatShowLess` | Show less | عرض أقل |
+| `live.threatTapHint` | Tap any player for exact rank impact scenarios | اضغط على أي لاعب لمعرفة كيف سيؤثر على ترتيبك |
+| `live.threatPitchLegendHurt` | Already hurt | أثّر عليك |
+| `live.threatPitchLegendUpcoming` | To play (per pt) | قادم (لكل نقطة) |
+| `live.threatPitchLegendLive` | Playing now | يلعب الآن |
+| `live.threatEmptyUpcoming` | All major rank threats have finished their matches this gameweek. | كل التهديدات الرئيسية أنهت مبارياتها في هذه الجولة. |
+| `live.threatEmptyHurt` | No major threats have hurt your rank yet. | لم يخصم أي تهديد رئيسي من ترتيبك حتى الآن. |
+| `live.threatEmptyBoosters` | No active differential boosters this gameweek. | لا توجد أسلحة فارقة نشطة في هذه الجولة. |
+| `live.threatDialogRivalEo` | Rival EO | ملكية المنافسين |
+| `live.threatDialogYourStatus` | Your Team | وضعك |
+| `live.threatDialogNetExposure` | Net Exposure | صافي التأثير |
+| `live.threatDialogSoFarTitle` | Impact So Far | التأثير حتى الآن |
+| `live.threatDialogScenariosTitleThreat` | If They Return — How Much Do You Drop? | لو سجل أو تألق — كيف سيؤثر على ترتيبك؟ |
+| `live.threatDialogScenariosTitleLiveThreat` | If They Add Points Live — Projected Drop | لو أضاف نقاطاً الآن — التأثير المتوقع |
+| `live.threatDialogScenariosTitleBoost` | If They Return — How Much Do You Climb? | لو تألق — كم مركزاً سترتفع؟ |
+| `live.threatDialogScenariosTitleLiveBoost` | If They Add Points Live — Projected Gain | لو أضاف نقاطاً الآن — الارتفاع المتوقع |
+| `live.threatDialogScenariosFoot` | Calculated live on your exact rank curve ({eo} net exposure). | محسوب مباشرةً على منحنى ترتيبك الفعلي الآن ({eo} صافي ملكية). |
+| `live.threatScenarioBlank` | Appearance blank (2 pts) | مشاركة بدون مساهمة (2 نقطتين) |
+| `live.threatScenarioAssist` | Assist return (5 pts) | أسيست (5 نقاط) |
+| `live.threatScenarioGoalMid` | Goal + bonus (9 pts) | هدف + بونص (9 نقاط) |
+| `live.threatScenarioGoalFwd` | Goal return (6 pts) | هدف (6 نقاط) |
+| `live.threatScenarioGoalBonusFwd` | Goal + bonus (9 pts) | هدف + بونص (9 نقاط) |
+| `live.threatScenarioHaul` | Big haul (13 pts) | هول كبير (13 نقطة) |
+| `live.threatScenarioCs` | Clean sheet (6 pts) | كلين شيت (6 نقاط) |
+| `live.threatScenarioCsBonus` | Clean sheet + bonus (9 pts) | كلين شيت + بونص (9 نقاط) |
+| `live.threatScenarioDefHaul` | Goal + clean sheet (15 pts) | هدف + كلين شيت (15 نقطة) |
+| `live.threatScenarioLiveAssist` | Extra assist (+3 pts) | أسيست إضافي (+3 نقاط) |
+| `live.threatScenarioLiveGoal` | Extra goal (+{pts} pts) | هدف إضافي (+{pts} نقاط) |
+| `live.threatScenarioLiveGoalBonus` | Goal + bonus (+{pts} pts) | هدف + بونص (+{pts} نقاط) |
+| `live.threatScenarioLiveCs` | Clean sheet (+4 pts) | كلين شيت (+4 نقاط) |
+| `live.threatScenarioLiveHaul` | Big surge (+10 pts) | تألق كبير (+10 نقاط) |
+| `live.threatCapPctTag` | Cap: {pct}% | كابتنة: {pct}% |
 | `live.clubSectionTitle` | Club Impact | تأثير الأندية |
 | `live.clubSectionSubtitle` | Your points per club vs nearby rivals | نقاطك من كل نادٍ مقارنةً بالمنافسين حول ترتيبك |
 | `live.clubCsSubtitle` | How each club's clean sheet shifts your rank | تأثير الشباك النظيفة لكل نادٍ على ترتيبك |
@@ -6215,4 +6274,4 @@ Latin-script acronyms:
 - `BPS`
 - `DEFCON` — التدخلات الدفاعية when spelled out
 
-_6621 keys, generated from `src/i18n/dictionaries/en.ts`._
+_6680 keys, generated from `src/i18n/dictionaries/en.ts`._

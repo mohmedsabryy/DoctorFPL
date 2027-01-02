@@ -19,6 +19,7 @@ import { localePath, type Locale } from "@/i18n/config";
 import { format, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type { FplPositionId } from "@/lib/fpl-rules";
 import {
+  computeRankSwingForDeltaPoints,
   lookupWhatIfCurveRank,
   type EvaluatedSquadLive,
   type LiveSquadSlot,
@@ -288,6 +289,8 @@ const PlannerStyleLiveCard = memo(function PlannerStyleLiveCard({
   threatMode = false,
   compactDesktop = false,
   threatEoPercent,
+  threatNetExposurePct,
+  threatPerPtDrop,
   threatRanksLost,
   activeEoPercent,
   ranksSwung = 0,
@@ -301,6 +304,8 @@ const PlannerStyleLiveCard = memo(function PlannerStyleLiveCard({
   threatMode?: boolean;
   compactDesktop?: boolean;
   threatEoPercent?: number;
+  threatNetExposurePct?: number;
+  threatPerPtDrop?: number;
   threatRanksLost?: number;
   activeEoPercent?: number;
   ranksSwung?: number;
@@ -567,63 +572,102 @@ const PlannerStyleLiveCard = memo(function PlannerStyleLiveCard({
                   )}
                 </div>
               ) : threatMode ? (
-                /* Threat Pitch Card (Unified with My Team Pitch): Row 1 = Points | EO%, Row 2 = ▼ -Rank Loss */
-                <div className="grid h-full grid-rows-2">
-                  <div
-                    dir="ltr"
-                    className="flex items-center justify-center gap-1 border-t border-white/10 bg-navy px-0.5 text-center font-heading leading-none whitespace-nowrap tabular-nums sm:gap-1.5"
-                  >
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-0.5 text-[length:var(--text-pitch-stat)] font-black sm:text-xs",
-                        hasPlayedOrLive || lockedZero
-                          ? slot.rawPoints >= 8
-                            ? "text-danger"
-                            : "text-white"
-                          : "text-white/55"
-                      )}
-                    >
-                      {fixInfo.isLive ? (
-                        <span className="size-1.5 shrink-0 rounded-full bg-danger animate-live-pulse" />
-                      ) : null}
-                      <span>
-                        {hasPlayedOrLive || lockedZero ? slot.rawPoints : "–"}
-                      </span>
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="h-2.5 w-px shrink-0 bg-white/25 sm:h-3"
-                    />
-                    <span
-                      className={cn(
-                        "text-[length:var(--text-live-pitch-eo)] font-extrabold sm:text-[length:var(--text-live-pitch-eo-sm)]",
-                        Math.round(threatEoPercent ?? 0) >= 100
-                          ? "text-gold"
-                          : "text-white/80"
-                      )}
-                    >
-                      {Math.round(threatEoPercent ?? 0)}%
-                    </span>
-                  </div>
+                /* Threat Pitch Card: supports Played Hurt (▼ -ranks), Live (● pts | -EO%), and Upcoming (OPP | -EO% + -ranks/pt watch bar) */
+                (() => {
+                  const shownThreatEo = Math.round(
+                    threatNetExposurePct ?? threatEoPercent ?? 0
+                  );
+                  const isUpcomingThreat =
+                    !hasPlayedOrLive && !lockedZero && slot.hasRemainingFixture;
+                  const firstFix = slot.fixtures[0];
+                  const oppCompact = firstFix ? firstFix.opponentShort : "–";
+                  const perPt = Math.abs(threatPerPtDrop ?? 0);
 
-                  {(threatRanksLost ?? 0) >= 10 ? (
-                    <div
-                      dir="ltr"
-                      className="live-threat-loss-bar flex items-center justify-center border-t border-white/15 px-0.5 text-center font-heading text-[length:var(--text-live-pitch-rank)] leading-none font-black tracking-tight whitespace-nowrap tabular-nums sm:text-[length:var(--text-live-pitch-rank-sm)]"
-                    >
-                      <span>
-                        {`▼ -${formatCompactRankSymbol(threatRanksLost ?? 0)}`}
-                      </span>
+                  return (
+                    <div className="grid h-full grid-rows-2">
+                      <div
+                        dir="ltr"
+                        className="flex items-center justify-center gap-1 border-t border-white/10 bg-navy px-0.5 text-center font-heading leading-none whitespace-nowrap tabular-nums sm:gap-1.5"
+                      >
+                        {isUpcomingThreat ? (
+                          <span className="text-[length:var(--text-live-pitch-eo)] font-extrabold text-white/85 sm:text-[length:var(--text-live-pitch-eo-sm)]">
+                            {oppCompact}
+                          </span>
+                        ) : (
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-0.5 text-[length:var(--text-pitch-stat)] font-black sm:text-xs",
+                              hasPlayedOrLive || lockedZero
+                                ? slot.rawPoints >= 8
+                                  ? "text-danger"
+                                  : "text-white"
+                                : "text-white/55"
+                            )}
+                          >
+                            {fixInfo.isLive ? (
+                              <span className="size-1.5 shrink-0 rounded-full bg-danger animate-live-pulse" />
+                            ) : null}
+                            <span>
+                              {hasPlayedOrLive || lockedZero
+                                ? slot.rawPoints
+                                : "–"}
+                            </span>
+                          </span>
+                        )}
+                        <span
+                          aria-hidden="true"
+                          className="h-2.5 w-px shrink-0 bg-white/25 sm:h-3"
+                        />
+                        <span
+                          className={cn(
+                            "text-[length:var(--text-live-pitch-eo)] font-extrabold sm:text-[length:var(--text-live-pitch-eo-sm)]",
+                            shownThreatEo >= 80
+                              ? "text-gold"
+                              : isUpcomingThreat
+                                ? "text-gold/90"
+                                : "text-white/85"
+                          )}
+                        >
+                          -{shownThreatEo}%
+                        </span>
+                      </div>
+
+                      {(threatRanksLost ?? 0) >= 10 ? (
+                        <div
+                          dir="ltr"
+                          className="live-threat-loss-bar flex items-center justify-center border-t border-white/15 px-0.5 text-center font-heading text-[length:var(--text-live-pitch-rank)] leading-none font-black tracking-tight whitespace-nowrap tabular-nums sm:text-[length:var(--text-live-pitch-rank-sm)]"
+                        >
+                          <span>
+                            {`▼ -${formatCompactRankSymbol(threatRanksLost ?? 0)}`}
+                          </span>
+                        </div>
+                      ) : (isUpcomingThreat || fixInfo.isLive) && perPt >= 10 ? (
+                        <div
+                          dir="ltr"
+                          className={cn(
+                            "flex items-center justify-center border-t border-white/15 px-0.5 text-center font-heading text-[length:var(--text-live-pitch-eo)] leading-none font-black tracking-tight whitespace-nowrap tabular-nums sm:text-[length:var(--text-live-pitch-rank)]",
+                            fixInfo.isLive
+                              ? "live-threat-live-bar"
+                              : "live-threat-upcoming-bar"
+                          )}
+                        >
+                          <span>
+                            {format(copy.threatPerPtDrop, {
+                              ranks: formatCompactRankSymbol(perPt),
+                            })}
+                          </span>
+                        </div>
+                      ) : (
+                        <div
+                          dir="ltr"
+                          className="flex items-center justify-center border-t border-slate-200 bg-slate-100 px-0.5 text-center font-heading text-[length:var(--text-planner-fdr)] leading-none font-extrabold tracking-tight whitespace-nowrap uppercase tabular-nums text-navy sm:text-chip-gw"
+                        >
+                          {fixInfo.text}
+                        </div>
+                      )}
                     </div>
-                  ) : (
-                    <div
-                      dir="ltr"
-                      className="flex items-center justify-center border-t border-slate-200 bg-slate-100 px-0.5 text-center font-heading text-[length:var(--text-planner-fdr)] leading-none font-extrabold tracking-tight whitespace-nowrap uppercase tabular-nums text-navy sm:text-chip-gw"
-                    >
-                      {fixInfo.text}
-                    </div>
-                  )}
-                </div>
+                  );
+                })()
               ) : isStandardMyPitch ? (
                 /* DoctorFPL My Team Pitch Card: Row 1 = Points | EO%, Row 2 = Exact Rank Places Swung (or Fixture) */
                 <div className="grid h-full grid-rows-2">
@@ -772,6 +816,9 @@ export const LivePitchView = memo(function LivePitchView({
   onCardClick,
   threatMode = false,
   threatRanksLostByElement,
+  userMultiplierByElement,
+  ranksPerPoint,
+  totalManagers,
   locale,
   compactHeader = false,
 }: {
@@ -793,6 +840,9 @@ export const LivePitchView = memo(function LivePitchView({
   onCardClick?: (slot: LiveSquadSlot) => void;
   threatMode?: boolean;
   threatRanksLostByElement?: Record<number, number>;
+  userMultiplierByElement?: Record<number, number>;
+  ranksPerPoint?: number;
+  totalManagers?: number;
   locale: Locale;
   compactHeader?: boolean;
 }) {
@@ -838,9 +888,16 @@ export const LivePitchView = memo(function LivePitchView({
     return map;
   }, [squad.pitchStarters, squad.benchSlots]);
 
-  const { eoByElement, ranksSwungByElement } = useMemo(() => {
+  const {
+    eoByElement,
+    ranksSwungByElement,
+    threatNetExposureByElement,
+    threatPerPtDropByElement,
+  } = useMemo(() => {
     const eoOut: Record<number, number> = {};
     const swingsOut: Record<number, number> = {};
+    const netExpOut: Record<number, number> = {};
+    const perPtOut: Record<number, number> = {};
     const baseScore = liveTotalPoints ?? squad.liveTotalPoints;
     const baseRank = postSubsRank ?? 0;
 
@@ -852,7 +909,21 @@ export const LivePitchView = memo(function LivePitchView({
           : (stat?.top10kEo ?? slot.player?.selectedByPercent ?? 0);
       eoOut[slot.element] = pct;
 
-      if (
+      if (threatMode) {
+        const userMult = userMultiplierByElement?.[slot.element] ?? 0;
+        const netExp = Math.max(0, pct - userMult * 100);
+        netExpOut[slot.element] = netExp;
+        perPtOut[slot.element] = Math.abs(
+          computeRankSwingForDeltaPoints({
+            netPointsDelta: -(netExp / 100),
+            liveTotalPoints: baseScore,
+            postSubsRank: baseRank,
+            whatIfCurve,
+            ranksPerPoint,
+            totalManagers,
+          })
+        );
+      } else if (
         slot.isActiveScoring &&
         baseRank > 0 &&
         whatIfCurve &&
@@ -872,16 +943,25 @@ export const LivePitchView = memo(function LivePitchView({
         }
       }
     }
-    return { eoByElement: eoOut, ranksSwungByElement: swingsOut };
+    return {
+      eoByElement: eoOut,
+      ranksSwungByElement: swingsOut,
+      threatNetExposureByElement: netExpOut,
+      threatPerPtDropByElement: perPtOut,
+    };
   }, [
     squad.pitchStarters,
     squad.benchSlots,
     squad.liveTotalPoints,
     playerEoMap,
     eoTier,
+    threatMode,
+    userMultiplierByElement,
     whatIfCurve,
     postSubsRank,
     liveTotalPoints,
+    ranksPerPoint,
+    totalManagers,
   ]);
 
   const activeViceSlot = squad.viceCaptainActivated
@@ -1056,7 +1136,11 @@ export const LivePitchView = memo(function LivePitchView({
                       simOverride={simOverrideByElement?.[slot.element]}
                       threatMode={threatMode}
                       compactDesktop={compactDesktop}
-                      threatEoPercent={playerEoMap?.[slot.element]?.nearEo}
+                      threatEoPercent={eoByElement[slot.element]}
+                      threatNetExposurePct={
+                        threatNetExposureByElement[slot.element]
+                      }
+                      threatPerPtDrop={threatPerPtDropByElement[slot.element]}
                       threatRanksLost={threatRanksLostByElement?.[slot.element]}
                       activeEoPercent={eoByElement[slot.element]}
                       ranksSwung={ranksSwungByElement[slot.element]}

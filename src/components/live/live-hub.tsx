@@ -72,6 +72,7 @@ import { LiveGwAudit } from "./live-gw-audit";
 import { LivePitchView } from "./live-pitch-view";
 import { LiveRankLadderCard } from "./live-rank-ladder";
 import { LiveSpotlightTrio } from "./live-spotlight-trio";
+import { LiveThreatsHub } from "./live-threats-hub";
 import { LiveUpdatingCard } from "./live-updating-card";
 
 function TabPanelLoader() {
@@ -1702,35 +1703,23 @@ export function LiveHub({
                     </div>
                   ) : null}
 
-                  {data.rank.threatSquadNear ? (
-                    <section className="order-2 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs lg:order-none">
-                      <div className="border-b border-slate-100 px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <span
-                            aria-hidden="true"
-                            className="h-4.5 w-1 shrink-0 rounded-full bg-danger"
-                          />
-                          <h3 className="font-sans text-sm font-extrabold tracking-tight text-navy sm:text-base">
-                            {copy.threatPitchTitle}
-                          </h3>
-                        </div>
-                        <p className="mt-1 ps-3 text-xs leading-relaxed text-slate-500">
-                          {copy.threatPitchSubtitle}
-                        </p>
-                      </div>
-                      <div className="p-2 sm:p-3 lg:p-2.5">
-                        <LivePitchView
-                          squad={data.rank.threatSquadNear}
-                          playerEoMap={data.rank.playerEoMap}
-                          threatMode
-                          compactDesktop
-                          threatRanksLostByElement={data.rank.threatRanksLostNear}
-                          locale={locale}
-                          compactHeader
-                        />
-                      </div>
-                    </section>
-                  ) : null}
+                  <LiveThreatsHub
+                    eoTier={teamEoTier}
+                    eoNearRank={data.rank.eoNearRank}
+                    eoTop10k={data.rank.eoTop10k}
+                    threatSquadNear={data.rank.threatSquadNear}
+                    threatRanksLostNear={data.rank.threatRanksLostNear}
+                    threatSquadTop10k={data.rank.threatSquadTop10k}
+                    threatRanksLostTop10k={data.rank.threatRanksLostTop10k}
+                    playerEoMap={data.rank.playerEoMap}
+                    userMultiplierByElement={data.squad.multiplierByElement}
+                    whatIfCurve={data.rank.whatIfCurve}
+                    postSubsRank={data.rank.postSubsRank}
+                    liveTotalPoints={data.squad.liveTotalPoints}
+                    ranksPerPoint={data.rank.ranksPerPoint}
+                    totalManagers={data.rank.totalManagers}
+                    locale={locale}
+                  />
                 </div>
 
                 {/* Mobile Item 5 | Hidden on Desktop (already displayed in Hero Rank Targets card) */}

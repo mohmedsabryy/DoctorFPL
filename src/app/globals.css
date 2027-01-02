@@ -3661,6 +3661,76 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   color: var(--color-white);
 }
 
+.live-threat-upcoming-bar {
+  background: linear-gradient(
+    90deg,
+    var(--color-gold) 0%,
+    color-mix(in srgb, var(--color-gold) 82%, var(--color-gold-soft)) 100%
+  );
+  color: var(--color-navy-deep);
+}
+
+.live-threat-live-bar {
+  background: linear-gradient(
+    90deg,
+    var(--color-danger) 0%,
+    var(--color-studio-pl-orange) 100%
+  );
+  color: var(--color-white);
+}
+
+.live-threat-row-danger {
+  border-inline-start: 3px solid var(--color-danger);
+}
+
+.live-threat-row-upcoming {
+  border-inline-start: 3px solid var(--color-gold);
+}
+
+.live-threat-row-live {
+  border-inline-start: 3px solid var(--color-studio-pl-orange);
+}
+
+.live-threat-row-boost {
+  border-inline-start: 3px solid var(--color-fpl-arrow-up);
+}
+
+.live-threat-row-safe {
+  border-inline-start: 3px solid var(--color-slate-300);
+}
+
+.live-threat-meter-track {
+  height: 0.25rem;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, var(--color-slate-200) 90%, transparent);
+}
+
+.live-threat-meter-danger {
+  background: linear-gradient(
+    90deg,
+    var(--color-fpl-arrow-down) 0%,
+    var(--color-danger) 100%
+  );
+}
+
+.live-threat-meter-upcoming {
+  background: linear-gradient(
+    90deg,
+    var(--color-gold-strong) 0%,
+    var(--color-gold) 100%
+  );
+}
+
+.live-threat-meter-boost {
+  background: linear-gradient(
+    90deg,
+    var(--color-pitch-strong) 0%,
+    var(--color-pitch) 100%
+  );
+}
+
 .live-pitch-impact-up {
   background: linear-gradient(
     90deg,

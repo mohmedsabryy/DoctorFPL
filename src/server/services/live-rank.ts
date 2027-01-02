@@ -834,6 +834,8 @@ export type LiveRankIntelligence = {
   bestBenchSwap: BestBenchSwapOption | null;
   threatSquadNear: EvaluatedSquadLive | null;
   threatRanksLostNear: Record<number, number>;
+  threatSquadTop10k?: EvaluatedSquadLive | null;
+  threatRanksLostTop10k?: Record<number, number>;
   whatIfCurve: WhatIfRankPoint[];
   playerEoMap: Record<number, PlayerEoDualStat>;
   eoNearRank: EoBreakdownResult;
@@ -2714,6 +2716,8 @@ export function computeLiveRankIntelligence(params: {
       bestBenchSwap,
       threatSquadNear: null,
       threatRanksLostNear: {},
+      threatSquadTop10k: null,
+      threatRanksLostTop10k: {},
       whatIfCurve: [],
       playerEoMap,
       eoNearRank: fallbackEo,
@@ -3316,38 +3320,19 @@ export function computeLiveRankIntelligence(params: {
       }));
     return {
       boosters: hydrate(bd.boosters),
+      boostersRemaining: hydrate(bd.boostersRemaining ?? []),
       threatsScored: hydrate(bd.threatsScored),
       threatsRemaining: hydrate(bd.threatsRemaining),
       rivalBlanks: hydrate(bd.rivalBlanks),
     };
   };
 
-  const emptyEoResult: EoBreakdownResult = {
-    boosters: [],
-    threatsScored: [],
-    threatsRemaining: [],
-    rivalBlanks: [],
-  };
-
-  const eoNearRank = lean
-    ? spotlights.killer
-      ? emptyEoResult
-      : (() => {
-          const full = hydrateEoRanks(
-            computeEoBreakdown(userEval, normalizedNear, livePlayers)
-          );
-          return {
-            boosters: [],
-            threatsScored: full.threatsScored.slice(0, 1),
-            threatsRemaining: [],
-            rivalBlanks: [],
-          };
-        })()
-    : hydrateEoRanks(computeEoBreakdown(userEval, normalizedNear, livePlayers));
-
-  const eoTop10k = lean
-    ? emptyEoResult
-    : hydrateEoRanks(computeEoBreakdown(userEval, normalizedTop10k, livePlayers));
+  const eoNearRank = hydrateEoRanks(
+    computeEoBreakdown(userEval, normalizedNear, livePlayers)
+  );
+  const eoTop10k = hydrateEoRanks(
+    computeEoBreakdown(userEval, normalizedTop10k, livePlayers)
+  );
 
   const threatPitch = buildThreatPitchSquad({
     livePlayers,
@@ -3356,6 +3341,17 @@ export function computeLiveRankIntelligence(params: {
     ranksPerPoint,
     whatIfCurve,
     postSubsRank,
+    tier: "near",
+  });
+
+  const threatPitchTop10k = buildThreatPitchSquad({
+    livePlayers,
+    playerEoMap,
+    userEval,
+    ranksPerPoint,
+    whatIfCurve,
+    postSubsRank,
+    tier: "top10k",
   });
 
   const overallRankPercent =
@@ -3414,6 +3410,8 @@ export function computeLiveRankIntelligence(params: {
     bestBenchSwap,
     threatSquadNear: threatPitch.squad,
     threatRanksLostNear: threatPitch.ranksLostByElement,
+    threatSquadTop10k: threatPitchTop10k.squad,
+    threatRanksLostTop10k: threatPitchTop10k.ranksLostByElement,
     whatIfCurve,
     playerEoMap,
     eoNearRank,

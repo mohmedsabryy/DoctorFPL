@@ -1399,18 +1399,13 @@ export function computeDashboardFromTick(params: {
       }));
     return {
       boosters: hydrate(bd.boosters),
+      boostersRemaining: hydrate(bd.boostersRemaining ?? []),
       threatsScored: hydrate(bd.threatsScored),
       threatsRemaining: hydrate(bd.threatsRemaining),
       rivalBlanks: hydrate(bd.rivalBlanks),
     };
   };
 
-  const emptyEoResult: EoBreakdownResult = {
-    boosters: [],
-    threatsScored: [],
-    threatsRemaining: [],
-    rivalBlanks: [],
-  };
   const emptyChips: TierChipUsage = {
     wildcardPct: 0,
     freehitPct: 0,
@@ -1418,25 +1413,12 @@ export function computeDashboardFromTick(params: {
     tripleCapPct: 0,
   };
 
-  const eoNearRank = lean
-    ? spotlights.killer
-      ? emptyEoResult
-      : (() => {
-          const full = hydrateEoRanks(
-            computeEoBreakdown(userEval, normalizedNear, livePlayers)
-          );
-          return {
-            boosters: [],
-            threatsScored: full.threatsScored.slice(0, 1),
-            threatsRemaining: [],
-            rivalBlanks: [],
-          };
-        })()
-    : hydrateEoRanks(computeEoBreakdown(userEval, normalizedNear, livePlayers));
-
-  const eoTop10k = lean
-    ? emptyEoResult
-    : hydrateEoRanks(computeEoBreakdown(userEval, normalizedTop10k, livePlayers));
+  const eoNearRank = hydrateEoRanks(
+    computeEoBreakdown(userEval, normalizedNear, livePlayers)
+  );
+  const eoTop10k = hydrateEoRanks(
+    computeEoBreakdown(userEval, normalizedTop10k, livePlayers)
+  );
 
   const threatPitch = buildThreatPitchSquad({
     livePlayers,
@@ -1445,6 +1427,17 @@ export function computeDashboardFromTick(params: {
     ranksPerPoint,
     whatIfCurve,
     postSubsRank,
+    tier: "near",
+  });
+
+  const threatPitchTop10k = buildThreatPitchSquad({
+    livePlayers,
+    playerEoMap: fullPlayerEoMap,
+    userEval,
+    ranksPerPoint,
+    whatIfCurve,
+    postSubsRank,
+    tier: "top10k",
   });
 
   const slimEoMap: Record<number, PlayerEoDualStat> = {};
@@ -1507,6 +1500,8 @@ export function computeDashboardFromTick(params: {
     bestBenchSwap: computeBestBenchSwap(userEval),
     threatSquadNear: threatPitch.squad,
     threatRanksLostNear: threatPitch.ranksLostByElement,
+    threatSquadTop10k: threatPitchTop10k.squad,
+    threatRanksLostTop10k: threatPitchTop10k.ranksLostByElement,
     whatIfCurve,
     playerEoMap: lean ? slimEoMap : fullPlayerEoMap,
     eoNearRank,
