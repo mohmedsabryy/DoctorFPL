@@ -31,10 +31,142 @@ import { formatCompactRankSymbol, pointUnitForCount } from "./live-format";
 import { LivePitchView } from "./live-pitch-view";
 
 type ThreatViewMode = "radar" | "pitch";
-type ThreatFilterTab = "all" | "upcoming" | "hurt" | "boosters";
+type ThreatFilterTab = "all" | "upcoming" | "hurt";
 
 const exactRankFmt = new Intl.NumberFormat("en-US");
 const DEFAULT_VISIBLE_ROWS = 6;
+
+function defaultPosExpectedPts(positionId: 1 | 2 | 3 | 4): number {
+  switch (positionId) {
+    case 1:
+      return 3.6;
+    case 2:
+      return 3.8;
+    case 3:
+      return 4.2;
+    case 4:
+      return 4.6;
+  }
+}
+
+type RemainingDangerSummary = {
+  expectedDropRanks: number;
+  riskLevel: "high" | "mid" | "low";
+  topMatchLabel: string | null;
+  topMatchDropRanks: number;
+};
+
+function computeRemainingDangerSummary(params: {
+  upcomingThreats: readonly EoPlayerImpactRow[];
+  liveTotalPoints: number;
+  postSubsRank: number;
+  whatIfCurve: readonly WhatIfRankPoint[];
+  ranksPerPoint: number;
+  totalManagers: number;
+}): RemainingDangerSummary | null {
+  const {
+    upcomingThreats,
+    liveTotalPoints,
+    postSubsRank,
+    whatIfCurve,
+    ranksPerPoint,
+    totalManagers,
+  } = params;
+  if (upcomingThreats.length === 0) return null;
+
+  let totalExpectedNetPtsLoss = 0;
+  const fixtureLossMap = new Map<
+    number,
+    { label: string; ptsLoss: number }
+  >();
+
+  for (const row of upcomingThreats) {
+    const absLeverage = Math.max(0, row.eoPercent / 100 - row.userMultiplier);
+    if (absLeverage < 0.04) continue;
+
+    const baseXpts =
+      row.player.expectedMatchPoints && row.player.expectedMatchPoints > 0
+        ? row.player.expectedMatchPoints
+        : defaultPosExpectedPts(row.player.positionId);
+
+    for (const fix of row.fixtures) {
+      let remWeight = 0;
+      if (!fix.started) {
+        remWeight = 1;
+      } else if (!fix.finished) {
+        remWeight =
+          row.minutes === 0 && fix.minutesPlayed >= 15
+            ? 0.2
+            : Math.max(0.12, (90 - Math.min(85, fix.minutesPlayed)) / 90);
+      }
+      if (remWeight <= 0) continue;
+
+      const ptsLoss = absLeverage * remWeight * baseXpts;
+      totalExpectedNetPtsLoss += ptsLoss;
+
+      const homeShort = fix.isHome ? row.player.teamShort : fix.opponentShort;
+      const awayShort = fix.isHome ? fix.opponentShort : row.player.teamShort;
+      const existing = fixtureLossMap.get(fix.fixtureId);
+      if (existing) {
+        existing.ptsLoss += ptsLoss;
+      } else {
+        fixtureLossMap.set(fix.fixtureId, {
+          label: `${homeShort} × ${awayShort}`,
+          ptsLoss,
+        });
+      }
+    }
+  }
+
+  if (totalExpectedNetPtsLoss < 0.4) return null;
+
+  const expectedDropRanks = Math.abs(
+    computeRankSwingForDeltaPoints({
+      netPointsDelta: -totalExpectedNetPtsLoss,
+      liveTotalPoints,
+      postSubsRank,
+      whatIfCurve,
+      ranksPerPoint,
+      totalManagers,
+    })
+  );
+  if (expectedDropRanks < 200) return null;
+
+  let topMatch: { label: string; ptsLoss: number } | null = null;
+  for (const entry of fixtureLossMap.values()) {
+    if (!topMatch || entry.ptsLoss > topMatch.ptsLoss) {
+      topMatch = entry;
+    }
+  }
+
+  const topMatchDropRanks = topMatch
+    ? Math.abs(
+        computeRankSwingForDeltaPoints({
+          netPointsDelta: -topMatch.ptsLoss,
+          liveTotalPoints,
+          postSubsRank,
+          whatIfCurve,
+          ranksPerPoint,
+          totalManagers,
+        })
+      )
+    : 0;
+
+  const pctDrop = postSubsRank > 0 ? expectedDropRanks / postSubsRank : 0;
+  const riskLevel: "high" | "mid" | "low" =
+    totalExpectedNetPtsLoss >= 10 || pctDrop >= 0.12
+      ? "high"
+      : totalExpectedNetPtsLoss >= 4.5 || pctDrop >= 0.05
+        ? "mid"
+        : "low";
+
+  return {
+    expectedDropRanks,
+    riskLevel,
+    topMatchLabel: topMatch ? topMatch.label : null,
+    topMatchDropRanks,
+  };
+}
 
 function formatFixtureShort(
   fixtures: readonly PlayerFixtureBadge[],
@@ -221,7 +353,6 @@ function userPositionBadgeLabel(
 
 const ThreatRadarRow = memo(function ThreatRadarRow({
   row,
-  isBooster,
   maxAbsExposure,
   liveTotalPoints,
   postSubsRank,
@@ -232,7 +363,6 @@ const ThreatRadarRow = memo(function ThreatRadarRow({
   onSelect,
 }: {
   row: EoPlayerImpactRow;
-  isBooster: boolean;
   maxAbsExposure: number;
   liveTotalPoints: number;
   postSubsRank: number;
@@ -255,7 +385,7 @@ const ThreatRadarRow = memo(function ThreatRadarRow({
   const isFinished = row.allFixturesFinished && !isLive && !isUpcoming;
   const hasRealizedSwing = Math.abs(row.ranksSwung) >= 10 && !isUpcoming;
   const isSafeBlank =
-    !isBooster && isFinished && row.livePoints <= 3 && row.ranksSwung > -500;
+    isFinished && row.livePoints <= 3 && row.ranksSwung > -500;
 
   const perPtSwing = Math.abs(
     computeRankSwingForDeltaPoints({
@@ -283,25 +413,20 @@ const ThreatRadarRow = memo(function ThreatRadarRow({
 
   const fixtureText = formatFixtureShort(row.fixtures, copy);
 
-  const railClass = isBooster
-    ? "live-threat-row-boost"
-    : isLive
-      ? "live-threat-row-live"
-      : isUpcoming
-        ? "live-threat-row-upcoming"
-        : isSafeBlank
-          ? "live-threat-row-safe"
-          : "live-threat-row-danger";
-
-  const meterFillClass = isBooster
-    ? "live-threat-meter-boost"
+  const railClass = isLive
+    ? "live-threat-row-live"
     : isUpcoming
-      ? "live-threat-meter-upcoming"
-      : "live-threat-meter-danger";
+      ? "live-threat-row-upcoming"
+      : isSafeBlank
+        ? "live-threat-row-safe"
+        : "live-threat-row-danger";
 
-  const showOwnershipChip =
-    (!isBooster && row.userMultiplier >= 1) ||
-    (isBooster && row.userMultiplier >= 2);
+  const meterFillClass = isUpcoming
+    ? "live-threat-meter-upcoming"
+    : "live-threat-meter-danger";
+
+  const showOwnershipChip = row.userMultiplier >= 1;
+  const showRivalCapBadge = row.captainPercent >= 12;
 
   return (
     <button
@@ -335,32 +460,32 @@ const ThreatRadarRow = memo(function ThreatRadarRow({
 
       {/* Middle: Full Name + Context Status + Fixture / Key Event Preview */}
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <span
             dir="ltr"
             className="truncate font-sans text-xs font-extrabold text-navy sm:text-sm"
           >
             {row.player.webName}
           </span>
+          {showRivalCapBadge ? (
+            <span className="shrink-0 rounded-md bg-navy px-1.5 py-0.5 text-[length:var(--text-badge-micro)] leading-none font-extrabold whitespace-nowrap text-gold tabular-nums">
+              {format(copy.threatRivalCapPill, {
+                pct: Math.round(row.captainPercent),
+              })}
+            </span>
+          ) : null}
           {showOwnershipChip ? (
-            <span
-              className={cn(
-                "shrink-0 rounded-md px-1.5 py-0.5 text-[length:var(--text-badge-micro)] leading-none font-extrabold",
-                isBooster
-                  ? "bg-pitch-soft text-pitch-strong"
-                  : "bg-gold-soft text-gold-strong"
-              )}
-            >
+            <span className="shrink-0 rounded-md bg-gold-soft px-1.5 py-0.5 text-[length:var(--text-badge-micro)] leading-none font-extrabold whitespace-nowrap text-gold-strong">
               {userPositionBadgeLabel(row.userMultiplier, copy)}
             </span>
           ) : null}
         </div>
 
-        <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[length:var(--text-live-micro)] font-semibold text-slate-500 sm:text-[length:var(--text-live-sub)]">
+        <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[length:var(--text-live-micro)] font-semibold text-slate-500 sm:text-[length:var(--text-live-sub)]">
           {/* Status Dot + Label */}
           <span
             className={cn(
-              "inline-flex items-center gap-1 font-bold",
+              "inline-flex items-center gap-1 whitespace-nowrap font-bold",
               isLive
                 ? "text-danger"
                 : isUpcoming
@@ -373,9 +498,9 @@ const ThreatRadarRow = memo(function ThreatRadarRow({
             <span
               aria-hidden="true"
               className={cn(
-                "size-1.5 rounded-full",
+                "size-1.5 shrink-0 rounded-full",
                 isLive
-                  ? "bg-danger animate-live-pulse"
+                  ? "bg-danger"
                   : isUpcoming
                     ? "bg-gold"
                     : isSafeBlank
@@ -398,44 +523,36 @@ const ThreatRadarRow = memo(function ThreatRadarRow({
 
           {isUpcoming ? (
             <>
-              <span dir="ltr" className="font-bold text-navy tabular-nums">
+              <span
+                dir="ltr"
+                className="font-bold whitespace-nowrap text-navy tabular-nums"
+              >
                 {fixtureText}
               </span>
               {previewEventSwing >= 50 ? (
-                <>
-                  <span aria-hidden="true" className="text-slate-300">
-                    ·
+                <span className="inline-flex items-center gap-1 rounded-md bg-danger/8 px-1.5 py-0.5 font-extrabold whitespace-nowrap text-danger tabular-nums">
+                  <span>
+                    {row.player.positionId <= 2
+                      ? copy.threatCsDropLabel
+                      : copy.threatGoalDropLabel}
                   </span>
-                  <span
-                    className={cn(
-                      "font-extrabold tabular-nums",
-                      isBooster ? "text-pitch-strong" : "text-danger"
-                    )}
-                  >
-                    {format(
-                      isBooster
-                        ? row.player.positionId <= 2
-                          ? copy.threatCsGainPreview
-                          : copy.threatGoalGainPreview
-                        : row.player.positionId <= 2
-                          ? copy.threatCsDropPreview
-                          : copy.threatGoalDropPreview,
-                      { ranks: formatCompactRankSymbol(previewEventSwing) }
-                    )}
+                  <span aria-hidden="true">≈</span>
+                  <span dir="ltr">
+                    -{formatCompactRankSymbol(previewEventSwing)}
                   </span>
-                </>
+                </span>
               ) : null}
             </>
           ) : (
             <>
-              <span dir="ltr" className="font-extrabold text-navy tabular-nums">
-                {row.livePoints}{" "}
+              <span className="font-extrabold whitespace-nowrap text-navy tabular-nums">
+                <span dir="ltr">{row.livePoints}</span>{" "}
                 {pointUnitForCount(Math.abs(row.livePoints), copy)}
               </span>
               <span aria-hidden="true" className="text-slate-300">
                 ·
               </span>
-              <span dir="ltr" className="tabular-nums">
+              <span dir="ltr" className="whitespace-nowrap tabular-nums">
                 {fixtureText}
               </span>
             </>
@@ -450,11 +567,7 @@ const ThreatRadarRow = memo(function ThreatRadarRow({
             dir="ltr"
             className={cn(
               "font-heading text-xs leading-none font-black sm:text-sm",
-              isBooster
-                ? "text-pitch-strong"
-                : isUpcoming
-                  ? "text-navy"
-                  : "text-danger"
+              isUpcoming ? "text-navy" : "text-danger"
             )}
           >
             {netExposurePct > 0 ? `+${netExposurePct}%` : `${netExposurePct}%`}
@@ -471,33 +584,19 @@ const ThreatRadarRow = memo(function ThreatRadarRow({
         {hasRealizedSwing ? (
           <span
             dir="ltr"
-            className={cn(
-              "inline-flex items-center justify-center rounded-md px-1.5 py-0.5 font-heading text-[length:var(--text-live-micro)] leading-none font-black whitespace-nowrap shadow-2xs",
-              row.ranksSwung > 0
-                ? "live-pitch-impact-up"
-                : "live-threat-loss-bar"
-            )}
+            className="live-threat-loss-bar inline-flex items-center justify-center rounded-md px-1.5 py-0.5 font-heading text-[length:var(--text-live-micro)] leading-none font-black whitespace-nowrap shadow-2xs"
           >
-            {row.ranksSwung > 0
-              ? `▲ +${formatCompactRankSymbol(row.ranksSwung)}`
-              : `▼ -${formatCompactRankSymbol(row.ranksSwung)}`}
+            {`▼ -${formatCompactRankSymbol(row.ranksSwung)}`}
           </span>
         ) : perPtSwing >= 10 ? (
           <span
-            dir="ltr"
             className={cn(
-              "inline-flex items-center justify-center rounded-md px-1.5 py-0.5 font-heading text-[length:var(--text-live-micro)] leading-none font-extrabold whitespace-nowrap",
-              isBooster
-                ? "bg-pitch-soft text-pitch-strong"
-                : isLive
-                  ? "live-threat-live-bar"
-                  : "live-threat-upcoming-bar"
+              "inline-flex items-center justify-center gap-0.5 rounded-md px-1.5 py-0.5 font-heading text-[length:var(--text-live-micro)] leading-none font-extrabold whitespace-nowrap",
+              isLive ? "live-threat-live-bar" : "live-threat-upcoming-bar"
             )}
           >
-            {format(
-              isBooster ? copy.threatPerPtGain : copy.threatPerPtDrop,
-              { ranks: formatCompactRankSymbol(perPtSwing) }
-            )}
+            <span dir="ltr">-{formatCompactRankSymbol(perPtSwing)}</span>
+            <span>/{copy.threatPerPtUnit}</span>
           </span>
         ) : null}
       </div>
@@ -557,12 +656,7 @@ export const LiveThreatsHub = memo(function LiveThreatsHub({
       ? threatRanksLostTop10k
       : threatRanksLostNear;
 
-  const {
-    allThreats,
-    upcomingThreats,
-    hurtThreats,
-    allBoosters,
-  } = useMemo(() => {
+  const { allThreats, upcomingThreats, hurtThreats } = useMemo(() => {
     const scored = activeEo.threatsScored ?? [];
     const remaining = activeEo.threatsRemaining ?? [];
     const blanks = activeEo.rivalBlanks ?? [];
@@ -615,34 +709,10 @@ export const LiveThreatsHub = memo(function LiveThreatsHub({
       );
     });
 
-    // Combined Boosters (Differentials: scored + upcoming/live)
-    const boosterMap = new Map<number, EoPlayerImpactRow>();
-    for (const r of activeEo.boosters ?? []) {
-      boosterMap.set(r.player.id, r);
-    }
-    for (const r of activeEo.boostersRemaining ?? []) {
-      if (!boosterMap.has(r.player.id)) {
-        boosterMap.set(r.player.id, r);
-      }
-    }
-    const boostersList = Array.from(boosterMap.values()).sort((a, b) => {
-      if (hasActiveUpcoming) {
-        return (
-          b.leveragePerPoint - a.leveragePerPoint ||
-          b.ranksSwung - a.ranksSwung
-        );
-      }
-      return (
-        b.ranksSwung - a.ranksSwung ||
-        b.leveragePerPoint - a.leveragePerPoint
-      );
-    });
-
     return {
       allThreats: allList,
       upcomingThreats: upcomingList,
       hurtThreats: hurtList,
-      allBoosters: boostersList,
     };
   }, [activeEo]);
 
@@ -663,18 +733,10 @@ export const LiveThreatsHub = memo(function LiveThreatsHub({
         return upcomingThreats;
       case "hurt":
         return hurtThreats;
-      case "boosters":
-        return allBoosters;
       default:
         return allThreats;
     }
-  }, [
-    effectiveFilter,
-    allThreats,
-    upcomingThreats,
-    hurtThreats,
-    allBoosters,
-  ]);
+  }, [effectiveFilter, allThreats, upcomingThreats, hurtThreats]);
 
   const visibleRows = expanded
     ? activeList
@@ -683,7 +745,9 @@ export const LiveThreatsHub = memo(function LiveThreatsHub({
   const maxAbsExposure = useMemo(() => {
     let maxVal = 40;
     for (const r of activeList) {
-      const pct = Math.abs(Math.round((r.userMultiplier - r.eoPercent / 100) * 100));
+      const pct = Math.abs(
+        Math.round((r.userMultiplier - r.eoPercent / 100) * 100)
+      );
       if (pct > maxVal) maxVal = pct;
     }
     return maxVal;
@@ -714,11 +778,30 @@ export const LiveThreatsHub = memo(function LiveThreatsHub({
     });
   };
 
+  const remainingDanger = useMemo(
+    () =>
+      computeRemainingDangerSummary({
+        upcomingThreats,
+        liveTotalPoints,
+        postSubsRank,
+        whatIfCurve,
+        ranksPerPoint,
+        totalManagers,
+      }),
+    [
+      upcomingThreats,
+      liveTotalPoints,
+      postSubsRank,
+      whatIfCurve,
+      ranksPerPoint,
+      totalManagers,
+    ]
+  );
+
   // Dialog calculations for the selected player (kept above early return for React Hooks rules)
   const dialogData = useMemo(() => {
     if (!selectedRow) return null;
     const leverage = selectedRow.userMultiplier - selectedRow.eoPercent / 100;
-    const isBooster = leverage > 0;
     const netExposurePct = Math.round(leverage * 100);
     const hasPlayedOrLive =
       selectedRow.minutes > 0 ||
@@ -747,7 +830,6 @@ export const LiveThreatsHub = memo(function LiveThreatsHub({
       : [];
     return {
       leverage,
-      isBooster,
       netExposurePct,
       hasPlayedOrLive,
       canStillAdd,
@@ -764,7 +846,7 @@ export const LiveThreatsHub = memo(function LiveThreatsHub({
     copy,
   ]);
 
-  if (!activeThreatSquad && allThreats.length === 0 && allBoosters.length === 0) {
+  if (!activeThreatSquad && allThreats.length === 0) {
     return null;
   }
 
@@ -784,7 +866,6 @@ export const LiveThreatsHub = memo(function LiveThreatsHub({
     key: ThreatFilterTab;
     label: string;
     count?: number;
-    tone?: "boost";
   }> = [
     { key: "all", label: copy.threatFilterAll },
     ...(hasUpcoming
@@ -805,11 +886,6 @@ export const LiveThreatsHub = memo(function LiveThreatsHub({
           },
         ]
       : []),
-    {
-      key: "boosters",
-      label: copy.threatFilterBoosters,
-      tone: "boost",
-    },
   ];
 
   return (
@@ -863,51 +939,105 @@ export const LiveThreatsHub = memo(function LiveThreatsHub({
 
       {viewMode === "radar" ? (
         <div className="p-3 sm:p-3.5">
-          {/* Tactile Filter Pills */}
-          <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
-            {filterPills.map((pill) => {
-              const isActive = effectiveFilter === pill.key;
-              return (
-                <button
-                  key={pill.key}
-                  type="button"
-                  onClick={() => handleFilterChange(pill.key)}
-                  className={cn(
-                    "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-[length:var(--text-live-sub)] font-extrabold transition-colors",
-                    isActive
-                      ? pill.tone === "boost"
-                        ? "bg-pitch-strong text-white shadow-2xs"
-                        : "bg-navy text-white shadow-2xs"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-navy"
-                  )}
+          {/* Expected Remaining Danger Broadcast Strip (auto-hidden once GW finishes) */}
+          {remainingDanger ? (
+            <div className="live-threat-danger-strip mb-2.5 rounded-xl px-3 py-2.5 text-white shadow-2xs">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate text-[length:var(--text-live-sub)] font-bold text-white/85 sm:text-xs">
+                    {copy.threatRemainingDangerLabel}
+                  </span>
+                  <span
+                    className={cn(
+                      "shrink-0 rounded-md px-1.5 py-0.5 text-[length:var(--text-badge-micro)] leading-none font-extrabold whitespace-nowrap",
+                      remainingDanger.riskLevel === "high"
+                        ? "bg-danger text-white"
+                        : remainingDanger.riskLevel === "mid"
+                          ? "bg-gold text-navy-deep"
+                          : "bg-pitch/20 text-pitch"
+                    )}
+                  >
+                    {remainingDanger.riskLevel === "high"
+                      ? copy.threatRemainingRiskHigh
+                      : remainingDanger.riskLevel === "mid"
+                        ? copy.threatRemainingRiskMid
+                        : copy.threatRemainingRiskLow}
+                  </span>
+                </div>
+                <span
+                  dir="ltr"
+                  className="shrink-0 font-heading text-sm leading-none font-black whitespace-nowrap text-gold tabular-nums sm:text-base"
                 >
-                  <span>{pill.label}</span>
-                  {pill.count !== undefined && pill.count > 0 ? (
+                  {`▼ -${formatCompactRankSymbol(remainingDanger.expectedDropRanks)}`}
+                </span>
+              </div>
+
+              {remainingDanger.topMatchLabel &&
+              remainingDanger.topMatchDropRanks >= 100 ? (
+                <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-white/10 pt-1.5 text-[length:var(--text-live-micro)] sm:text-[length:var(--text-live-sub)]">
+                  <span className="font-semibold text-white/70">
+                    {copy.threatTopDangerMatchLabel}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 font-extrabold tabular-nums">
+                    <span dir="ltr" className="text-white">
+                      {remainingDanger.topMatchLabel}
+                    </span>
                     <span
                       dir="ltr"
-                      className={cn(
-                        "inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 font-heading text-[length:var(--text-badge-micro)] leading-none font-black tabular-nums",
-                        isActive
-                          ? "bg-white/20 text-white"
-                          : "bg-white text-navy"
-                      )}
+                      className="rounded-md bg-danger/30 px-1.5 py-0.5 text-white"
                     >
-                      {pill.count}
+                      -{formatCompactRankSymbol(remainingDanger.topMatchDropRanks)}
                     </span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
+                  </span>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
 
-          {/* Broadcast Threat / Booster Rows */}
+          {/* Tactile Single-Row Filter Pills (only shown when multiple filters apply) */}
+          {filterPills.length > 1 ? (
+            <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
+              {filterPills.map((pill) => {
+                const isActive = effectiveFilter === pill.key;
+                return (
+                  <button
+                    key={pill.key}
+                    type="button"
+                    onClick={() => handleFilterChange(pill.key)}
+                    className={cn(
+                      "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-[length:var(--text-live-sub)] font-extrabold transition-colors",
+                      isActive
+                        ? "bg-navy text-white shadow-2xs"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-navy"
+                    )}
+                  >
+                    <span>{pill.label}</span>
+                    {pill.count !== undefined && pill.count > 0 ? (
+                      <span
+                        dir="ltr"
+                        className={cn(
+                          "inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 font-heading text-[length:var(--text-badge-micro)] leading-none font-black tabular-nums",
+                          isActive
+                            ? "bg-white/20 text-white"
+                            : "bg-white text-navy"
+                        )}
+                      >
+                        {pill.count}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+
+          {/* Broadcast Threat Rows */}
           {visibleRows.length > 0 ? (
             <div className="space-y-1.5">
               {visibleRows.map((row) => (
                 <ThreatRadarRow
                   key={`${effectiveFilter}-${row.player.id}`}
                   row={row}
-                  isBooster={effectiveFilter === "boosters"}
                   maxAbsExposure={maxAbsExposure}
                   liveTotalPoints={liveTotalPoints}
                   postSubsRank={postSubsRank}
@@ -923,9 +1053,7 @@ export const LiveThreatsHub = memo(function LiveThreatsHub({
             <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-6 text-center text-xs font-semibold text-slate-500">
               {effectiveFilter === "upcoming"
                 ? copy.threatEmptyUpcoming
-                : effectiveFilter === "hurt"
-                  ? copy.threatEmptyHurt
-                  : copy.threatEmptyBoosters}
+                : copy.threatEmptyHurt}
             </div>
           )}
 
@@ -992,7 +1120,7 @@ export const LiveThreatsHub = memo(function LiveThreatsHub({
             <span className="inline-flex items-center gap-1.5">
               <span
                 aria-hidden="true"
-                className="size-2 rounded-full bg-danger animate-live-pulse"
+                className="size-2 rounded-full bg-danger"
               />
               {copy.threatPitchLegendLive}
             </span>
@@ -1000,7 +1128,7 @@ export const LiveThreatsHub = memo(function LiveThreatsHub({
         </div>
       ) : null}
 
-      {/* Interactive Player Threat / Booster Impact Scenario Dialog */}
+      {/* Interactive Player Threat Impact Scenario Dialog */}
       <Dialog
         open={selectedRow !== null}
         onOpenChange={(open) => {
@@ -1114,12 +1242,7 @@ export const LiveThreatsHub = memo(function LiveThreatsHub({
                     </span>
                     <span
                       dir="ltr"
-                      className={cn(
-                        "mt-0.5 block font-heading text-sm font-black",
-                        dialogData.isBooster
-                          ? "text-pitch-strong"
-                          : "text-danger"
-                      )}
+                      className="mt-0.5 block font-heading text-sm font-black text-danger"
                     >
                       {dialogData.netExposurePct > 0
                         ? `+${dialogData.netExposurePct}%`
@@ -1138,11 +1261,8 @@ export const LiveThreatsHub = memo(function LiveThreatsHub({
                       <span className="text-muted-foreground">
                         {copy.trioStatPts}
                       </span>
-                      <span
-                        dir="ltr"
-                        className="font-extrabold text-navy tabular-nums"
-                      >
-                        {selectedRow.livePoints}{" "}
+                      <span className="font-extrabold text-navy tabular-nums">
+                        <span dir="ltr">{selectedRow.livePoints}</span>{" "}
                         {pointUnitForCount(
                           Math.abs(selectedRow.livePoints),
                           copy
@@ -1157,18 +1277,14 @@ export const LiveThreatsHub = memo(function LiveThreatsHub({
                         dir="ltr"
                         className={cn(
                           "font-heading font-black tabular-nums",
-                          selectedRow.ranksSwung > 0
-                            ? "text-pitch-strong"
-                            : selectedRow.ranksSwung < 0
-                              ? "text-danger"
-                              : "text-navy"
+                          selectedRow.ranksSwung < 0
+                            ? "text-danger"
+                            : "text-navy"
                         )}
                       >
-                        {selectedRow.ranksSwung > 0
-                          ? `▲ +${exactRankFmt.format(Math.abs(selectedRow.ranksSwung))}`
-                          : selectedRow.ranksSwung < 0
-                            ? `▼ -${exactRankFmt.format(Math.abs(selectedRow.ranksSwung))}`
-                            : "0"}
+                        {selectedRow.ranksSwung < 0
+                          ? `▼ -${exactRankFmt.format(Math.abs(selectedRow.ranksSwung))}`
+                          : "0"}
                       </span>
                     </div>
                   </div>
@@ -1179,41 +1295,22 @@ export const LiveThreatsHub = memo(function LiveThreatsHub({
                   <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
                     <div className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/90 px-3.5 py-2">
                       <span className="text-xs font-extrabold text-navy">
-                        {dialogData.isBooster
-                          ? selectedRow.hasInPlayFixture
-                            ? copy.threatDialogScenariosTitleLiveBoost
-                            : copy.threatDialogScenariosTitleBoost
-                          : selectedRow.hasInPlayFixture
-                            ? copy.threatDialogScenariosTitleLiveThreat
-                            : copy.threatDialogScenariosTitleThreat}
+                        {selectedRow.hasInPlayFixture
+                          ? copy.threatDialogScenariosTitleLiveThreat
+                          : copy.threatDialogScenariosTitleThreat}
                       </span>
                       {Math.abs(dialogData.perPtSwing) >= 10 ? (
-                        <span
-                          dir="ltr"
-                          className={cn(
-                            "shrink-0 rounded-md px-1.5 py-0.5 font-heading text-[length:var(--text-live-micro)] font-extrabold tabular-nums",
-                            dialogData.isBooster
-                              ? "bg-pitch-soft text-pitch-strong"
-                              : "bg-danger/10 text-danger"
-                          )}
-                        >
-                          {format(
-                            dialogData.isBooster
-                              ? copy.threatPerPtGainFull
-                              : copy.threatPerPtDropFull,
-                            {
-                              ranks: formatCompactRankSymbol(
-                                Math.abs(dialogData.perPtSwing)
-                              ),
-                            }
-                          )}
+                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-danger/10 px-1.5 py-0.5 font-heading text-[length:var(--text-live-micro)] font-extrabold text-danger tabular-nums">
+                          <span dir="ltr">
+                            -{formatCompactRankSymbol(Math.abs(dialogData.perPtSwing))}
+                          </span>
+                          <span>/{copy.threatPerPtUnit}</span>
                         </span>
                       ) : null}
                     </div>
 
                     <div className="divide-y divide-slate-100 px-3.5">
                       {dialogData.scenarios.map((sc) => {
-                        const isGain = sc.rankSwing > 0;
                         const absSwing = Math.abs(sc.rankSwing);
                         return (
                           <div
@@ -1229,16 +1326,12 @@ export const LiveThreatsHub = memo(function LiveThreatsHub({
                                 "shrink-0 rounded-lg px-2 py-0.5 font-heading text-xs font-black tabular-nums",
                                 absSwing < 10
                                   ? "bg-slate-100 text-slate-600"
-                                  : isGain
-                                    ? "live-pitch-impact-up"
-                                    : "live-threat-loss-bar"
+                                  : "live-threat-loss-bar"
                               )}
                             >
                               {absSwing < 10
                                 ? "0"
-                                : isGain
-                                  ? `▲ +${formatCompactRankSymbol(absSwing)}`
-                                  : `▼ -${formatCompactRankSymbol(absSwing)}`}
+                                : `▼ -${formatCompactRankSymbol(absSwing)}`}
                             </span>
                           </div>
                         );
@@ -1247,10 +1340,7 @@ export const LiveThreatsHub = memo(function LiveThreatsHub({
 
                     <div className="border-t border-slate-100 bg-slate-50/70 px-3.5 py-2 text-[length:var(--text-live-micro)] font-medium text-slate-500">
                       {format(copy.threatDialogScenariosFoot, {
-                        eo:
-                          dialogData.netExposurePct > 0
-                            ? `+${dialogData.netExposurePct}%`
-                            : `${dialogData.netExposurePct}%`,
+                        eo: `${dialogData.netExposurePct}%`,
                       })}
                     </div>
                   </div>

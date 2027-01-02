@@ -4041,7 +4041,6 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `live.threatFilterAll` | Top Threats | الأخطر |
 | `live.threatFilterUpcoming` | To Play | لم يلعبوا |
 | `live.threatFilterHurt` | Hurt You | أثّروا عليك |
-| `live.threatFilterBoosters` | Differentials | أسلحتك |
 | `live.threatStatusToPlay` | To Play | لم يبدأ |
 | `live.threatStatusLive` | Live | يلعب الآن |
 | `live.threatStatusPlayed` | Played | انتهت |
@@ -4050,14 +4049,18 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `live.threatOwnedCapTag` | Captain | كابتنك |
 | `live.threatOwnedTcTag` | Triple Cap | تريبل كابتن |
 | `live.threatUnownedTag` | Unowned | غير مملوك |
-| `live.threatPerPtDrop` | -{ranks}/pt | -{ranks}/ن |
-| `live.threatPerPtGain` | +{ranks}/pt | +{ranks}/ن |
+| `live.threatRivalCapPill` | Cap {pct}% | كابتنة {pct}% |
+| `live.threatRemainingDangerLabel` | Projected Remaining Danger | الخطر المتبقي المتوقع |
+| `live.threatRemainingRiskHigh` | High Risk | خطر عالٍ |
+| `live.threatRemainingRiskMid` | Medium Risk | خطر متوسط |
+| `live.threatRemainingRiskLow` | Low Risk | خطر خفيف |
+| `live.threatTopDangerMatchLabel` | Biggest threat match: | أخطر مباراة عليك: |
+| `live.threatPerPtUnit` | pt | نقطة |
+| `live.threatPerPtDrop` | -{ranks}/pt | -{ranks} / نقطة |
+| `live.threatPerPtDropCompact` | -{ranks}/pt | -{ranks}/نقطة |
 | `live.threatPerPtDropFull` | -{ranks} per pt | -{ranks} لكل نقطة |
-| `live.threatPerPtGainFull` | +{ranks} per pt | +{ranks} لكل نقطة |
-| `live.threatGoalDropPreview` | Goal ≈ -{ranks} | هدف ≈ -{ranks} |
-| `live.threatCsDropPreview` | CS ≈ -{ranks} | كلين شيت ≈ -{ranks} |
-| `live.threatGoalGainPreview` | Goal ≈ +{ranks} | هدف ≈ +{ranks} |
-| `live.threatCsGainPreview` | CS ≈ +{ranks} | كلين شيت ≈ +{ranks} |
+| `live.threatGoalDropLabel` | Goal | هدف |
+| `live.threatCsDropLabel` | CS | كلين شيت |
 | `live.threatShowAll` | Show all ({count}) | عرض الكل ({count}) |
 | `live.threatShowLess` | Show less | عرض أقل |
 | `live.threatTapHint` | Tap any player for exact rank impact scenarios | اضغط على أي لاعب لمعرفة كيف سيؤثر على ترتيبك |
@@ -4066,15 +4069,12 @@ Send /help to view commands or /stop anytime to pause alerts. | أهلًا بك 
 | `live.threatPitchLegendLive` | Playing now | يلعب الآن |
 | `live.threatEmptyUpcoming` | All major rank threats have finished their matches this gameweek. | كل التهديدات الرئيسية أنهت مبارياتها في هذه الجولة. |
 | `live.threatEmptyHurt` | No major threats have hurt your rank yet. | لم يخصم أي تهديد رئيسي من ترتيبك حتى الآن. |
-| `live.threatEmptyBoosters` | No active differential boosters this gameweek. | لا توجد أسلحة فارقة نشطة في هذه الجولة. |
 | `live.threatDialogRivalEo` | Rival EO | ملكية المنافسين |
 | `live.threatDialogYourStatus` | Your Team | وضعك |
 | `live.threatDialogNetExposure` | Net Exposure | صافي التأثير |
 | `live.threatDialogSoFarTitle` | Impact So Far | التأثير حتى الآن |
 | `live.threatDialogScenariosTitleThreat` | If They Return — How Much Do You Drop? | لو سجل أو تألق — كيف سيؤثر على ترتيبك؟ |
 | `live.threatDialogScenariosTitleLiveThreat` | If They Add Points Live — Projected Drop | لو أضاف نقاطاً الآن — التأثير المتوقع |
-| `live.threatDialogScenariosTitleBoost` | If They Return — How Much Do You Climb? | لو تألق — كم مركزاً سترتفع؟ |
-| `live.threatDialogScenariosTitleLiveBoost` | If They Add Points Live — Projected Gain | لو أضاف نقاطاً الآن — الارتفاع المتوقع |
 | `live.threatDialogScenariosFoot` | Calculated live on your exact rank curve ({eo} net exposure). | محسوب مباشرةً على منحنى ترتيبك الفعلي الآن ({eo} صافي ملكية). |
 | `live.threatScenarioBlank` | Appearance blank (2 pts) | مشاركة بدون مساهمة (2 نقطتين) |
 | `live.threatScenarioAssist` | Assist return (5 pts) | أسيست (5 نقاط) |

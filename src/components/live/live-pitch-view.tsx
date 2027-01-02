@@ -643,18 +643,18 @@ const PlannerStyleLiveCard = memo(function PlannerStyleLiveCard({
                         </div>
                       ) : (isUpcomingThreat || fixInfo.isLive) && perPt >= 10 ? (
                         <div
-                          dir="ltr"
                           className={cn(
-                            "flex items-center justify-center border-t border-white/15 px-0.5 text-center font-heading text-[length:var(--text-live-pitch-eo)] leading-none font-black tracking-tight whitespace-nowrap tabular-nums sm:text-[length:var(--text-live-pitch-rank)]",
+                            "flex items-center justify-center border-t border-white/15 px-0.5 text-center font-heading text-[length:var(--text-badge-micro)] leading-none font-black tracking-tight whitespace-nowrap tabular-nums sm:text-[length:var(--text-live-pitch-eo)]",
                             fixInfo.isLive
                               ? "live-threat-live-bar"
                               : "live-threat-upcoming-bar"
                           )}
                         >
-                          <span>
-                            {format(copy.threatPerPtDrop, {
-                              ranks: formatCompactRankSymbol(perPt),
-                            })}
+                          <span className="inline-flex items-center gap-0.5 truncate">
+                            <span dir="ltr">
+                              -{formatCompactRankSymbol(perPt)}
+                            </span>
+                            <span>/{copy.threatPerPtUnit}</span>
                           </span>
                         </div>
                       ) : (

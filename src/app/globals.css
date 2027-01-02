@@ -3731,6 +3731,15 @@ html [data-sonner-toaster][data-sonner-theme="light"] {
   );
 }
 
+.live-threat-danger-strip {
+  background: linear-gradient(
+    135deg,
+    var(--color-navy-deep) 0%,
+    var(--color-navy) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--color-danger) 28%, var(--color-navy-light));
+}
+
 .live-pitch-impact-up {
   background: linear-gradient(
     90deg,
